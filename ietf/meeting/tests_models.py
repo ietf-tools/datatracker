@@ -185,28 +185,6 @@ class MeetingTests(TestCase):
         old_meeting = MeetingFactory(type_id="ietf", number="109")
         self.assertIsNone(old_meeting.get_attendance())
 
-    def test_vtimezone(self):
-        # normal time zone that should have a zoneinfo file
-        meeting = MeetingFactory(
-            type_id="ietf", time_zone="America/Los_Angeles", populate_schedule=False
-        )
-        vtz = meeting.vtimezone()
-        self.assertIsNotNone(vtz)
-        self.assertGreater(len(vtz), 0)
-        # time zone that does not have a zoneinfo file should return None
-        meeting = MeetingFactory(
-            type_id="ietf", time_zone="Fake/Time_Zone", populate_schedule=False
-        )
-        vtz = meeting.vtimezone()
-        self.assertIsNone(vtz)
-        # ioerror trying to read zoneinfo should return None
-        meeting = MeetingFactory(
-            type_id="ietf", time_zone="America/Los_Angeles", populate_schedule=False
-        )
-        with patch("ietf.meeting.models.io.open", side_effect=IOError):
-            vtz = meeting.vtimezone()
-        self.assertIsNone(vtz)
-
     def test_group_at_the_time(self):
         m = MeetingFactory(
             type_id="ietf", date=date_today() - datetime.timedelta(days=10)

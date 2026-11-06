@@ -443,21 +443,6 @@ class Meeting(models.Model):
             self._cached_tz = pytz.timezone(self.time_zone)
         return self._cached_tz
 
-    def vtimezone(self):
-        try:
-            tzfn = os.path.join(settings.TZDATA_ICS_PATH, self.time_zone + ".ics")
-            if os.path.exists(tzfn):
-                with io.open(tzfn) as tzf:
-                    icstext = tzf.read()
-                vtimezone = re.search("(?sm)(\nBEGIN:VTIMEZONE.*\nEND:VTIMEZONE\n)", icstext).group(1).strip()
-                if vtimezone:
-                    vtimezone += "\n"
-                return vtimezone
-        except IOError:
-            pass
-        return None
-
-
     def updated(self):
         # should be Meeting.modified, but we don't have that
         timeslots_updated = self.timeslot_set.aggregate(Max('modified'))["modified__max"]
