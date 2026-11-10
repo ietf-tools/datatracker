@@ -1,5 +1,4 @@
-# Copyright The IETF Trust 2009-2025, All Rights Reserved
-# -*- coding: utf-8 -*-
+# Copyright The IETF Trust 2009-2026, All Rights Reserved
 import datetime
 import io
 import json
@@ -7,9 +6,9 @@ import os
 import random
 import re
 import shutil
-import pytz
 import requests.exceptions
 import requests_mock
+import zoneinfo
 
 from unittest import skipIf
 from unittest.mock import call, patch, PropertyMock
@@ -100,8 +99,10 @@ def make_group_sessions(statuses):
         session = SessionFactory(meeting=meeting, group=group, status_id=status, add_to_schedule=False)
         timeslot = TimeSlotFactory(
             meeting=meeting,
-            time=meeting.tz().localize(
-                datetime.datetime.combine(meeting.date + datetime.timedelta(days=day), datetime.time(11, 0))
+            time=datetime.datetime.combine(
+                meeting.date + datetime.timedelta(days=day),
+                datetime.time(11, 0),
+                meeting.tz(),
             ),
         )
         session.timeslotassignments.create(timeslot=timeslot, schedule=meeting.schedule)
@@ -1331,9 +1332,9 @@ class MeetingTests(BaseMeetingTestCase):
         # Create an extra session
         t2 = TimeSlotFactory.create(
             meeting=meeting,
-            time=pytz.utc.localize(
-                datetime.datetime.combine(meeting.date, datetime.time(11, 30))
-            )
+            time=datetime.datetime.combine(
+                meeting.date, datetime.time(11, 30), datetime.UTC
+            ),
         )
      
         s2 = SessionFactory.create(meeting=meeting, group=s1.group, add_to_schedule=False)
@@ -1718,8 +1719,8 @@ class EditMeetingScheduleTests(TestCase):
                     TimeSlotFactory(
                         meeting=meeting,
                         location=room,
-                        time=meeting.tz().localize(
-                            datetime.datetime.combine(meeting.date, time)
+                        time=datetime.datetime.combine(
+                            meeting.date, time, meeting.tz()
                         ),
                         duration=datetime.timedelta(minutes=duration),
                     )
@@ -1804,11 +1805,9 @@ class EditMeetingScheduleTests(TestCase):
         ]
 
         # Set up different sets of timeslots
-        # Work with t0 in UTC for arithmetic. This does not change the results but is cleaner if someone looks
-        # at intermediate results which may be misleading until passed through tz.normalize().
-        t0 = meeting.tz().localize(
-            datetime.datetime.combine(meeting.date, datetime.time(11, 0))
-        ).astimezone(pytz.utc)
+        t0 = datetime.datetime.combine(
+            meeting.date, datetime.time(11, 0), meeting.tz()
+        )
         dur = datetime.timedelta(hours=2)
         for room in room_groups[0]:
             TimeSlotFactory(meeting=meeting, location=room, duration=dur, time=t0)
@@ -2091,11 +2090,8 @@ class EditMeetingScheduleTests(TestCase):
         for room in room_groups[0]:
             ts = room.timeslot_set.last()
             # Calculation keeps local clock time, shifted to a different day.
-            ts.time = meeting.tz().localize(
-                datetime.datetime.combine(
-                    yesterday,
-                    ts.time.astimezone(meeting.tz()).time()
-                ),
+            ts.time = datetime.datetime.combine(
+                yesterday, ts.time.astimezone(meeting.tz()).time(), meeting.tz()
             )
             ts.save()
         # timeslot_set is ordered by -time, so check that we know which is past/future
@@ -2130,11 +2126,8 @@ class EditMeetingScheduleTests(TestCase):
         # now with both in the past
         for room in room_groups[0]:
             ts = room.timeslot_set.first()
-            ts.time = meeting.tz().localize(
-                datetime.datetime.combine(
-                    day_before,
-                    ts.time.astimezone(meeting.tz()).time(),
-                )
+            ts.time = datetime.datetime.combine(
+                day_before, ts.time.astimezone(meeting.tz()).time(), meeting.tz()
             )
             ts.save()
         past_slots = room_groups[0][0].timeslot_set.filter(time__lt=right_now)
@@ -2750,7 +2743,7 @@ class EditTimeslotsTests(TestCase):
                     TimeSlotFactory(
                         meeting=meeting,
                         location=room,
-                        time=meeting.tz().localize(datetime.datetime.combine(day, t)),
+                        time=datetime.datetime.combine(day, t, meeting.tz()),
                         duration=duration,
                     )
                     for t in times
@@ -2831,21 +2824,15 @@ class EditTimeslotsTests(TestCase):
             TimeSlotFactory(
                 meeting=meeting,
                 location=meeting.room_set.first(),
-                time=meeting.tz().localize(
-                    datetime.datetime.combine(
-                        meeting.get_meeting_date(day),
-                        datetime.time(hour=11),
-                    )
+                time=datetime.datetime.combine(
+                    meeting.get_meeting_date(day), datetime.time(hour=11), meeting.tz()
                 ),
             )
             TimeSlotFactory(
                 meeting=meeting,
                 location=meeting.room_set.first(),
-                time=meeting.tz().localize(
-                    datetime.datetime.combine(
-                        meeting.get_meeting_date(day),
-                        datetime.time(hour=14),
-                    )
+                time=datetime.datetime.combine(
+                    meeting.get_meeting_date(day), datetime.time(hour=14), meeting.tz()
                 ),
             )
 
@@ -2944,7 +2931,9 @@ class EditTimeslotsTests(TestCase):
 
         name_before = 'Name Classic (tm)'
         type_before = 'regular'
-        time_utc = pytz.utc.localize(datetime.datetime.combine(meeting.date, datetime.time(hour=10)))
+        time_utc = datetime.datetime.combine(
+            meeting.date, datetime.time(hour=10), datetime.UTC
+        )
         time_before = time_utc.astimezone(meeting.tz())
         duration_before = datetime.timedelta(minutes=60)
         show_location_before = True
@@ -4110,11 +4099,17 @@ class EditTests(TestCase):
         )
 
         room = Room.objects.get(meeting=meeting, session_types='regular')
-        base_timeslot = TimeSlot.objects.create(meeting=meeting, type_id='regular', location=room,
-                                                duration=datetime.timedelta(minutes=50),
-                                                time=meeting.tz().localize(
-                                                    datetime.datetime.combine(meeting.date + datetime.timedelta(days=2), datetime.time(9, 30))
-                                                ))
+        base_timeslot = TimeSlot.objects.create(
+            meeting=meeting,
+            type_id="regular",
+            location=room,
+            duration=datetime.timedelta(minutes=50),
+            time=datetime.datetime.combine(
+                meeting.date + datetime.timedelta(days=2),
+                datetime.time(9, 30),
+                meeting.tz(),
+            ),
+        )
 
         timeslots = list(TimeSlot.objects.filter(meeting=meeting, type='regular').order_by('time'))
 
@@ -4352,9 +4347,7 @@ class EditTests(TestCase):
         test_timeslot = TimeSlot.objects.get(meeting=meeting, name="IETF Testing")
         self.assertEqual(
             test_timeslot.time,
-            meeting.tz().localize(
-                datetime.datetime.combine(meeting.date, datetime.time(8, 30))
-            ),
+            datetime.datetime.combine(meeting.date, datetime.time(8, 30), meeting.tz()),
         )
         self.assertEqual(test_timeslot.duration, datetime.timedelta(hours=1, minutes=30))
         self.assertEqual(test_timeslot.location_id, break_room.pk)
@@ -4399,9 +4392,7 @@ class EditTests(TestCase):
         test_timeslot.refresh_from_db()
         self.assertEqual(
             test_timeslot.time,
-            meeting.tz().localize(
-                datetime.datetime.combine(meeting.date, datetime.time(9, 30))
-            ),
+            datetime.datetime.combine(meeting.date, datetime.time(9, 30), meeting.tz()),
         )
         self.assertEqual(test_timeslot.duration, datetime.timedelta(hours=1))
         self.assertEqual(test_timeslot.location_id, breakfast_room.pk)
@@ -6053,7 +6044,7 @@ class InterimTests(TestCase):
         group = Group.objects.get(acronym='mars')
         date = date_today() + datetime.timedelta(days=30)
         time = time_now().replace(microsecond=0,second=0)
-        dt = pytz.utc.localize(datetime.datetime.combine(date, time))
+        dt = datetime.datetime.combine(date, time, datetime.UTC)
         duration = datetime.timedelta(hours=3)
         remote_instructions = 'Use webex'
         agenda = 'Intro. Slides. Discuss.'
@@ -6132,8 +6123,7 @@ class InterimTests(TestCase):
         date = date_today() + datetime.timedelta(days=30)
         time = time_now().replace(microsecond=0,second=0)
         time_zone = 'America/Los_Angeles'
-        tz = pytz.timezone(time_zone)
-        dt = tz.localize(datetime.datetime.combine(date, time))
+        dt = datetime.datetime.combine(date, time, zoneinfo.ZoneInfo(time_zone))
         duration = datetime.timedelta(hours=3)
         city = 'San Francisco'
         country = 'US'
@@ -6185,9 +6175,9 @@ class InterimTests(TestCase):
         date2 = date + datetime.timedelta(days=1)
         time = time_now().replace(microsecond=0,second=0)
         time_zone = 'America/Los_Angeles'
-        tz = pytz.timezone(time_zone)
-        dt = tz.localize(datetime.datetime.combine(date, time))
-        dt2 = tz.localize(datetime.datetime.combine(date2, time))
+        tz = zoneinfo.ZoneInfo(time_zone)
+        dt = datetime.datetime.combine(date, time, tz)
+        dt2 = datetime.datetime.combine(date2, time, tz)
         duration = datetime.timedelta(hours=3)
         group = Group.objects.get(acronym='mars')
         city = 'San Francisco'
@@ -6326,9 +6316,9 @@ class InterimTests(TestCase):
             date2 += datetime.timedelta(days=1)
         time = time_now().replace(microsecond=0,second=0)
         time_zone = 'America/Los_Angeles'
-        tz = pytz.timezone(time_zone)
-        dt = tz.localize(datetime.datetime.combine(date, time))
-        dt2 = tz.localize(datetime.datetime.combine(date2, time))
+        tz = zoneinfo.ZoneInfo(time_zone)
+        dt = datetime.datetime.combine(date, time, tz)
+        dt2 = datetime.datetime.combine(date2, time, tz)
         duration = datetime.timedelta(hours=3)
         group = Group.objects.get(acronym='mars')
         city = ''
@@ -6888,7 +6878,9 @@ class InterimTests(TestCase):
         timeslot = session.official_timeslotassignment().timeslot
         self.assertEqual(
             timeslot.time,
-            meeting.tz().localize(datetime.datetime.combine(formset_initial['date'], datetime.time(12, 34))),
+            datetime.datetime.combine(
+                formset_initial["date"], datetime.time(12, 34), meeting.tz()
+            ),
         )
         
     def test_interim_request_edit(self):
@@ -6930,7 +6922,9 @@ class InterimTests(TestCase):
         timeslot = session.official_timeslotassignment().timeslot
         self.assertEqual(
             timeslot.time,
-            meeting.tz().localize(datetime.datetime.combine(formset_initial['date'], datetime.time(12, 34))),
+            datetime.datetime.combine(
+                formset_initial["date"], datetime.time(12, 34), meeting.tz()
+            ),
         )
         self.assertEqual(timeslot.duration,new_duration)
     
@@ -7049,9 +7043,10 @@ class InterimTests(TestCase):
         # Create an extra session
         t2 = TimeSlotFactory.create(
             meeting=meeting,
-            time=meeting.tz().localize(
-                datetime.datetime.combine(meeting.date, datetime.time(11, 30))
-            ))
+            time=datetime.datetime.combine(
+                meeting.date, datetime.time(11, 30), meeting.tz()
+            ),
+        )
         s2 = SessionFactory.create(meeting=meeting, group=s1.group, add_to_schedule=False)
         SchedTimeSessAssignment.objects.create(timeslot=t2, session=s2, schedule=meeting.schedule)
         #
@@ -11394,7 +11389,7 @@ class ProceedingsTests(BaseMeetingTestCase):
                         str(mat.document),
                         'external URL' if mat.document.external_url else 'uploaded file',
                     ))
-                mod_time = mat.document.time.astimezone(pytz.utc)
+                mod_time = mat.document.time.astimezone(datetime.UTC)
                 c3text = cells.eq(3).text()
                 self.assertIn(mod_time.strftime('%Y-%m-%d'), c3text, 'Updated date incorrect')
                 self.assertIn(mod_time.strftime('%H:%M:%S'), c3text, 'Updated time incorrect')

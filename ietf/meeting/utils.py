@@ -1,5 +1,4 @@
-# Copyright The IETF Trust 2016-2024, All Rights Reserved
-# -*- coding: utf-8 -*-
+# Copyright The IETF Trust 2016-2026, All Rights Reserved
 import datetime
 import itertools
 from contextlib import suppress
@@ -10,7 +9,6 @@ import jsonschema
 import os
 import requests
 
-import pytz
 import subprocess
 
 from collections import defaultdict
@@ -79,17 +77,17 @@ def session_time_for_sorting(session, use_meeting_date):
     if official_timeslot:
         return official_timeslot.time
     elif use_meeting_date and session.meeting.date:
-        return session.meeting.tz().localize(
-            datetime.datetime.combine(session.meeting.date, datetime.time.min)
-        )
+        return session.meeting.start_datetime()
     else:
         first_event = SchedulingEvent.objects.filter(session=session).order_by('time', 'id').first()
         if first_event:
             return first_event.time
         else:
-            # n.b. cannot interpret this in timezones west of UTC. That is not expected to be necessary,
-            # but could probably safely add a day to the minimum datetime to make that possible.
-            return pytz.utc.localize(datetime.datetime.min)
+            # minimum representable date, plus 1 so it can be converted to any other tz
+            # without overflow
+            return (datetime.datetime.min + datetime.timedelta(days=1)).replace(
+                tzinfo=datetime.UTC
+            )
 
 def session_requested_by(session):
     first_event = SchedulingEvent.objects.filter(session=session).order_by('time', 'id').first()
@@ -275,13 +273,7 @@ def generate_bluesheet(request, session, by):
 
 
 def finalize(request, meeting):
-    end_date = meeting.end_date()
-    end_time = meeting.tz().localize(
-        datetime.datetime.combine(
-            end_date,
-            datetime.time.min,
-        )
-    ).astimezone(pytz.utc) + datetime.timedelta(days=1)
+    end_time = meeting.end_datetime()
     for session in meeting.session_set.all():
         for sp in session.presentations.filter(document__type='draft',rev=None):
             rev_before_end = [e for e in sp.document.docevent_set.filter(newrevisiondocevent__isnull=False).order_by('-time') if e.time <= end_time ]
@@ -485,9 +477,7 @@ def preprocess_constraints_for_meeting_schedule_editor(meeting, sessions):
     # synthesize AD constraints - we can treat them as a special kind of 'bethere'
     responsible_ad_for_group = {}
     session_groups = set(s.group for s in sessions if s.group and s.group.parent and s.group.parent.type_id == 'area')
-    meeting_time = meeting.tz().localize(
-        datetime.datetime.combine(meeting.date, datetime.time(0, 0, 0))
-    )
+    meeting_time = meeting.start_datetime()
 
     # dig up historic AD names
     for group_id, history_time, pk in Person.objects.filter(rolehistory__name='ad', rolehistory__group__group__in=session_groups, rolehistory__group__time__lte=meeting_time).values_list('rolehistory__group__group', 'rolehistory__group__time', 'pk').order_by('rolehistory__group__time'):
@@ -695,7 +685,9 @@ def bulk_create_timeslots(meeting, times, locations, other_props):
 def preprocess_meeting_important_dates(meetings):
     for m in meetings:
         # cached_updated must be present, set it to 1970-01-01 if necessary
-        m.cached_updated = m.updated() or pytz.utc.localize(datetime.datetime(1970, 1, 1, 0, 0, 0))
+        m.cached_updated = m.updated() or datetime.datetime(
+            1970, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
+        )
         m.important_dates = m.importantdate_set.prefetch_related("name")
         for d in m.important_dates:
             d.midnight_cutoff = "UTC 23:59" in d.name.name
@@ -1687,8 +1679,8 @@ def get_activity_stats(sdate, edate):
 
     Data between midnight UTC on the specified dates are included in the stats.
     '''
-    sdatetime = pytz.utc.localize(datetime.datetime.combine(sdate, datetime.time()))
-    edatetime = pytz.utc.localize(datetime.datetime.combine(edate, datetime.time()))
+    sdatetime = datetime.datetime.combine(sdate, datetime.time(), datetime.UTC)
+    edatetime = datetime.datetime.combine(edate, datetime.time(), datetime.UTC)
 
     data = {}
     data['sdate'] = sdate

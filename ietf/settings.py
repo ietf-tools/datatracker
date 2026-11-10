@@ -1175,9 +1175,6 @@ GHOSTSCRIPT_COMMAND = "/usr/bin/gs"
 # Generation of bibxml files (currently only for Internet-Drafts)
 BIBXML_BASE_PATH = '/a/ietfdata/derived/bibxml'
 
-# Timezone files for iCalendar
-TZDATA_ICS_PATH = BASE_DIR + '/../vzic/zoneinfo/'
-
 DATATRACKER_MAX_UPLOAD_SIZE = 40960000
 PPT2PDF_COMMAND = [
     "/usr/bin/soffice",

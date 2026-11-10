@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import jsonschema
-import pytz
 import re
+import zoneinfo
 
 from contextlib import suppress
 from django.conf import settings
@@ -143,13 +143,14 @@ def api_new_meeting_registration_v2(request):
 
 
 def version(request):
-    dumpdate = None
     dumpinfo = DumpInfo.objects.order_by('-date').first()
     if dumpinfo:
         dumpdate = dumpinfo.date
         if dumpinfo.tz != "UTC":
-            dumpdate = pytz.timezone(dumpinfo.tz).localize(dumpinfo.date.replace(tzinfo=None))
-    dumptime = dumpdate.strftime('%Y-%m-%d %H:%M:%S %z') if dumpinfo else None
+            dumpdate = dumpinfo.date.replace(tzinfo=zoneinfo.ZoneInfo(dumpinfo.tz))
+        dumptime = dumpdate.strftime('%Y-%m-%d %H:%M:%S %z')
+    else:
+        dumptime = None
 
     # important libraries
     __version_extra__ = {}

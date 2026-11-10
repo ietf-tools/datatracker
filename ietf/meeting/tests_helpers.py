@@ -53,10 +53,9 @@ class AgendaKeywordTaggerTests(TestCase):
         # groups.
 
         if historic:
-            history_time = meeting.tz().localize(
-                datetime.datetime.combine(meeting.date, datetime.time())
-                - datetime.timedelta(days=1)
-            )
+            history_time = datetime.datetime.combine(
+                meeting.date, datetime.time.min, meeting.tz()
+            ) - datetime.timedelta(days=1)
             expected_group = GroupHistoryFactory(group=group, time=history_time)
             if historic == 'parent':
                 expected_area = GroupHistoryFactory(group=group.parent,time=history_time)  

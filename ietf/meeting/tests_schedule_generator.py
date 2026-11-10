@@ -1,7 +1,6 @@
-# Copyright The IETF Trust 2020, All Rights Reserved
+# Copyright The IETF Trust 2020-2026, All Rights Reserved
 import calendar
 import datetime
-import pytz
 from io import StringIO
 from warnings import filterwarnings
 
@@ -40,11 +39,10 @@ class ScheduleGeneratorTest(TestCase):
                     t = TimeSlotFactory(
                         meeting=self.meeting,
                         location=room,
-                        time=self.meeting.tz().localize(
-                            datetime.datetime.combine(
-                                self.meeting.date + datetime.timedelta(days=day),
-                                datetime.time(hour, 0),
-                            )
+                        time=datetime.datetime.combine(
+                            self.meeting.date + datetime.timedelta(days=day),
+                            datetime.time.min,
+                            self.meeting.tz(),
                         ),
                         duration=datetime.timedelta(minutes=60),
                     )
@@ -316,9 +314,7 @@ class ScheduleGeneratorTest(TestCase):
            add_to_schedule=False
         )
         # use a timeslot not on Sunday
-        meeting_date = pytz.utc.localize(
-            datetime.datetime.combine(self.meeting.get_meeting_date(1), datetime.time())
-        )
+        meeting_date = datetime.datetime.combine(self.meeting.get_meeting_date(1), datetime.time(), datetime.UTC)
         ts = self.meeting.timeslot_set.filter(
             time__gt=meeting_date,
             location__capacity__lt=base_reg_session.attendees,

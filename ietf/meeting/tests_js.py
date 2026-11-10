@@ -1,5 +1,4 @@
-# Copyright The IETF Trust 2014-2020, All Rights Reserved
-# -*- coding: utf-8 -*-
+# Copyright The IETF Trust 2014-2026, All Rights Reserved
 
 
 import time
@@ -7,11 +6,11 @@ import datetime
 import shutil
 import tempfile
 import re
+import zoneinfo
 
 from django.utils import timezone
 from django.utils.text import slugify
 from django.db.models import F
-import pytz
 
 from django.conf import settings
 from django.test.utils import override_settings
@@ -323,13 +322,8 @@ class EditMeetingScheduleTests(IetfSeleniumTestCase):
         meeting = MeetingFactory(type_id='ietf')
         room = RoomFactory(meeting=meeting)
 
-        # get current time in meeting time zone
-        right_now = timezone.now().astimezone(
-            pytz.timezone(meeting.time_zone)
-        )
-        if not settings.USE_TZ:
-            right_now = right_now.replace(tzinfo=None)
-
+        # get current time
+        right_now = timezone.now().astimezone(meeting.tz())
         past_timeslots = [
             TimeSlotFactory(meeting=meeting, time=right_now - datetime.timedelta(hours=n),
                             duration=datetime.timedelta(hours=1), location=room)
@@ -419,13 +413,8 @@ class EditMeetingScheduleTests(IetfSeleniumTestCase):
         )
         room = RoomFactory(meeting=meeting)
 
-        # get current time in meeting time zone
-        right_now = timezone.now().astimezone(
-            pytz.timezone(meeting.time_zone)
-        )
-        if not settings.USE_TZ:
-            right_now = right_now.replace(tzinfo=None)
-
+        # get current time
+        right_now = timezone.now().astimezone(meeting.tz())
         past_timeslots = [
             TimeSlotFactory(meeting=meeting, time=right_now - datetime.timedelta(days=n),
                             duration=datetime.timedelta(hours=1), location=room)
@@ -549,13 +538,8 @@ class EditMeetingScheduleTests(IetfSeleniumTestCase):
         meeting = MeetingFactory(type_id='ietf', date=timezone.now() - datetime.timedelta(days=3), days=7)
         room = RoomFactory(meeting=meeting)
 
-        # get current time in meeting time zone
-        right_now = timezone.now().astimezone(
-            pytz.timezone(meeting.time_zone)
-        )
-        if not settings.USE_TZ:
-            right_now = right_now.replace(tzinfo=None)
-
+        # get current time
+        right_now = timezone.now().astimezone(meeting.tz())
         past_timeslots = [
             TimeSlotFactory(meeting=meeting, time=right_now - datetime.timedelta(hours=n),
                             duration=datetime.timedelta(hours=1), location=room)
@@ -1194,7 +1178,7 @@ class InterimTests(IetfSeleniumTestCase):
 
     def test_upcoming_view_time_zone_selection(self):
         def _assert_interim_tz_correct(sessions, tz):
-            zone = pytz.timezone(tz)
+            zone = zoneinfo.ZoneInfo(tz)
             for session in sessions:
                 ts = session.official_timeslotassignment().timeslot
                 start = ts.utc_start_time().astimezone(zone).strftime('%Y-%m-%d %H:%M')
@@ -1204,17 +1188,16 @@ class InterimTests(IetfSeleniumTestCase):
                 self.assertIn('%s-%s' % (start, end), time_td.text)
 
         def _assert_ietf_tz_correct(meetings, tz):
-            zone = pytz.timezone(tz)
+            zone = zoneinfo.ZoneInfo(tz)
             for meeting in meetings:
-                meeting_zone = pytz.timezone(meeting.time_zone)
-                start_dt = meeting_zone.localize(datetime.datetime.combine(
-                    meeting.date, 
-                    datetime.time.min
-                ))
-                end_dt = meeting_zone.localize(datetime.datetime.combine(
+                start_dt = datetime.datetime.combine(
+                    meeting.date, datetime.time.min, meeting.tz()
+                )
+                end_dt = datetime.datetime.combine(
                     start_dt + datetime.timedelta(days=meeting.days - 1),
-                    datetime.time.max
-                ))
+                    datetime.time.max,
+                    meeting.tz(),
+                )
                 
                 start = start_dt.astimezone(zone).strftime('%Y-%m-%d')
                 end = end_dt.astimezone(zone).strftime('%Y-%m-%d')

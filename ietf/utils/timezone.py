@@ -90,7 +90,8 @@ def timezone_not_near_midnight():
     a time zone satisfying this constraint.
     """
     timezone_options = list(
-        available_timezones().difference(['Factory', 'localtime'])  # these two are not known to pytz
+        # drop a couple non-interesting time zones from consideration
+        available_timezones().difference(['Factory', 'localtime'])
     )
     tzname = random.choice(timezone_options)
     right_now = timezone.now().astimezone(ZoneInfo(tzname))

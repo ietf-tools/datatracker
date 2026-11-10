@@ -7,9 +7,9 @@ import io
 import json
 import lxml.etree
 import os.path
-import pytz
 import shutil
 import types
+import zoneinfo
 
 from unittest.mock import call, patch
 from pyquery import PyQuery
@@ -999,8 +999,10 @@ class TestAndroidSiteManifest(TestCase):
 class TimezoneTests(TestCase):
     """Tests of the timezone utilities"""
     @patch(
-        'ietf.utils.timezone.timezone.now',
-        return_value=pytz.timezone('America/Chicago').localize(datetime.datetime(2022, 7, 1, 23, 15, 0)),  # 23:15:00
+        "ietf.utils.timezone.timezone.now",
+        return_value=datetime.datetime(
+            2022, 7, 1, 23, 15, 0, tzinfo=zoneinfo.ZoneInfo("America/Chicago")
+        ),  # 23:15:00
     )
     def test_timezone_not_near_midnight(self, mock):
         # give it several choices that should be rejected and one that should be accepted
