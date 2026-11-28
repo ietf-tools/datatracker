@@ -47,14 +47,15 @@ class ScannerTrustTests(SimpleTestCase):
         connection.recv.side_effect = [bytes([value]) for value in b'stream: OK\0']
         self.assertEqual(reply(connection), 'stream: OK')
 
-    def test_definitions_older_than_three_days_are_rejected(self):
+    def test_older_definitions_require_independent_current_version_verification(self):
         from datetime import timedelta
         connection = Mock()
         connection.__enter__ = Mock(return_value=connection)
         connection.__exit__ = Mock(return_value=False)
         stamp = (timezone.now() - timedelta(days=4)).strftime('%a %b %d %H:%M:%S %Y')
         with patch('ietf.fgtida.file_safety.scanner_connection', return_value=connection), \
-                patch('ietf.fgtida.file_safety.reply', return_value='ClamAV 1.4.6/123/' + stamp):
+                patch('ietf.fgtida.file_safety.reply', return_value='ClamAV 1.4.6/123/' + stamp), \
+                patch('ietf.fgtida.scanner_freshness.current_daily_version', side_effect=OSError('Offline')):
             with self.assertRaises(OSError):
                 scanner_version()
 

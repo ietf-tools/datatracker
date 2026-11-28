@@ -110,6 +110,8 @@ def scanner_version():
         version = reply(connection)
     if not version.startswith('ClamAV ') or len(version.split('/')) < 3:
         raise OSError('Scanner definitions are unavailable.')
+    if not re.fullmatch(r'[0-9]{1,12}', version.split('/')[1]):
+        raise OSError('Scanner database version is unavailable.')
     # VERSION reports the signature database build time in a fixed English format.
     from email.utils import parsedate_to_datetime
     try:
@@ -117,8 +119,11 @@ def scanner_version():
         age = (timezone.now() - stamp).total_seconds()
     except (TypeError, ValueError, IndexError) as error:
         raise OSError('Scanner definition date is unavailable.') from error
-    if age > 3 * 86400 or age < -86400:
+    if age < -86400:
         raise OSError('Scanner definitions need updating.')
+    if age > 3 * 86400:
+        from .scanner_freshness import require_current_older_database
+        require_current_older_database(int(version.split('/')[1]), age)
     return version[:255]
 
 

@@ -126,9 +126,45 @@ pattern plus a clean control only to your private scanner. The pattern stays in
 memory and is never published or emailed.
 Every new antivirus scan repeats the detection and clean-control self-tests
 before trusting the real file's verdict. A failed test, incomplete protocol
-response, unavailable scanner, or definitions older than 72 hours blocks the
-new scan. The test demonstrates that the integration works, not that every
+response or unavailable scanner blocks the new scan. Definitions older than
+72 hours require the independent current-version verification below. The test
+demonstrates that the integration works, not that every
 future malware sample will be detected.
+
+### Current definitions with an older build date
+
+FreshClam can legitimately report an older database as current when ClamAV has
+not published a newer daily database. Build age is not the time of the last
+successful update check. For a loaded database between 72 hours and seven days
+old, Datatracker now requires an exact daily-version match with ClamAV's published
+TXT record. The record's publisher timestamp must be no older than 12 hours,
+with at most five minutes of future clock skew. Missing, malformed, mismatched,
+stale or unreachable publication information blocks the scan. Databases older
+than seven days are always blocked. Databases built within 72 hours keep their
+existing local age check and do not require this additional network request.
+
+Verification uses a fixed HTTPS request to Google Public DNS for
+`current.cvd.clamav.net` with DNSSEC checking enabled. This authenticates the
+resolver connection; it does not assert that the ClamAV zone is DNSSEC-signed.
+Only this public DNS question is sent, with EDNS client-subnet disclosure disabled.
+No uploaded bytes, filenames, hashes, account details or credentials are sent.
+The response is bounded to 8 KB, the connection has a four-second timeout, and
+successful metadata is cached in each process for at most 60 seconds or its
+shorter DNS TTL. Failed lookups cannot reuse an expired cache entry. The
+publisher timestamp is checked again on cache hits. This requires outbound
+HTTPS access to `dns.google`; there is no API key or paid scanning service.
+
+The normal private ClamAV connection, antivirus detection/clean-control tests,
+archive/media validation and quarantine protections remain required. A matching
+published version is not an antivirus verdict and cannot release a file itself.
+
+After deploying this change, run the scanner health command above in the web
+service's Shell. Once it passes, retry a retained upload through the normal form.
+Scanning retained bytes alone does not create a missing contribution record.
+Keep the official scanner image's automatic updater enabled. In the ClamAV
+service set `FRESHCLAM_CHECKS=12`, leave Docker Command empty, and rebuild for
+engine patches when the image reports that a supported patch update is available.
+Rebuilding or reloading alone cannot change a database's original build date.
 
 Then scan the existing files.
 
