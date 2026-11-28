@@ -79,12 +79,26 @@ errors are separate from publication permission for existing antivirus-clean fil
 8. Copy the internal hostname from the service connection details. Use only the
    hostname below, without a scheme, port or path.
 
-The image follows ClamAV's 1.4 LTS feature line. Rebuild it for security patches,
-and upgrade the feature line before its support ends. FreshClam updates
-signatures independently of application deployment.
+The image selects the reviewed ClamAV `1.4.7_base` engine patch on the 1.4 LTS
+feature line. For later security releases, update the `FROM` tag in
+`deploy/clamav/Dockerfile`, review and commit it, then select **ClamAV private
+service > Manual Deploy > Clear build cache & deploy** in Render. An explicit
+patch tag avoids retaining an older engine cached under the floating `1.4_base`
+tag. A service restart alone reuses the existing built image. Upgrade the
+feature line before its support ends. FreshClam updates signatures separately;
+it does not upgrade the engine executable.
 The 1.4 LTS line currently has security-patch support until 15 August 2027;
 plan a supported-version upgrade before then. Rebuild the scanner image for
 new engine/operating-system patches: signature updates do not install these.
+
+After a rebuild, wait for the scanner's logs to confirm readiness. In the
+Datatracker web service's Shell run
+`python ietf/manage.py scan_fgtida_files --check-scanner --skip-checks` and confirm
+the returned engine version matches the reviewed patch and both controls pass.
+Keep the signature disk mounted at `/var/lib/clamav` and the Docker Command
+empty. A deployment with a persistent disk can briefly interrupt new scans;
+retry submissions once the health command passes. Rebuilding does not alter
+the publisher's database build date or bypass the web service's freshness checks.
 
 ## Configure the Datatracker web service
 
