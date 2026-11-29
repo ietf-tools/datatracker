@@ -195,7 +195,7 @@ class MeetingRefreshTests(TestCase):
             for url in expected:
                 self.assertContains(agenda, f'href="{url}"')
                 self.assertContains(panel, f'href="{url}"')
-        self.assertEqual(total, 41)
+        self.assertEqual(total, 44)
 
     def test_agenda_references_are_deduplicated_sanitized_and_follow_admin_edits(self):
         import io
@@ -243,7 +243,8 @@ class MeetingRefreshTests(TestCase):
         self.assertTrue(SessionPresentation.objects.filter(session=old, document=material).exists())
         wg2 = list(meeting.session_set.filter(on_agenda=True, name__contains='WG2').order_by('name'))
         self.assertEqual(len(wg2), 2)
-        self.assertIn('12:25–12:35', wg2[0].agenda_note)
+        self.assertIn('11:45–11:50', wg2[0].agenda_note)
+        self.assertIn('12:35–12:45', wg2[0].agenda_note)
         self.assertIn('14:00–14:10', wg2[1].agenda_note)
         self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 30)
         page = self.client.get(f'/meeting/{meeting.number}/agenda/')

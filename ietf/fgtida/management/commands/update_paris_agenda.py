@@ -12,8 +12,8 @@ from ietf.fgtida import core, workflow
 from ietf.meeting.models import Session, Schedule, TimeSlot, SchedTimeSessAssignment, Room
 
 
-BUNDLED_AGENDA_VERSION = '0.6'
-BUNDLED_AGENDA_FILENAME = 'paris_agenda_2026_final.docx'
+BUNDLED_AGENDA_VERSION = '0.7'
+BUNDLED_AGENDA_FILENAME = 'paris_agenda_2026_v06.docx'
 
 
 class Command(BaseCommand):

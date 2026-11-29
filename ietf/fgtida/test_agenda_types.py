@@ -53,7 +53,7 @@ class AgendaTypeTests(TestCase):
         self.assertEqual(slot.location.name, 'ROOM XI')
         self.assertEqual(Document.objects.filter(session__meeting=meeting, name=doc.name).distinct().count(), 1)
 
-    def test_bundled_final_preserves_previous_download_and_updates_public_session_links(self):
+    def test_bundled_v06_preserves_previous_download_and_updates_public_session_links(self):
         from pathlib import Path
         from . import core
         from .models import DocumentVersion
@@ -68,9 +68,9 @@ class AgendaTypeTests(TestCase):
         retained_slides = Document.objects.create(name='paris-old-conclusion-slides',
             title='Earlier conclusion slides', type_id='slides', group=self.root)
         SessionPresentation.objects.create(session=removed_session, document=retained_slides)
-        previous = Path(__file__).with_name('paris_agenda_2026_v04.docx').read_bytes()
+        previous = Path(__file__).with_name('paris_agenda_2026_final.docx').read_bytes()
         core.save_document(doc, core.actor_for(), 'Previous agenda', data=previous,
-            filename='agenda.docx', session=session, version='0.4')
+            filename='agenda.docx', session=session, version='0.6')
         old_file = Path(doc.get_file_name())
         call_command('update_paris_agenda', meeting=meeting.number, bundled_agenda=True,
             apply=True, stdout=StringIO())
@@ -78,9 +78,9 @@ class AgendaTypeTests(TestCase):
         # Re-fetch to discard the model's memoized path from the earlier version.
         doc = Document.objects.get(pk=doc.pk)
         self.assertEqual(Path(doc.get_file_name()).read_bytes(),
-            Path(__file__).with_name('paris_agenda_2026_final.docx').read_bytes())
+            Path(__file__).with_name('paris_agenda_2026_v06.docx').read_bytes())
         self.assertEqual(old_file.read_bytes(), previous)
-        self.assertEqual(DocumentVersion.objects.get(document=doc, revision=doc.rev).version, '0.6')
+        self.assertEqual(DocumentVersion.objects.get(document=doc, revision=doc.rev).version, '0.7')
         call_command('update_paris_agenda', meeting=meeting.number, bundled_agenda=True,
             apply=True, stdout=StringIO())
         self.assertEqual(DocumentVersion.objects.filter(document=doc).count(), 2)
@@ -94,6 +94,9 @@ class AgendaTypeTests(TestCase):
         self.assertContains(page, 'href="https://tida-datatracker.org/doc/fg-tida-contribution-96/"')
         self.assertContains(page, 'Frank Van Damme')
         self.assertContains(page, 'Semantic Naming and Semantic Contexts')
+        self.assertContains(page, 'Invariant and Variant Properties of Agent Identity')
+        self.assertContains(page, 'Cheng-Kang Chu')
+        self.assertContains(page, 'Matías Salgado Mancilla')
         self.assertContains(page, 'Candidate definitions of artificial intelligence')
         self.assertContains(page, 'FG-TIDA-INCUBATION-024')
         session.refresh_from_db()
@@ -247,6 +250,9 @@ class AgendaTypeTests(TestCase):
         import json, re
         rows = json.loads(Path('ietf/fgtida/paris_agenda_2026.json').read_text())
         self.assertTrue(all(re.fullmatch(r'\d{2}:\d{2}–\d{2}:\d{2}', row['time']) for row in rows))
+        self.assertEqual([row['time'] for row in rows if row['day'] == 0][:7],
+            ['09:00–09:30', '09:30–10:00', '10:00–10:15', '10:15–10:45',
+             '10:45–11:15', '11:15–11:45', '11:45–12:45'])
         self.assertEqual([row['time'] for row in rows if row['day'] == 0][-3:],
             ['17:15–17:35', '17:35–18:05', '18:05–22:00'])
         end_of_day = [row for row in rows if row['day'] == 1][-2:]

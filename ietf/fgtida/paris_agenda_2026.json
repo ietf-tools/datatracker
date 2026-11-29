@@ -9,7 +9,7 @@
   },
   {
     "day": 0,
-    "time": "09:30–10:15",
+    "time": "09:30–10:00",
     "location": "ROOM XI",
     "event": "Session 2 – Terms of reference, objectives and current state of the Working Groups\n2.1 Terms of reference – FG-TIDA Co-Chairs\n\nDocument: [FG-TIDA terms of reference (ITU-T FG-TIDA page)](https://www.itu.int/en/ITU-T/focusgroups/tida/Pages/default.aspx)\n\n2.2 Objectives – FG-TIDA Co-Chairs\n\n2.3 Current state of the Working Groups – FG-TIDA Co-Chairs\n\n2.4 Calendar – FG-TIDA Co-Chairs",
     "presenters": "FG-TIDA Co-Chairs",
@@ -17,7 +17,7 @@
   },
   {
     "day": 0,
-    "time": "10:15–10:30",
+    "time": "10:00–10:15",
     "location": "ROOM XI",
     "event": "Session 3 – Structure and leadership\n3.1 Approval of the structure – FG-TIDA Co-Chairs\n\n3.2 Approval of the leadership – FG-TIDA Co-Chairs",
     "presenters": "FG-TIDA Co-Chairs",
@@ -25,7 +25,7 @@
   },
   {
     "day": 0,
-    "time": "10:30–11:00",
+    "time": "10:15–10:45",
     "location": "ROOM XI",
     "event": "Session 4 – Aligning against frameworks and mental models\n4.1 Aligning against frameworks and mental models – Sounil Yu, Ward Duchamps",
     "presenters": "Sounil Yu, FG-TIDA Vice-Chair",
@@ -33,7 +33,7 @@
   },
   {
     "day": 0,
-    "time": "11:00–11:30",
+    "time": "10:45–11:15",
     "location": "Hall, ROOM XI",
     "event": "Coffee break",
     "presenters": "",
@@ -41,7 +41,7 @@
   },
   {
     "day": 0,
-    "time": "11:30–12:00",
+    "time": "11:15–11:45",
     "location": "ROOM XI",
     "event": "Session 5 – New Work Items (NWI)\n5.1 Dispatch: allocation of NWIs to existing WGs, results of the Dispatch Committee – Arnaud Taddei",
     "presenters": "Dispatch Committee",
@@ -49,9 +49,9 @@
   },
   {
     "day": 0,
-    "time": "12:00–12:45",
+    "time": "11:45–12:45",
     "location": "ROOM XI",
-    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 1\n6.1 Welcome – WG2 Co-Chairs (12:00–12:05)\n\n6.2 WG2 scope and charter presentation – WG2 Co-Chairs (12:05–12:15)\n\n6.3 Approval of the WG2 charter – All (12:15–12:25)\n\nDocument: [FG-TIDA WG2 (IBEA) charter, v0.31](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg2wg2-ibea-charter-filesrcdocindexrst-1e9bcc989e/)\n\n6.4 Operation-Bound Least Agency: Requirements for Enforcing Security Policy on Agent Actions – Mohamed ElBendary (12:25–12:35)\n\nDocument: [FG-TIDA-WG2-005](https://tida-datatracker.org/doc/fg-tida-contribution-61/)\n\n6.5 Power of Attorney – Frank Van Damme (12:35–12:45)\n\nDocument: [FG-TIDA-WG2-009](https://tida-datatracker.org/doc/fg-tida-contribution-96/)",
+    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 1\n6.1 Welcome – WG2 Co-Chairs (11:45–11:50)\n\n6.2 WG2 scope and charter presentation – WG2 Co-Chairs (11:50–12:00)\n\n6.3 Approval of the WG2 charter – All (12:00–12:05)\n\nDocument: [FG-TIDA WG2 (IBEA) charter, v0.31](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg2wg2-ibea-charter-filesrcdocindexrst-1e9bcc989e/)\n\n6.4 Operation-Bound Least Agency: Requirements for Enforcing Security Policy on Agent Actions – Mohamed ElBendary (12:05–12:15)\n\nDocument: [FG-TIDA-WG2-005](https://tida-datatracker.org/doc/fg-tida-contribution-61/)\n\n6.5 Power of Attorney – Frank Van Damme (12:15–12:25)\n\nDocument: [FG-TIDA-WG2-009](https://tida-datatracker.org/doc/fg-tida-contribution-96/)\n\n6.6 Two-Axis Governance Envelope & Ephemeral Control Plane (CDA 2.0) – Matías Salgado Mancilla (12:25–12:35)\n\nDocument: [FG-TIDA-WG2-008](https://tida-datatracker.org/doc/fg-tida-contribution-88/)\n\n6.7 Preventive Enforcement and Bounded Escalation in AI-Agent Financial Services – Rimma Shiptsova (12:35–12:45)\n\nDocument: [FG-TIDA-WG2-007](https://tida-datatracker.org/doc/fg-tida-contribution-71/)",
     "presenters": "WG2 Co-Chairs",
     "outcome": ""
   },
@@ -67,7 +67,7 @@
     "day": 0,
     "time": "14:00–14:45",
     "location": "ROOM XI",
-    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 2\n6.6 Design-based identity for agents – Evangelos Haleplidis (14:00–14:10)\n\n6.7 Security framework and requirements for authorization and privilege lifecycle management of AI agents – Ying Wang (14:10–14:20)\n\nDocument: [FG-TIDA-INCUBATION-009](https://tida-datatracker.org/doc/fg-tida-contribution-70/)\n\n6.8 Multi-Level Delegated Authorization – Huawei (14:20–14:30)\n\nDocument: [FG-TIDA-INCUBATION-008](https://tida-datatracker.org/doc/fg-tida-contribution-69/)\n\n6.9 Semantic Naming and Semantic Contexts for Trustworthy Agentic Systems – Lixia Zhang (14:30–14:40)\n\nDocument: [FG-TIDA-WG2-012](https://tida-datatracker.org/doc/fg-tida-contribution-125/)\n\n6.10 Discussion, conclusion and next steps – WG2 Co-Chairs and All (14:40–14:45)",
+    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 2\n6.8 Invariant and Variant Properties of Agent Identity – Evangelos Haleplidis (14:00–14:10)\n\nDocument: [FG-TIDA-WG2-014](https://tida-datatracker.org/doc/fg-tida-contribution-130/)\n\n6.9 Security framework and requirements for authorization and privilege lifecycle management of AI agents – Ying Wang (14:10–14:20)\n\nDocument: [FG-TIDA-INCUBATION-009](https://tida-datatracker.org/doc/fg-tida-contribution-70/)\n\n6.10 Multi-Level Delegated Authorization – Cheng-Kang Chu (14:20–14:30)\n\nDocument: [FG-TIDA-INCUBATION-008](https://tida-datatracker.org/doc/fg-tida-contribution-69/)\n\n6.11 Semantic Naming and Semantic Contexts for Trustworthy Agentic Systems – Lixia Zhang (14:30–14:40)\n\nDocument: [FG-TIDA-WG2-012](https://tida-datatracker.org/doc/fg-tida-contribution-125/)\n\n6.12 Discussion, conclusion and next steps – WG2 Co-Chairs and All (14:40–14:45)",
     "presenters": "WG2 Co-Chairs",
     "outcome": ""
   },
