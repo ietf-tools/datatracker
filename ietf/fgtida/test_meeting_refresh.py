@@ -161,7 +161,9 @@ class MeetingRefreshTests(TestCase):
         from xml.etree import ElementTree
         meeting = self.meeting()
         call_command('update_paris_agenda', meeting=meeting.number, apply=True, stdout=StringIO())
-        with ZipFile(Path(__file__).with_name('paris_agenda_2026_v04.docx')) as word:
+        from .management.commands.update_paris_agenda import BUNDLED_AGENDA_FILENAME
+        from zoneinfo import ZoneInfo
+        with ZipFile(Path(__file__).with_name(BUNDLED_AGENDA_FILENAME)) as word:
             document = ElementTree.fromstring(word.read('word/document.xml'))
             relationships = ElementTree.fromstring(word.read('word/_rels/document.xml.rels'))
         ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
@@ -172,14 +174,20 @@ class MeetingRefreshTests(TestCase):
                        for row in table.findall('w:tr', ns)[1:]]
         self.client.logout()
         agenda = self.client.get(f'/meeting/{meeting.number}/agenda/')
+        meeting.refresh_from_db()
         total = 0
         for index, row in enumerate(source_rows, 1):
+            session = meeting.session_set.get(short=f'paris2026-{index:02}')
+            slot = session.timeslotassignments.get(schedule=meeting.schedule).timeslot
+            start = slot.time.astimezone(ZoneInfo(meeting.time_zone))
+            end = start + slot.duration
+            word_time = ''.join(row.findall('w:tc', ns)[0].itertext())
+            self.assertEqual(word_time, f'{start:%H:%M}–{end:%H:%M}')
             expected = list(dict.fromkeys(targets[link.get(relationship_id)]
                 for link in row.findall('.//w:hyperlink', ns)))
             if not expected:
                 continue
             total += len(expected)
-            session = meeting.session_set.get(short=f'paris2026-{index:02}')
             panel = self.client.get(f'/session/{session.pk}/materials/?partial=1&tab=documents')
             self.assertEqual(panel.context['selected_tab'], 'documents')
             references = next(items for key, label, items in panel.context['material_tabs'] if key == 'documents')
@@ -187,7 +195,7 @@ class MeetingRefreshTests(TestCase):
             for url in expected:
                 self.assertContains(agenda, f'href="{url}"')
                 self.assertContains(panel, f'href="{url}"')
-        self.assertEqual(total, 27)
+        self.assertEqual(total, 41)
 
     def test_agenda_references_are_deduplicated_sanitized_and_follow_admin_edits(self):
         import io
@@ -237,7 +245,7 @@ class MeetingRefreshTests(TestCase):
         self.assertEqual(len(wg2), 2)
         self.assertIn('12:25–12:35', wg2[0].agenda_note)
         self.assertIn('14:00–14:10', wg2[1].agenda_note)
-        self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 31)
+        self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 30)
         page = self.client.get(f'/meeting/{meeting.number}/agenda/')
         self.assertContains(page, 'Show meeting materials')
         self.assertContains(page, 'colspan="3"')

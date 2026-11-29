@@ -51,7 +51,7 @@
     "day": 0,
     "time": "12:00–12:45",
     "location": "ROOM XI",
-    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 1\n6.1 Welcome – WG2 Co-Chairs (12:00–12:05)\n\n6.2 WG2 scope and charter presentation – WG2 Co-Chairs (12:05–12:15)\n\n6.3 Approval of the WG2 charter – All (12:15–12:25)\n\nDocument: [FG-TIDA WG2 (IBEA) charter, v0.31](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg2wg2-ibea-charter-filesrcdocindexrst-1e9bcc989e/)\n\n6.4 Operation-Bound Least Agency: Requirements for Enforcing Security Policy on Agent Actions – Mohamed ElBendary (12:25–12:35)\n\nDocument: [FG-TIDA-WG2-005](https://tida-datatracker.org/doc/fg-tida-contribution-61/)\n\n6.5 Preventive Enforcement and Bounded Escalation in AI-Agent Financial Services – Rimma Shiptsova (12:35–12:45)\n\nDocument: [FG-TIDA-WG2-007](https://tida-datatracker.org/doc/fg-tida-contribution-71/)",
+    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 1\n6.1 Welcome – WG2 Co-Chairs (12:00–12:05)\n\n6.2 WG2 scope and charter presentation – WG2 Co-Chairs (12:05–12:15)\n\n6.3 Approval of the WG2 charter – All (12:15–12:25)\n\nDocument: [FG-TIDA WG2 (IBEA) charter, v0.31](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg2wg2-ibea-charter-filesrcdocindexrst-1e9bcc989e/)\n\n6.4 Operation-Bound Least Agency: Requirements for Enforcing Security Policy on Agent Actions – Mohamed ElBendary (12:25–12:35)\n\nDocument: [FG-TIDA-WG2-005](https://tida-datatracker.org/doc/fg-tida-contribution-61/)\n\n6.5 Power of Attorney – Frank Van Damme (12:35–12:45)\n\nDocument: [FG-TIDA-WG2-009](https://tida-datatracker.org/doc/fg-tida-contribution-96/)",
     "presenters": "WG2 Co-Chairs",
     "outcome": ""
   },
@@ -67,7 +67,7 @@
     "day": 0,
     "time": "14:00–14:45",
     "location": "ROOM XI",
-    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 2\n6.6 Power of Attorney – Franck Van Damme (14:00–14:10)\n\nDocument: [FG-TIDA-WG2-009](https://tida-datatracker.org/doc/fg-tida-contribution-96/)\n\n6.7 Two-Axis Governance Envelope & Ephemeral Control Plane (CDA 2.0) – Matías Salgado (14:10–14:20)\n\nDocument: [FG-TIDA-WG2-008](https://tida-datatracker.org/doc/fg-tida-contribution-88/)\n\n6.8 Design-based identity for agents – Evangelos Haleplidis (14:20–14:30)\n\n6.9 Discussion: dependencies and other open issues – All (14:30–14:40)\n\n6.10 Conclusion and next steps – WG2 Co-Chairs (14:40–14:45)",
+    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 2\n6.6 Design-based identity for agents – Evangelos Haleplidis (14:00–14:10)\n\n6.7 Security framework and requirements for authorization and privilege lifecycle management of AI agents – Ying Wang (14:10–14:20)\n\nDocument: [FG-TIDA-INCUBATION-009](https://tida-datatracker.org/doc/fg-tida-contribution-70/)\n\n6.8 Multi-Level Delegated Authorization – Huawei (14:20–14:30)\n\nDocument: [FG-TIDA-INCUBATION-008](https://tida-datatracker.org/doc/fg-tida-contribution-69/)\n\n6.9 Semantic Naming and Semantic Contexts for Trustworthy Agentic Systems – Lixia Zhang (14:30–14:40)\n\nDocument: [FG-TIDA-WG2-012](https://tida-datatracker.org/doc/fg-tida-contribution-125/)\n\n6.10 Discussion, conclusion and next steps – WG2 Co-Chairs and All (14:40–14:45)",
     "presenters": "WG2 Co-Chairs",
     "outcome": ""
   },
@@ -75,7 +75,7 @@
     "day": 0,
     "time": "14:45–16:15",
     "location": "ROOM XI",
-    "event": "Session 7 – WG0: Use Cases, Taxonomy, and Terminology (UCT)\n7.1 Approval of the WG0 charter – WG0 Co-Chairs\n\nDocument: [FG-TIDA WG0 (UCT) charter, v0.9](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg0wg0-uct-charter-filechartermd-00e34f21ae/)\n\n7.2 Terminology: discussion of selected contributions – WG0 Co-Chairs",
+    "event": "Session 7 – WG0: Use Cases, Taxonomy, and Terminology (UCT)\n7.1 Introduction, WG0 overview and approval of the WG0 charter – WG0 Co-Chairs (14:45–15:05)\n\nDocument: [FG-TIDA WG0 (UCT) charter, v0.9](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg0wg0-uct-charter-filechartermd-00e34f21ae/)\n\n7.2 Terminology – Duncan Sparrell (15:05–15:15)\n\nDocument: [Candidate definitions of artificial intelligence for the FG-TIDA terminology Technical Report (FG-TIDA-WG0-045)](https://tida-datatracker.org/doc/fg-tida-contribution-74/)\n\nDocument: [Candidate definitions of embodied artificial intelligence for the FG-TIDA terminology Technical Report (FG-TIDA-WG0-046)](https://tida-datatracker.org/doc/fg-tida-contribution-75/)\n\nDocument: [Candidate definitions of trust and related terms for the FG-TIDA terminology Technical Report (FG-TIDA-WG0-047)](https://tida-datatracker.org/doc/fg-tida-contribution-76/)\n\nDocument: [Candidate definitions of human and related terms for the FG-TIDA terminology Technical Report (FG-TIDA-WG0-048)](https://tida-datatracker.org/doc/fg-tida-contribution-77/)\n\nDocument: [Terminology work in FG-EAI TG1.1 of possible interest to FG-TIDA WG0 (FG-TIDA-WG0-054)](https://tida-datatracker.org/doc/fg-tida-contribution-92/)\n\n7.3 Terminology – Debora Comparin (15:15–15:25)\n\nDocument: [Proposed terms and definitions for agentic AI: agents, parties, tasks and roles (FG-TIDA-WG0-060)](https://tida-datatracker.org/doc/fg-tida-contribution-108/)\n\n7.4 Use case analytics + Q&A – WG0 Co-Chairs (15:25–15:45)\n\n7.5 Agent Identity and Rights Evidence for Published Text – Alexandre Leforestier, Panodyssey (15:45–15:55)\n\nDocument: [FG-TIDA-WG0-057](https://tida-datatracker.org/doc/fg-tida-contribution-97/)\n\n7.6 [Use Case] Maintaining agent identity and action-time state across changing executions – Syed Amir Hamza, Forkit AI (15:55–16:05)\n\nDocument: [FG-TIDA-WG0-035](https://tida-datatracker.org/doc/fg-tida-use-cases-use-case-maintaining-agent-identity-and-action-time-state-across-changing-executions-85/)\n\n7.7 Q&A and wrap-up – All (16:05–16:15)",
     "presenters": "WG0 Co-Chairs",
     "outcome": ""
   },
@@ -91,13 +91,13 @@
     "day": 0,
     "time": "16:45–17:15",
     "location": "ROOM XI",
-    "event": "Session 8 – WG0: Use Cases (fireside format)\n8.1 Use cases preselected through the Dispatch – WG0 Co-Chairs",
+    "event": "Session 8 – WG0: Use Cases (fireside format)\n8.1 [Use Case] A national payment rail defers agentic deployment until authority can be traced to a principal – Pam Dixon, World Privacy Forum (16:45–16:55)\n\nDocument: [FG-TIDA-WG0-034](https://tida-datatracker.org/doc/fg-tida-use-cases-use-case-a-national-payment-rail-defers-agentic-deployment-until-authority-can-be-traced-to-a-principal-84/)\n\n8.2 [Use Case] When the controls work but the system fails – Iván Abril Palma, Tegrity.AI (16:55–17:05)\n\nDocument: [FG-TIDA-WG0-027](https://tida-datatracker.org/doc/fg-tida-use-cases-use-case-when-the-controls-work-but-the-system-fails-six-failure-scenarios-and-three-implementation-walkthroughs-77/)\n\n8.3 Use cases – Duncan Sparrell (17:05–17:15)\n\nDocument: [Use case: agents and humans in the software and AI supply chain (FG-TIDA-WG0-051)](https://tida-datatracker.org/doc/fg-tida-contribution-87/)\n\nDocument: [Use case: human-in-the-loop approval of an agent action by a natural person (FG-TIDA-WG0-052)](https://tida-datatracker.org/doc/fg-tida-contribution-89/)\n\nDocument: [Use case: graded trust and graded authority for an AI agent's dual-use cybersecurity capabilities (FG-TIDA-WG0-055)](https://tida-datatracker.org/doc/fg-tida-contribution-93/)",
     "presenters": "WG0 Co-Chairs",
     "outcome": ""
   },
   {
     "day": 0,
-    "time": "17:15–17:30",
+    "time": "17:15–17:35",
     "location": "ROOM XI",
     "event": "Keynote\nGabriela RAMOS, Senior Fellow, Institute for AI Policy and Strategy",
     "presenters": "",
@@ -105,23 +105,15 @@
   },
   {
     "day": 0,
-    "time": "17:30–18:15",
+    "time": "17:35–18:05",
     "location": "ROOM XI",
-    "event": "Session 9 – Working methods\n9.1 Tutorial on FG working methods (Recommendation ITU-T A.7) – ITU-T Secretariat\n\nDocument: [FG-TIDA video tutorials (Datatracker training page)](https://tida-datatracker.org/training/)\n\nDocument: [Recommendation ITU-T A.7](https://www.itu.int/rec/T-REC-A.7)\n\n9.2 Deliverable lifecycle, open-development approach and decision process – Debora Comparin\n\nDocument: [How to contribute to FG-TIDA (GitHub)](https://github.com/FG-TIDA/.github/blob/main/contribute/index.html)",
+    "event": "Session 9 – Working methods\n9.1 Deliverable lifecycle, open-development approach and decision process – Thomas Basikolo and Debora Comparin\n\nDocument: [How to contribute to FG-TIDA (GitHub)](https://github.com/FG-TIDA/.github/blob/main/contribute/index.html)\n\n9.2 Tutorial on FG working methods (Recommendation ITU-T A.7) – Franck Konan\n\nDocument: [FG-TIDA video tutorials (Datatracker training page)](https://tida-datatracker.org/training/)\n\nDocument: [Recommendation ITU-T A.7](https://www.itu.int/rec/T-REC-A.7)",
     "presenters": "ITU-T Secretariat; Debora Comparin, FG-TIDA Co-Chair",
     "outcome": ""
   },
   {
     "day": 0,
-    "time": "18:15–18:30",
-    "location": "ROOM XI",
-    "event": "Session 10 – Conclusion of Day 1",
-    "presenters": "FG-TIDA Co-Chairs",
-    "outcome": ""
-  },
-  {
-    "day": 0,
-    "time": "18:30–22:00",
+    "time": "18:05–22:00",
     "location": "UNESCO",
     "event": "Networking and dinner at UNESCO",
     "presenters": "",

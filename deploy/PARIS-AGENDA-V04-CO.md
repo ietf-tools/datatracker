@@ -1,5 +1,9 @@
 # Paris agenda v0.4
 
+For the final agenda and Word download, follow
+[PARIS-AGENDA-FINAL.md](PARIS-AGENDA-FINAL.md). The `--bundled-agenda` option now
+selects the final file; this page records the earlier v0.4 schedule.
+
 The Paris meeting agenda now follows the supplied Word document
 `agenda-fg-tida-first-meeting-2026-11-30-0.4 CO.docx`. It has 31 rows, three public
 columns (Time, Location, Event) and 27 clickable document references. All times

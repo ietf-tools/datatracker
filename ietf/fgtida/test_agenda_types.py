@@ -53,18 +53,24 @@ class AgendaTypeTests(TestCase):
         self.assertEqual(slot.location.name, 'ROOM XI')
         self.assertEqual(Document.objects.filter(session__meeting=meeting, name=doc.name).distinct().count(), 1)
 
-    def test_bundled_v04_preserves_previous_download_and_updates_public_session_links(self):
+    def test_bundled_final_preserves_previous_download_and_updates_public_session_links(self):
         from pathlib import Path
         from . import core
         from .models import DocumentVersion
-        meeting = Meeting.objects.create(number='paris-v04-file-test', type_id='tida',
+        meeting = Meeting.objects.create(number='paris-final-file-test', type_id='tida',
             date=date(2026, 11, 30), days=2, time_zone='Europe/Paris')
         session = Session.objects.create(meeting=meeting, group=self.root,
             name='Session 1 – High-level session', purpose_id='regular', type_id='session')
-        doc = Document(name='paris-v04-agenda', title='Paris meeting agenda', type_id='tida', group=self.root)
-        previous = Path(__file__).with_name('paris_agenda_2026_v03.docx').read_bytes()
+        doc = Document(name='paris-final-agenda', title='Paris meeting agenda', type_id='tida', group=self.root)
+        removed_session = Session.objects.create(meeting=meeting, group=self.root,
+            name='Session 10 – Conclusion of Day 1', purpose_id='regular', type_id='session')
+        from ietf.meeting.models import SessionPresentation
+        retained_slides = Document.objects.create(name='paris-old-conclusion-slides',
+            title='Earlier conclusion slides', type_id='slides', group=self.root)
+        SessionPresentation.objects.create(session=removed_session, document=retained_slides)
+        previous = Path(__file__).with_name('paris_agenda_2026_v04.docx').read_bytes()
         core.save_document(doc, core.actor_for(), 'Previous agenda', data=previous,
-            filename='agenda.docx', session=session, version='0.3')
+            filename='agenda.docx', session=session, version='0.4')
         old_file = Path(doc.get_file_name())
         call_command('update_paris_agenda', meeting=meeting.number, bundled_agenda=True,
             apply=True, stdout=StringIO())
@@ -72,17 +78,23 @@ class AgendaTypeTests(TestCase):
         # Re-fetch to discard the model's memoized path from the earlier version.
         doc = Document.objects.get(pk=doc.pk)
         self.assertEqual(Path(doc.get_file_name()).read_bytes(),
-            Path(__file__).with_name('paris_agenda_2026_v04.docx').read_bytes())
+            Path(__file__).with_name('paris_agenda_2026_final.docx').read_bytes())
         self.assertEqual(old_file.read_bytes(), previous)
-        self.assertEqual(DocumentVersion.objects.get(document=doc, revision=doc.rev).version, '0.4')
+        self.assertEqual(DocumentVersion.objects.get(document=doc, revision=doc.rev).version, '0.6')
         call_command('update_paris_agenda', meeting=meeting.number, bundled_agenda=True,
             apply=True, stdout=StringIO())
         self.assertEqual(DocumentVersion.objects.filter(document=doc).count(), 2)
+        removed_session.refresh_from_db()
+        self.assertFalse(removed_session.on_agenda)
+        self.assertTrue(SessionPresentation.objects.filter(session=removed_session, document=retained_slides).exists())
+        self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 30)
         self.client.logout()
         page = self.client.get(f'/meeting/{meeting.number}/agenda/')
         self.assertContains(page, 'Gabriela RAMOS')
         self.assertContains(page, 'href="https://tida-datatracker.org/doc/fg-tida-contribution-96/"')
-        self.assertContains(page, 'Franck Van Damme')
+        self.assertContains(page, 'Frank Van Damme')
+        self.assertContains(page, 'Semantic Naming and Semantic Contexts')
+        self.assertContains(page, 'Candidate definitions of artificial intelligence')
         self.assertContains(page, 'FG-TIDA-INCUBATION-024')
         session.refresh_from_db()
         self.assertEqual(session.agenda_presenters, 'FG-TIDA Co-Chairs')
@@ -192,7 +204,7 @@ class AgendaTypeTests(TestCase):
             self.assertTrue(session.on_agenda)
             self.assertTrue(session.name.endswith(f'part {part}'))
             self.assertTrue(SessionPresentation.objects.filter(session=session, document=slide).exists())
-        self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 31)
+        self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 30)
 
     def test_admin_can_delete_session_and_its_hidden_scheduling_history(self):
         from django.contrib import admin
@@ -222,7 +234,7 @@ class AgendaTypeTests(TestCase):
         self.assertFalse(meeting.session_set.exists())
         call_command('update_paris_agenda', apply=True, stdout=StringIO())
         identifiers = set(meeting.session_set.values_list('pk', flat=True))
-        self.assertEqual(len(identifiers), 31)
+        self.assertEqual(len(identifiers), 30)
         first = meeting.session_set.get(short='paris2026-01')
         self.assertEqual(first.agenda_outcome, '')
         self.assertIn('1.2 Address by the French Government', first.agenda_note)
@@ -235,6 +247,8 @@ class AgendaTypeTests(TestCase):
         import json, re
         rows = json.loads(Path('ietf/fgtida/paris_agenda_2026.json').read_text())
         self.assertTrue(all(re.fullmatch(r'\d{2}:\d{2}–\d{2}:\d{2}', row['time']) for row in rows))
+        self.assertEqual([row['time'] for row in rows if row['day'] == 0][-3:],
+            ['17:15–17:35', '17:35–18:05', '18:05–22:00'])
         end_of_day = [row for row in rows if row['day'] == 1][-2:]
         self.assertEqual([row['time'] for row in end_of_day], ['17:15–17:45', '17:45–22:00'])
         call_command('update_paris_agenda', apply=True, stdout=StringIO())
