@@ -4,6 +4,10 @@ For the final agenda and downloadable Word document, follow
 [PARIS-AGENDA-FINAL.md](PARIS-AGENDA-FINAL.md). The `--bundled-agenda` option
 now selects the final file. The participant-import instructions below remain applicable.
 
+For the updated registration file with separate names and attendance, follow
+[PARTICIPANTS-REFRESH.md](PARTICIPANTS-REFRESH.md). The older CSV example below
+describes the previous full-name export.
+
 The reviewed agenda has 30 rows and three public columns: Time, Location and
 Event. Session 1 uses the supplied high-level wording. WG2's detailed programme
 is distributed across 12:00–12:45 and 14:00–14:45. The final session ends at

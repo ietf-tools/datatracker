@@ -84,14 +84,17 @@ python ietf/manage.py update_paris_agenda --apply --skip-checks
 Each meeting now has **Participants** in its navigation, for example:
 `/meeting/tida-2026-11-30-first-focus-group-meeting/participants/`.
 
-The table uses the IETF example's columns: Family Name, Given Name, Organization,
-Country/Territory and Reg Type. Remote and Onsite filters are available. All lists
+The table uses the registration columns: First name, Last name, Organization,
+Country and Reg. type. Online and Onsite filters are available. All lists
 start empty. No registrations, user accounts or IETF participant data are copied.
 
 Later open **Admin → Meeting participants → Add**, choose the meeting, enter
-the supplied names/affiliation/country and select Remote or Onsite. An account is
+the supplied names/affiliation/country and select Online or Onsite. An account is
 not required. Check **Published** only when the data has been authorized for
 public listing. Unpublished records remain invisible on the public page.
+
+For a complete roster refresh using a private CSV, see
+[PARTICIPANTS-REFRESH.md](PARTICIPANTS-REFRESH.md).
 
 ## Metadata corrections and missing upload investigations
 

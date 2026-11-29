@@ -112,7 +112,7 @@ class MeetingSubmissionTests(TestCase):
         url = f'/meeting/{self.meeting.number}/participants/'
         response = self.client.get(url)
         self.assertContains(response, 'No participants have been published')
-        for column in ['Full Name', 'Organization', 'Country', 'Reg Type']:
+        for column in ['First name', 'Last name', 'Organization', 'Country', 'Reg. type']:
             self.assertContains(response, column)
         row = MeetingParticipant.objects.create(meeting=self.meeting, first_name='Example', last_name='Participant',
             affiliation='Example Lab', country='Example territory', attendance='remote')

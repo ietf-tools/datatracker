@@ -83,12 +83,100 @@ class MeetingRefreshTests(TestCase):
         page = self.client.get(f'/meeting/{meeting.number}/participants/')
         self.assertEqual(page.context['total'], 2)
         self.assertEqual(page.context['country_count'], 2)
-        self.assertContains(page, 'Full Name')
+        self.assertContains(page, 'First name')
+        self.assertContains(page, 'Last name')
         self.assertNotContains(page, 'Family Name')
         self.assertNotContains(page, 'Hidden Org')
         self.assertEqual(self.client.get(f'/meeting/{meeting.number}/participants/?attendance=unknown').context['filtered_count'], 1)
         self.assertContains(self.client.get(f'/meeting/{meeting.number}/participants/?q=Germany'), 'Example New')
         self.assertEqual(self.client.post(f'/meeting/{meeting.number}/participants/').status_code, 405)
+
+    def test_split_name_roster_updates_legacy_names_attendance_and_publication_without_duplicates(self):
+        from django.contrib.auth.models import User
+        meeting = self.meeting()
+        old = MeetingParticipant.objects.create(meeting=meeting, full_name='Known Example',
+            affiliation='Example Lab', country='France', published=True)
+        removed = MeetingParticipant.objects.create(meeting=meeting, full_name='Earlier Registration', published=True)
+        other = Meeting.objects.create(number='other-roster', type_id='tida', date=date(2027, 1, 26), days=1)
+        untouched = MeetingParticipant.objects.create(meeting=other, full_name='Other Meeting', published=True)
+        account_count = User.objects.count()
+        data = ('First name,Last name,Organization,Country,Reg. type,Email\n'
+                'Example,Known,Example Lab,France,Online,private@example.test\n'
+                'Another,Person,Other Lab,Germany,Onsite,other@example.test\n'
+                'Another,Person,Other Lab,Germany,Onsite,other@example.test\n')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'registrations.csv'
+            path.write_text(data, encoding='utf-8-sig')
+            output = StringIO()
+            options = dict(meeting=meeting.number, csv_path=str(path), publish=True, replace_public=True, stdout=output)
+            call_command('import_fgtida_participants', **options)
+            old.refresh_from_db()
+            self.assertEqual((old.first_name, old.last_name, old.attendance), ('', '', ''))
+            self.assertTrue(MeetingParticipant.objects.get(pk=removed.pk).published)
+            for _ in range(2):
+                call_command('import_fgtida_participants', apply=True, **options)
+            self.assertIn('1 duplicate CSV rows skipped', output.getvalue())
+            self.assertNotIn('Example Lab', output.getvalue())
+            self.assertNotIn('private@example.test', output.getvalue())
+        old.refresh_from_db()
+        self.assertEqual((old.first_name, old.last_name, old.full_name, old.attendance), ('Example', 'Known', '', 'remote'))
+        self.assertFalse(MeetingParticipant.objects.get(pk=removed.pk).published)
+        self.assertTrue(MeetingParticipant.objects.get(pk=untouched.pk).published)
+        self.assertEqual(meeting.tida_participants.count(), 3)
+        self.assertEqual(meeting.tida_participants.filter(published=True).count(), 2)
+        self.assertEqual(User.objects.count(), account_count)
+        self.client.logout()
+        page = self.client.get(f'/meeting/{meeting.number}/participants/')
+        self.assertEqual((page.context['onsite'], page.context['online'], page.context['total']), (1, 1, 2))
+        self.assertContains(page, '<td>Example</td><td>Known</td>', html=True)
+        self.assertNotContains(page, 'Earlier Registration')
+        self.assertEqual(self.client.get(f'/meeting/{meeting.number}/participants/?sort=-last').context['participants'][0].last_name, 'Person')
+        self.assertEqual(self.client.get(f'/meeting/{meeting.number}/participants/?attendance=online').context['filtered_count'], 1)
+
+    def test_explicit_reversed_names_remain_distinct_on_repeated_import(self):
+        meeting = self.meeting()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'registrations.csv'
+            path.write_text('First name,Last name,Organization,Country,Reg. type\n'
+                'Alex,Jordan,Lab,France,Online\nJordan,Alex,Lab,France,Onsite\n', encoding='utf-8')
+            for _ in range(2):
+                call_command('import_fgtida_participants', meeting=meeting.number, csv_path=str(path), apply=True, stdout=StringIO())
+        self.assertEqual(meeting.tida_participants.count(), 2)
+        self.assertEqual(meeting.tida_participants.get(first_name='Alex').attendance, 'remote')
+        self.assertEqual(meeting.tida_participants.get(first_name='Jordan').attendance, 'onsite')
+
+    def test_participant_import_rejects_conflicting_attendance_and_empty_replace_roster(self):
+        from django.core.management.base import CommandError
+        meeting = self.meeting()
+        existing = MeetingParticipant.objects.create(meeting=meeting, first_name='Example', last_name='Person', published=True)
+        header = 'First name,Last name,Organization,Country,Reg. type\n'
+        invalid = [header, header + 'Example,Person,Lab,France,Unknown\n',
+                   header + 'Example,Person,Lab,France,Online\nExample,Person,Lab,France,Onsite\n']
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'registrations.csv'
+            for data in invalid:
+                path.write_text(data, encoding='utf-8-sig')
+                with self.assertRaises(CommandError):
+                    call_command('import_fgtida_participants', meeting=meeting.number, csv_path=str(path),
+                        publish=True, replace_public=True, apply=True, stdout=StringIO())
+                self.assertTrue(MeetingParticipant.objects.get(pk=existing.pk).published)
+                self.assertEqual(meeting.tida_participants.count(), 1)
+            with self.assertRaisesMessage(CommandError, '--replace-public requires --publish'):
+                call_command('import_fgtida_participants', meeting=meeting.number, csv_path=str(path),
+                    replace_public=True, apply=True, stdout=StringIO())
+
+    def test_ambiguous_legacy_participant_match_rolls_back_other_rows(self):
+        from django.core.management.base import CommandError
+        meeting = self.meeting()
+        for name in ('Example Person', 'Person Example'):
+            MeetingParticipant.objects.create(meeting=meeting, full_name=name, affiliation='Lab', country='France')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'registrations.csv'
+            path.write_text('First name,Last name,Organization,Country,Reg. type\n'
+                'New,Person,Other,Germany,Online\nExample,Person,Lab,France,Onsite\n', encoding='utf-8')
+            with self.assertRaisesMessage(CommandError, 'Ambiguous existing participant identities'):
+                call_command('import_fgtida_participants', meeting=meeting.number, csv_path=str(path), apply=True, stdout=StringIO())
+        self.assertEqual(meeting.tida_participants.count(), 2)
 
     def test_liaison_filters_details_and_unpublished_document_boundary(self):
         incoming = Document.objects.create(name='incoming-liaison-test', title='Incoming example liaison', type_id='tida', group=self.root)

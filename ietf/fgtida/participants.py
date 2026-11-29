@@ -24,19 +24,27 @@ def participant_list(request, num):
     if attendance not in ('onsite', 'remote', 'unknown'):
         attendance = ''
     records = public.annotate(public_name=Case(When(full_name='', then=Trim(Concat('first_name', Value(' '), 'last_name'))),
-        default=F('full_name'), output_field=CharField()))
+        default=F('full_name'), output_field=CharField()),
+        public_first=Case(When(first_name='', last_name='', then=F('full_name')),
+            default=F('first_name'), output_field=CharField()),
+        public_type=Case(When(attendance='remote', then=Value('Online')),
+            When(attendance='onsite', then=Value('Onsite')), default=Value(''), output_field=CharField()))
     if query:
         records = records.filter(Q(public_name__icontains=query) | Q(affiliation__icontains=query) | Q(country__icontains=query))
     if attendance:
         records = records.filter(attendance='' if attendance == 'unknown' else attendance)
-    selected_sort = request.GET.get('sort', 'name')
-    sorts = {'name': 'public_name', 'organization': 'affiliation', 'country': 'country', 'type': 'attendance'}
+    selected_sort = request.GET.get('sort', 'first')
+    if selected_sort.removeprefix('-') == 'name':  # Keep earlier bookmarked sort URLs working.
+        selected_sort = '-first' if selected_sort.startswith('-') else 'first'
+    sorts = {'first': 'public_first', 'last': 'last_name',
+             'organization': 'affiliation', 'country': 'country', 'type': 'public_type'}
     sort_key = selected_sort.removeprefix('-')
     if sort_key not in sorts:
-        selected_sort = 'name'
-        sort_key = 'name'
+        selected_sort = 'first'
+        sort_key = 'first'
     ordering = Lower(sorts[sort_key])
-    records = list(records.order_by(ordering.desc() if selected_sort.startswith('-') else ordering.asc(), Lower('public_name'), 'pk'))
+    records = list(records.order_by(ordering.desc() if selected_sort.startswith('-') else ordering.asc(),
+        Lower('last_name'), Lower('public_name'), 'pk'))
 
     def url(**changes):
         params = request.GET.copy()
@@ -48,8 +56,8 @@ def participant_list(request, num):
         'participants': records, 'filtered_count': len(records), 'query': query, 'selected_attendance': attendance,
         'meeting_choices': core.meetings().order_by('-date'),
         'sort_links': [(key, label, url(sort=('-' + key) if selected_sort == key else key),
-            ('descending' if selected_sort.startswith('-') else 'ascending') if sort_key == key else 'none') for key, label in [('name', 'Full Name'),
-            ('organization', 'Organization'), ('country', 'Country'), ('type', 'Reg Type')]],
+            ('descending' if selected_sort.startswith('-') else 'ascending') if sort_key == key else 'none') for key, label in [('first', 'First name'),
+            ('last', 'Last name'), ('organization', 'Organization'), ('country', 'Country'), ('type', 'Reg. type')]],
         'total': len(statistics), 'country_count': len(countries), 'organization_count': len({key.casefold() for key in organizations}),
         'countries': sorted(countries.items(), key=lambda pair: (-pair[1], pair[0])),
         'organizations': sorted(organizations.items(), key=lambda pair: (-pair[1], pair[0])),

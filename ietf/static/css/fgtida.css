@@ -118,16 +118,17 @@ html { scroll-padding-top: calc(var(--fg-tida-header-height) + 24px); }
 .fg-participants-table th a { display: flex; align-items: center; justify-content: space-between; gap: .6rem; color: var(--bs-body-color); text-decoration: none; }
 .fg-participants-table th a:hover { text-decoration: underline; }
 .fg-participants-sort { color: var(--bs-secondary-color); font-size: .85rem; }
-.fg-participants-table th:nth-child(1) { width: 26%; }
-.fg-participants-table th:nth-child(2) { width: 44%; }
-.fg-participants-table th:nth-child(3) { width: 22%; }
-.fg-participants-table th:nth-child(4) { width: 8%; }
+.fg-participants-table th:nth-child(1) { width: 18%; }
+.fg-participants-table th:nth-child(2) { width: 18%; }
+.fg-participants-table th:nth-child(3) { width: 36%; }
+.fg-participants-table th:nth-child(4) { width: 20%; }
+.fg-participants-table th:nth-child(5) { width: 8%; }
 @media (max-width: 767.98px) {
   .fg-participants-header { flex-direction: column; gap: 1rem; margin: 1rem 0 2rem; }
   .fg-participants-meeting { flex-basis: auto; width: min(100%, 22rem); }
   .fg-participants-heading { width: 100%; }
   .fg-participants-totals { font-size: 1rem; gap: .5rem; }
-  .fg-participants-table { min-width: 38rem; font-size: .95rem; }
+  .fg-participants-table { min-width: 44rem; font-size: .95rem; }
 }
 .fgtida-session-actions { float: right; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .22rem; margin: .1rem 0 .1rem .65rem; }
 .fgtida-resource-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 1.65rem; height: 1.7rem; padding: .15rem .22rem; border-radius: .2rem; text-decoration: none; color: #0657d9; background: #edf4ff; font-size: 1rem; }
