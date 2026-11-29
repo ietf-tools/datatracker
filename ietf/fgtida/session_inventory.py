@@ -1,8 +1,65 @@
 """A single checked catalogue for session buttons and the materials dialog."""
 from pathlib import Path
+from functools import lru_cache
+from html.parser import HTMLParser
 from urllib.parse import urlsplit
 from django.urls import reverse
 from . import core
+
+
+def _parse_agenda_links(text):
+    from .rendering import markdown_fragment
+
+    class References(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.links, self.seen, self.href, self.label = [], set(), '', []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == 'a':
+                self.href = dict(attrs).get('href', '')
+                self.label = []
+
+        def handle_data(self, data):
+            if self.href:
+                self.label.append(data)
+
+        def handle_endtag(self, tag):
+            if tag != 'a':
+                return
+            href = self.href
+            self.href = ''
+            try:
+                parts = urlsplit(href)
+            except ValueError:
+                return
+            if not ((parts.scheme in {'http', 'https'} and parts.netloc)
+                    or (not parts.scheme and not parts.netloc and parts.path.startswith('/'))):
+                return
+            if href not in self.seen:
+                self.seen.add(href)
+                self.links.append((' '.join(''.join(self.label).split()) or href, href))
+
+    parser = References()
+    # Reuse the reading preview's Markdown parser and URL sanitizer; never
+    # fetch linked documents or interpret references as uploaded slide files.
+    parser.feed(markdown_fragment(text))
+    parser.close()
+    return tuple(parser.links)
+
+
+_cached_agenda_links = lru_cache(maxsize=64)(_parse_agenda_links)
+
+
+def agenda_references(note):
+    text = str(note or '')
+    if not text:
+        return []
+    # Keep large pasted agendas out of the process cache. Content is the key,
+    # so admin edits take effect immediately without cache invalidation.
+    pairs = _cached_agenda_links(text) if len(text) <= 65536 else _parse_agenda_links(text)
+    return [{'title': title, 'url': url, 'available': True,
+             'format': Path(urlsplit(url).path).suffix.lower()} for title, url in pairs]
 
 
 def inventory(session):
@@ -31,7 +88,8 @@ def inventory(session):
             return True
         return allowed_digest(digest, filename) if row else False
 
-    grouped = {'agenda': [], 'slides': [], 'minutes': [], 'recording': []}
+    grouped = {'agenda': [], 'documents': agenda_references(session.agenda_note),
+               'slides': [], 'minutes': [], 'recording': []}
     ready = True
     for doc in docs:
         available = not doc.uploaded_filename or (checked(digests[doc.pk], doc.uploaded_filename) and Path(doc.get_file_name()).is_file())

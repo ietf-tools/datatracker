@@ -156,6 +156,73 @@ class MeetingRefreshTests(TestCase):
         self.assertContains(response, 'PowerPoint slides')
         self.assertNotContains(response, 'Recording only')
 
+    def test_every_word_agenda_link_is_in_its_own_session_documents_panel(self):
+        from zipfile import ZipFile
+        from xml.etree import ElementTree
+        meeting = self.meeting()
+        call_command('update_paris_agenda', meeting=meeting.number, apply=True, stdout=StringIO())
+        with ZipFile(Path(__file__).with_name('paris_agenda_2026_v04.docx')) as word:
+            document = ElementTree.fromstring(word.read('word/document.xml'))
+            relationships = ElementTree.fromstring(word.read('word/_rels/document.xml.rels'))
+        ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+        relationship_id = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
+        targets = {item.get('Id'): item.get('Target') for item in relationships
+                   if item.get('Type', '').endswith('/hyperlink')}
+        source_rows = [row for table in document.findall('w:body/w:tbl', ns)
+                       for row in table.findall('w:tr', ns)[1:]]
+        self.client.logout()
+        agenda = self.client.get(f'/meeting/{meeting.number}/agenda/')
+        total = 0
+        for index, row in enumerate(source_rows, 1):
+            expected = list(dict.fromkeys(targets[link.get(relationship_id)]
+                for link in row.findall('.//w:hyperlink', ns)))
+            if not expected:
+                continue
+            total += len(expected)
+            session = meeting.session_set.get(short=f'paris2026-{index:02}')
+            panel = self.client.get(f'/session/{session.pk}/materials/?partial=1&tab=documents')
+            self.assertEqual(panel.context['selected_tab'], 'documents')
+            references = next(items for key, label, items in panel.context['material_tabs'] if key == 'documents')
+            self.assertEqual([reference['url'] for reference in references], expected)
+            for url in expected:
+                self.assertContains(agenda, f'href="{url}"')
+                self.assertContains(panel, f'href="{url}"')
+        self.assertEqual(total, 27)
+
+    def test_agenda_references_are_deduplicated_sanitized_and_follow_admin_edits(self):
+        import io
+        import tarfile
+        from .session_inventory import agenda_references
+        note = ('[First **charter**](https://example.test/charter?q=1&v=2)\n\n'
+                '[Repeated](https://example.test/charter?q=1&v=2)\n\n'
+                '[Internal document](/doc/example/)\n\n'
+                '[Unsafe](javascript:alert(1))\n\n'
+                '![Tracking image](https://example.test/tracker.png)')
+        links = agenda_references(note)
+        self.assertEqual([(item['title'], item['url']) for item in links], [
+            ('First charter', 'https://example.test/charter?q=1&v=2'),
+            ('Internal document', '/doc/example/')])
+        meeting = self.meeting()
+        session = Session.objects.create(meeting=meeting, group=self.root, name='Linked references',
+            purpose_id='regular', type_id='session', agenda_note=note)
+        self.client.logout()
+        page = self.client.get(f'/session/{session.pk}/materials/?tab=documents')
+        self.assertContains(page, 'data-material-panel="documents"')
+        self.assertNotContains(page, 'href="javascript:')
+        # The archive contains a reference manifest, without downloading the
+        # remote document or reclassifying it as a checked upload.
+        archive = self.client.get(f'/session/{session.pk}/materials.tar')
+        with tarfile.open(fileobj=io.BytesIO(b''.join(archive.streaming_content))) as tar:
+            self.assertEqual(tar.getnames(), ['README.txt'])
+            manifest = tar.extractfile('README.txt').read().decode()
+        self.assertIn('https://example.test/charter?q=1&v=2', manifest)
+        self.assertNotIn('javascript:', manifest)
+        session.agenda_note = '[Revised reference](https://example.test/revised)'
+        session.save(update_fields=['agenda_note'])
+        revised = self.client.get(f'/session/{session.pk}/materials/?partial=1&tab=documents')
+        self.assertContains(revised, 'href="https://example.test/revised"')
+        self.assertNotContains(revised, 'href="https://example.test/charter')
+
     def test_paris_v03_split_wg2_timing_and_material_identity_survive_repeated_updates(self):
         meeting = Meeting.objects.create(number='paris-v03-test', type_id='tida', date=date(2026, 11, 30), days=2, time_zone='Europe/Paris')
         old = Session.objects.create(meeting=meeting, group=self.root, purpose_id='regular', type_id='session', name='Session 4 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA)')

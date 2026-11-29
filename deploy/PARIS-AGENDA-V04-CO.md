@@ -13,6 +13,13 @@ The source document is bundled unchanged as
 retained. Existing sessions are matched by topic, including separate WG2 parts,
 so their slides and minutes keep their original session links.
 
+**Show meeting materials > Documents** lists the hyperlinks from each session's
+agenda, preserving the Word file's labels and target URLs. The same references
+remain clickable under Agenda and are listed in the checked-materials archive's
+README. External files are linked, not fetched or relabelled as slide uploads.
+Existing file security checks still apply to downloads hosted on Datatracker.
+Editing a session's agenda in admin also updates its Documents list.
+
 ## Update the live meeting after deployment
 
 1. Take the normal database and persistent-disk backup.

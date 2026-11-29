@@ -17,12 +17,12 @@ def materials(request, pk):
     grouped, archive_ready = inventory(session)
     assignment = session.timeslotassignments.filter(schedule_id=session.meeting.schedule_id).select_related('timeslot__location').order_by('timeslot__time').first()
     selected = request.GET.get('tab', 'agenda')
-    if selected not in {'agenda', 'slides', 'minutes'}:
+    if selected not in {'agenda', 'documents', 'slides', 'minutes'}:
         selected = 'agenda'
     context = {'session': session, 'meeting': session.meeting, 'assignment': assignment, 'archive_ready': archive_ready,
         'ends_at': assignment.timeslot.time + assignment.timeslot.duration if assignment else None,
         'selected_tab': selected, 'material_tabs': [(key, label, grouped[key]) for key, label in
-            [('agenda', 'Agenda'), ('slides', 'Slides'), ('minutes', 'Minutes')]]}
+            [('agenda', 'Agenda'), ('documents', 'Documents'), ('slides', 'Slides'), ('minutes', 'Minutes')]]}
     template = 'fgtida/session_materials_panel.html' if request.GET.get('partial') == '1' else 'fgtida/session_materials.html'
     response = render(request, template, context)
     response['Cache-Control'] = 'no-store'
@@ -62,6 +62,11 @@ def archive(request, pk):
                 lambda r=resource: attachment_chunks(r)))
         elif resource.url:
             links.append(f'{resource.title}: {resource.url}')
+    from .session_inventory import agenda_references
+    for reference in agenda_references(session.agenda_note):
+        line = f'{reference["title"]}: {reference["url"]}'
+        if line not in links:
+            links.append(line)
     manifest = ('Session: ' + (session.name or str(session.group)) + '\n'
         + 'External resources are listed below; their remote files are not fetched.\n'
         + '\n'.join(links) + '\n').encode('utf-8')
