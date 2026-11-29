@@ -53,6 +53,41 @@ class AgendaTypeTests(TestCase):
         self.assertEqual(slot.location.name, 'ROOM XI')
         self.assertEqual(Document.objects.filter(session__meeting=meeting, name=doc.name).distinct().count(), 1)
 
+    def test_bundled_v04_preserves_previous_download_and_updates_public_session_links(self):
+        from pathlib import Path
+        from . import core
+        from .models import DocumentVersion
+        meeting = Meeting.objects.create(number='paris-v04-file-test', type_id='tida',
+            date=date(2026, 11, 30), days=2, time_zone='Europe/Paris')
+        session = Session.objects.create(meeting=meeting, group=self.root,
+            name='Session 1 – High-level session', purpose_id='regular', type_id='session')
+        doc = Document(name='paris-v04-agenda', title='Paris meeting agenda', type_id='tida', group=self.root)
+        previous = Path(__file__).with_name('paris_agenda_2026_v03.docx').read_bytes()
+        core.save_document(doc, core.actor_for(), 'Previous agenda', data=previous,
+            filename='agenda.docx', session=session, version='0.3')
+        old_file = Path(doc.get_file_name())
+        call_command('update_paris_agenda', meeting=meeting.number, bundled_agenda=True,
+            apply=True, stdout=StringIO())
+        doc.refresh_from_db()
+        # Re-fetch to discard the model's memoized path from the earlier version.
+        doc = Document.objects.get(pk=doc.pk)
+        self.assertEqual(Path(doc.get_file_name()).read_bytes(),
+            Path(__file__).with_name('paris_agenda_2026_v04.docx').read_bytes())
+        self.assertEqual(old_file.read_bytes(), previous)
+        self.assertEqual(DocumentVersion.objects.get(document=doc, revision=doc.rev).version, '0.4')
+        call_command('update_paris_agenda', meeting=meeting.number, bundled_agenda=True,
+            apply=True, stdout=StringIO())
+        self.assertEqual(DocumentVersion.objects.filter(document=doc).count(), 2)
+        self.client.logout()
+        page = self.client.get(f'/meeting/{meeting.number}/agenda/')
+        self.assertContains(page, 'Gabriela RAMOS')
+        self.assertContains(page, 'href="https://tida-datatracker.org/doc/fg-tida-contribution-96/"')
+        self.assertContains(page, 'Franck Van Damme')
+        self.assertContains(page, 'FG-TIDA-INCUBATION-024')
+        session.refresh_from_db()
+        self.assertEqual(session.agenda_presenters, 'FG-TIDA Co-Chairs')
+        self.assertNotIn('Led by:', session.agenda_note)
+
     def test_all_leadership_roles_can_use_a_person_without_a_login_account(self):
         from ietf.person.models import Person, Email
         from ietf.group.models import Role
@@ -137,6 +172,28 @@ class AgendaTypeTests(TestCase):
         self.assertEqual(dinner_entry.timeslot.duration, timedelta(minutes=270))
         self.assertEqual(historical_entry.timeslot.time, clock(17,0))
 
+    def test_renamed_wg2_parts_keep_separate_existing_slide_links(self):
+        from ietf.meeting.models import SessionPresentation
+        meeting = Meeting.objects.create(number='paris-split-topic-test', type_id='tida',
+            date=date(2026, 11, 30), days=2, time_zone='Europe/Paris')
+        originals = []
+        for part in (1, 2):
+            session = Session.objects.create(meeting=meeting, group=self.root,
+                name=f'Session {part} - WG2 former title - part {part}',
+                purpose_id='regular', type_id='session')
+            slide = Document.objects.create(name=f'paris-wg2-part-{part}-slides',
+                title=f'Part {part} slides', type_id='slides', group=self.root)
+            SessionPresentation.objects.create(session=session, document=slide)
+            originals.append((session, slide, part))
+        for _ in range(2):
+            call_command('update_paris_agenda', meeting=meeting.number, apply=True, stdout=StringIO())
+        for session, slide, part in originals:
+            session.refresh_from_db()
+            self.assertTrue(session.on_agenda)
+            self.assertTrue(session.name.endswith(f'part {part}'))
+            self.assertTrue(SessionPresentation.objects.filter(session=session, document=slide).exists())
+        self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 31)
+
     def test_admin_can_delete_session_and_its_hidden_scheduling_history(self):
         from django.contrib import admin
         from django.test import RequestFactory
@@ -165,7 +222,7 @@ class AgendaTypeTests(TestCase):
         self.assertFalse(meeting.session_set.exists())
         call_command('update_paris_agenda', apply=True, stdout=StringIO())
         identifiers = set(meeting.session_set.values_list('pk', flat=True))
-        self.assertEqual(len(identifiers), 30)
+        self.assertEqual(len(identifiers), 31)
         first = meeting.session_set.get(short='paris2026-01')
         self.assertEqual(first.agenda_outcome, '')
         self.assertIn('1.2 Address by the French Government', first.agenda_note)
@@ -184,7 +241,7 @@ class AgendaTypeTests(TestCase):
         self.assertEqual(identifiers, set(meeting.session_set.values_list('pk', flat=True)))
         page = self.client.get('/meeting/paris-test/agenda/')
         self.assertNotContains(page, '<th scope="col">Status / expected outcome</th>')
-        self.assertContains(page, 'Opening address - thanks to the sponsors')
+        self.assertContains(page, 'Opening address and thanks to the sponsors')
         self.assertContains(self.client.get(f'/admin/meeting/session/{first.pk}/change/'), 'Status / expected outcome')
 
     def test_categories_migrate_to_types_and_wg0_use_cases_are_contributions(self):

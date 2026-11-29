@@ -3,32 +3,32 @@
     "day": 0,
     "time": "09:00–09:30",
     "location": "ROOM XI",
-    "event": "Session 1 – High-level session\n1.1 Welcome by UNESCO and ITU-T\n\n- Mariagrazia SQUICCIARINI, Chief of Executive Office, UNESCO\n- Seizo ONOE, TSB Director, ITU\n\n1.2 Address by the French Government\n\n- French Government\n\n1.3–1.4 Opening address - thanks to the sponsors & Adoption of the agenda\n\n- Debora Comparin (Thales Cybersecurity and Digital Identity, France)\n- Amir Banifatemi (Cognizant, UK)",
-    "presenters": "",
+    "event": "Session 1 – High-level session\n1.1 Welcome by UNESCO and ITU-T\n\nMariagrazia SQUICCIARINI, Chief of Executive Office, UNESCO\n\nSeizo ONOE, TSB Director, ITU\n\n1.2 Address by the French Government\n\nFrench Government\n\n1.3 Opening address and thanks to the sponsors\n\nDebora COMPARIN, FG-TIDA Co-Chair, Thales\n\nAmir BANIFATEMI, FG-TIDA Co-Chair, Cognizant\n\n1.4 Adoption of the agenda – FG-TIDA Co-Chairs\n\nDocument: [Draft agenda of the ITU-T FG-TIDA 1st Meeting](https://tida-datatracker.org/doc/agenda-fg-tida-first-meeting-2026-11-30/)",
+    "presenters": "FG-TIDA Co-Chairs",
     "outcome": ""
   },
   {
     "day": 0,
     "time": "09:30–10:15",
     "location": "ROOM XI",
-    "event": "Session 2 – Terms of reference, objectives and current state of the Working Groups\n2.1 Terms of reference\n2.2 Objectives\n2.3 Current state of the Working Groups\n2.4 Calendar",
-    "presenters": "Debora Comparin, Amir Banifatemi",
+    "event": "Session 2 – Terms of reference, objectives and current state of the Working Groups\n2.1 Terms of reference – FG-TIDA Co-Chairs\n\nDocument: [FG-TIDA terms of reference (ITU-T FG-TIDA page)](https://www.itu.int/en/ITU-T/focusgroups/tida/Pages/default.aspx)\n\n2.2 Objectives – FG-TIDA Co-Chairs\n\n2.3 Current state of the Working Groups – FG-TIDA Co-Chairs\n\n2.4 Calendar – FG-TIDA Co-Chairs",
+    "presenters": "FG-TIDA Co-Chairs",
     "outcome": ""
   },
   {
     "day": 0,
     "time": "10:15–10:30",
     "location": "ROOM XI",
-    "event": "Session 3 – Structure and leadership\n3.1 Approval of the structure\n3.2 Approval of the leadership",
-    "presenters": "Co-Chairs",
+    "event": "Session 3 – Structure and leadership\n3.1 Approval of the structure – FG-TIDA Co-Chairs\n\n3.2 Approval of the leadership – FG-TIDA Co-Chairs",
+    "presenters": "FG-TIDA Co-Chairs",
     "outcome": ""
   },
   {
     "day": 0,
     "time": "10:30–11:00",
     "location": "ROOM XI",
-    "event": "Session 4 – Aligning against frameworks and mental models",
-    "presenters": "Sounil Yu, Ward Duchamps",
+    "event": "Session 4 – Aligning against frameworks and mental models\n4.1 Aligning against frameworks and mental models – Sounil Yu, Ward Duchamps",
+    "presenters": "Sounil Yu, FG-TIDA Vice-Chair",
     "outcome": ""
   },
   {
@@ -43,15 +43,15 @@
     "day": 0,
     "time": "11:30–12:00",
     "location": "ROOM XI",
-    "event": "Session 5 – New Work Items (NWI)\nDispatch: allocation to an existing WG – results of the Dispatch Committee",
-    "presenters": "Co-Chairs, Dispatch Committee",
+    "event": "Session 5 – New Work Items (NWI)\n5.1 Dispatch: allocation of NWIs to existing WGs, results of the Dispatch Committee – Arnaud Taddei",
+    "presenters": "Dispatch Committee",
     "outcome": ""
   },
   {
     "day": 0,
     "time": "12:00–12:45",
     "location": "ROOM XI",
-    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 1\n\n12:00–12:05 — Welcome by designated chairs — Designated chairs\n\n6.1 Charter approval\n\n12:05–12:15 — WG2 idea and charter presentations — Designated chairs\n\n12:15–12:20 — Approval of the proposed charter — all\n\n6.2 Selected contributions\n\n12:25–12:35 — Operation-Bound Least Agency: Requirements for Enforcing Security Policy on Agent Actions — Mohamed ElBendary\n\n12:35–12:45 — Preventive Enforcement and Bounded Escalation in AI-Agent Financial Services — Rimma Shiptsova",
+    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 1\n6.1 Welcome – WG2 Co-Chairs (12:00–12:05)\n\n6.2 WG2 scope and charter presentation – WG2 Co-Chairs (12:05–12:15)\n\n6.3 Approval of the WG2 charter – All (12:15–12:25)\n\nDocument: [FG-TIDA WG2 (IBEA) charter, v0.31](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg2wg2-ibea-charter-filesrcdocindexrst-1e9bcc989e/)\n\n6.4 Operation-Bound Least Agency: Requirements for Enforcing Security Policy on Agent Actions – Mohamed ElBendary (12:25–12:35)\n\nDocument: [FG-TIDA-WG2-005](https://tida-datatracker.org/doc/fg-tida-contribution-61/)\n\n6.5 Preventive Enforcement and Bounded Escalation in AI-Agent Financial Services – Rimma Shiptsova (12:35–12:45)\n\nDocument: [FG-TIDA-WG2-007](https://tida-datatracker.org/doc/fg-tida-contribution-71/)",
     "presenters": "WG2 Co-Chairs",
     "outcome": ""
   },
@@ -67,7 +67,7 @@
     "day": 0,
     "time": "14:00–14:45",
     "location": "ROOM XI",
-    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 2\n\n6.2 Selected contributions\n\n14:00–14:10 — Power of Attorney — Paul Sydney Orozco\n\n14:10–14:20 — Two-Axis Governance Envelope & Ephemeral Control Plane (CDA 2.0) — Matías Salgado\n\n14:20–14:30 — Design-based identity for agents — Evangelos Haleplidis\n\n14:30–14:40 — Discussion, dependencies, other open issues — all\n\n14:40–14:45 — Conclusion, next steps — Designated chairs",
+    "event": "Session 6 – WG2: Identity, Behaviour and Enforcement for AI Agents (IBEA) – part 2\n6.6 Power of Attorney – Franck Van Damme (14:00–14:10)\n\nDocument: [FG-TIDA-WG2-009](https://tida-datatracker.org/doc/fg-tida-contribution-96/)\n\n6.7 Two-Axis Governance Envelope & Ephemeral Control Plane (CDA 2.0) – Matías Salgado (14:10–14:20)\n\nDocument: [FG-TIDA-WG2-008](https://tida-datatracker.org/doc/fg-tida-contribution-88/)\n\n6.8 Design-based identity for agents – Evangelos Haleplidis (14:20–14:30)\n\n6.9 Discussion: dependencies and other open issues – All (14:30–14:40)\n\n6.10 Conclusion and next steps – WG2 Co-Chairs (14:40–14:45)",
     "presenters": "WG2 Co-Chairs",
     "outcome": ""
   },
@@ -75,7 +75,7 @@
     "day": 0,
     "time": "14:45–16:15",
     "location": "ROOM XI",
-    "event": "Session 7 – WG0: Use Cases, Taxonomy, and Terminology (UCT)\n7.1 Approval of WG0 charter\n7.2 Terminology – selected contributions discussion",
+    "event": "Session 7 – WG0: Use Cases, Taxonomy, and Terminology (UCT)\n7.1 Approval of the WG0 charter – WG0 Co-Chairs\n\nDocument: [FG-TIDA WG0 (UCT) charter, v0.9](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg0wg0-uct-charter-filechartermd-00e34f21ae/)\n\n7.2 Terminology: discussion of selected contributions – WG0 Co-Chairs",
     "presenters": "WG0 Co-Chairs",
     "outcome": ""
   },
@@ -91,29 +91,37 @@
     "day": 0,
     "time": "16:45–17:15",
     "location": "ROOM XI",
-    "event": "Session 8 – WG0: Use Cases (fireside format)\nUse cases preselected through the Dispatch",
+    "event": "Session 8 – WG0: Use Cases (fireside format)\n8.1 Use cases preselected through the Dispatch – WG0 Co-Chairs",
     "presenters": "WG0 Co-Chairs",
     "outcome": ""
   },
   {
     "day": 0,
-    "time": "17:15–18:00",
+    "time": "17:15–17:30",
     "location": "ROOM XI",
-    "event": "Session 9 – Working methods\n9.1 Tutorial on FG working methods (Recommendation ITU-T A.7)\n9.2 Deliverable lifecycle, open-development approach and decision process",
-    "presenters": "ITU-T Secretariat and Co-Chairs",
+    "event": "Keynote\nGabriela RAMOS, Senior Fellow, Institute for AI Policy and Strategy",
+    "presenters": "",
     "outcome": ""
   },
   {
     "day": 0,
-    "time": "18:00–18:15",
+    "time": "17:30–18:15",
+    "location": "ROOM XI",
+    "event": "Session 9 – Working methods\n9.1 Tutorial on FG working methods (Recommendation ITU-T A.7) – ITU-T Secretariat\n\nDocument: [FG-TIDA video tutorials (Datatracker training page)](https://tida-datatracker.org/training/)\n\nDocument: [Recommendation ITU-T A.7](https://www.itu.int/rec/T-REC-A.7)\n\n9.2 Deliverable lifecycle, open-development approach and decision process – Debora Comparin\n\nDocument: [How to contribute to FG-TIDA (GitHub)](https://github.com/FG-TIDA/.github/blob/main/contribute/index.html)",
+    "presenters": "ITU-T Secretariat; Debora Comparin, FG-TIDA Co-Chair",
+    "outcome": ""
+  },
+  {
+    "day": 0,
+    "time": "18:15–18:30",
     "location": "ROOM XI",
     "event": "Session 10 – Conclusion of Day 1",
-    "presenters": "Co-Chairs",
+    "presenters": "FG-TIDA Co-Chairs",
     "outcome": ""
   },
   {
     "day": 0,
-    "time": "18:15–22:00",
+    "time": "18:30–22:00",
     "location": "UNESCO",
     "event": "Networking and dinner at UNESCO",
     "presenters": "",
@@ -123,15 +131,15 @@
     "day": 1,
     "time": "09:00–09:15",
     "location": "ROOM XI",
-    "event": "Session 11 – Opening of Day 2\n11.1 Welcome to Day 2 – Co-Chairs\n11.2 Address by the Chair of ITU-T SG17 – Arnaud Taddei",
-    "presenters": "",
+    "event": "Session 11 – Opening of Day 2\n11.1 Welcome to Day 2 – FG-TIDA Co-Chairs\n\n11.2 Address by ITU-T Study Group 17\n\nArnaud TADDEI, Chair, ITU-T SG17",
+    "presenters": "FG-TIDA Co-Chairs",
     "outcome": ""
   },
   {
     "day": 1,
     "time": "09:15–10:30",
     "location": "ROOM XI",
-    "event": "Session 12 – WG1: Continuous and Dynamic Remote Attestation for Agentic AI (CDRA)\n12.1 Approval of WG1 charter\n12.2 Selected contributions discussion",
+    "event": "Session 12 – WG1: Continuous and Dynamic Remote Attestation for Agentic AI (CDRA)\n12.1 Approval of the WG1 charter – WG1 Co-Chairs\n\nDocument: [FG-TIDA WG1 (CDRA) charter, v0.5](https://tida-datatracker.org/doc/fg-tida-fg-tida-wg1wg1-cdra-charter-filechartermd-55e331bdb3/)\n\n12.2 Discussion of selected contributions – WG1 Co-Chairs",
     "presenters": "WG1 Co-Chairs",
     "outcome": ""
   },
@@ -139,8 +147,8 @@
     "day": 1,
     "time": "10:30–10:45",
     "location": "ROOM XI",
-    "event": "Session 13 – Plenary: Future WGs and changes to existing WGs\nNew WGs to be created and changes to the existing WGs",
-    "presenters": "Co-Chairs, Dispatch Committee",
+    "event": "Session 13 – Plenary: Future WGs and changes to existing WGs\n13.1 New WGs to be created and changes to the existing WGs – Debora Comparin",
+    "presenters": "Dispatch Committee",
     "outcome": ""
   },
   {
@@ -155,7 +163,7 @@
     "day": 1,
     "time": "11:15–12:00",
     "location": "ROOM XI",
-    "event": "Session 14 – WG3: Discovery\n14.1 WG proponents presentations\n14.2 Proposal of charter and decision by consensus",
+    "event": "Session 14 – WG3: Discovery\nDocument: [FG-TIDA WG3 GitHub organisation](https://github.com/fg-tida-wg-3)\n\n14.1 WG proponents presentations – WG3 Co-Chairs\n\n14.2 Proposal of charter and decision by consensus – WG3 Co-Chairs",
     "presenters": "WG3 Co-Chairs",
     "outcome": ""
   },
@@ -163,7 +171,7 @@
     "day": 1,
     "time": "12:00–12:30",
     "location": "ROOM XI",
-    "event": "Session 15 – WG6: Regulated domains: Athena\n15.1 WG proponents presentations\n15.2 Proposal of charter and decision by consensus",
+    "event": "Session 15 – WG6: Regulated domains: Athena\nDocument: [FG-TIDA WG6 GitHub organisation](https://github.com/fg-tida-wg6)\n\n15.1 WG proponents presentations – WG6 Co-Chairs\n\n15.2 Proposal of charter and decision by consensus – WG6 Co-Chairs\n\nDocument: [WG6 (Athena) draft charter (GitHub)](https://github.com/fg-tida-wg6/WG6-ATHENA-charter)",
     "presenters": "WG6 Co-Chairs",
     "outcome": ""
   },
@@ -179,32 +187,32 @@
     "day": 1,
     "time": "13:45–14:30",
     "location": "ROOM XI",
-    "event": "Session 16 – WG4: Governance / Cross-Border / Interoperable Credentials\n16.1 Use case presentation – Xiaoyu You (CAICT)\n16.2 WG proponents presentations – David Kelts\n16.3 Proposal of a merged charter and decision by consensus – David Kelts, Chris Wendt",
-    "presenters": "",
+    "event": "Session 16 – WG4: Governance / Cross-Border / Interoperable Credentials\nDocument: [FG-TIDA WG4 GitHub organisation](https://github.com/fg-tida-wg4)\n\n16.1 Use case presentation: Cross-Border AI Agent Identity Verification and Binding to Legal Entities – Xiaoyu You\n\nDocument: [FG-TIDA-WG0-006](https://tida-datatracker.org/doc/fg-tida-fg-tidause-cases-issue52-d31a3953be/)\n\n16.2 WG proponents presentations – David Kelts\n\nDocument: [\\[Theme\\] 5-Trust Management for Digital ID](https://tida-datatracker.org/doc/fg-tida-themes-theme-5-trust-management-for-digital-id-54/)\n\n16.3 Proposal of a merged charter and decision by consensus – WG4 Co-Chairs\n\nDocument: [FG-TIDA-INCUBATION-011 (Chris Wendt, proposed charter)](https://tida-datatracker.org/doc/fg-tida-contribution-73/)\n\nDocument: [Trust Management – Verifier/Relying Party Network Registries (David Kelts, proposed charter, GitHub)](https://github.com/fg-tida-wg4/trustmgt-registries/blob/main/src/doc/index.rst)",
+    "presenters": "WG4 Co-Chairs",
     "outcome": ""
   },
   {
     "day": 1,
     "time": "14:30–15:00",
     "location": "ROOM XI",
-    "event": "Session 17 – WG5: Implementation Conditions and Adoption Pathways for Trusted Agentic AI (ICAP)\n17.1 Presentation – Arnaud Taddei\n17.2 WG proponents presentations – WG5 Co-Chairs\n17.3 Proposal of charter and decision by consensus – WG5 Co-Chairs",
-    "presenters": "",
+    "event": "Session 17 – WG5: Implementation Conditions and Adoption Pathways for Trusted Agentic AI (ICAP)\nDocument: [FG-TIDA WG5 GitHub organisation](https://github.com/fg-tida-wg5)\n\n17.1 WG proponents presentations – WG5 Co-Chairs\n\n17.2 Proposal of charter and decision by consensus – WG5 Co-Chairs",
+    "presenters": "WG5 Co-Chairs",
     "outcome": ""
   },
   {
     "day": 1,
     "time": "15:00–15:30",
     "location": "ROOM XI",
-    "event": "Session 18 – WG7: Protected groups: Child Online Protection\n18.1 SG17 COP presentation, updated after PP-26 – Arnaud Taddei\n18.2 WG proponents presentations – WG7 Co-Chairs\n18.3 Proposal of charter and decision by consensus – WG7 Co-Chairs",
-    "presenters": "",
+    "event": "Session 18 – WG7: Protected groups: Child Online Protection\nDocument: [FG-TIDA WG7 GitHub organisation](https://github.com/fg-tida-wg7)\n\n18.1 SG17 COP presentation, updated after PP-26 – Arnaud Taddei\n\n18.2 WG proponents presentations – WG7 Co-Chairs\n\n18.3 Proposal of charter and decision by consensus – WG7 Co-Chairs\n\nDocument: [WG7 (Child Online Protection) draft charter (GitHub)](https://github.com/fg-tida-wg7/WG7-COP-charter)",
+    "presenters": "WG7 Co-Chairs",
     "outcome": ""
   },
   {
     "day": 1,
     "time": "15:30–16:00",
     "location": "ROOM XI",
-    "event": "Session 19 – Drafting of the outgoing liaison statements (LS/o) and actions for SG17\n19.1 LS/o to be drafted\n19.2 Actions for SG17",
-    "presenters": "Co-Chairs",
+    "event": "Session 19 – Drafting of the outgoing liaison statements (LS/o) and actions for SG17\n19.1 LS/o to be drafted – FG-TIDA Co-Chairs\n\nDocument: [FG-TIDA liaison statements](https://tida-datatracker.org/liaison/)\n\n19.2 Actions for SG17 – FG-TIDA Co-Chairs",
+    "presenters": "FG-TIDA Co-Chairs",
     "outcome": ""
   },
   {
@@ -219,8 +227,8 @@
     "day": 1,
     "time": "16:30–17:15",
     "location": "ROOM XI",
-    "event": "Session 20 – WG8: Control Plane potentials\n20.1 Contribution INCUBATION-025 – Arnaud Taddei\n20.2 Proposal of charter and decision by consensus – Laurent Beaumois",
-    "presenters": "",
+    "event": "Session 20 – WG8: Control Plane potentials\nDocument: [FG-TIDA WG8 GitHub organisation](https://github.com/fg-tida-wg8)\n\n20.1 Requirements for the declaration and measurement of the behaviour of populations of multi-objective AI agents in an agentic AI trust control plane – Arnaud Taddei\n\nDocument: [FG-TIDA-INCUBATION-024](https://tida-datatracker.org/doc/fg-tida-contribution-105/)\n\n20.2 Proposal of charter and decision by consensus – WG8 Co-Chairs\n\nDocument: [FG-TIDA-INCUBATION-005 – Proposed WG charter: Agentic AI Trust Control Plane (ATCP)](https://tida-datatracker.org/doc/fg-tida-contribution-58/)",
+    "presenters": "WG8 Co-Chairs",
     "outcome": ""
   },
   {
@@ -228,7 +236,7 @@
     "time": "17:15–17:45",
     "location": "ROOM XI",
     "event": "Session 21 – Feedback and future directions",
-    "presenters": "Co-Chairs",
+    "presenters": "FG-TIDA Co-Chairs",
     "outcome": ""
   },
   {

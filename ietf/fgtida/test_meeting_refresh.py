@@ -170,7 +170,7 @@ class MeetingRefreshTests(TestCase):
         self.assertEqual(len(wg2), 2)
         self.assertIn('12:25–12:35', wg2[0].agenda_note)
         self.assertIn('14:00–14:10', wg2[1].agenda_note)
-        self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 30)
+        self.assertEqual(meeting.session_set.filter(on_agenda=True).count(), 31)
         page = self.client.get(f'/meeting/{meeting.number}/agenda/')
         self.assertContains(page, 'Show meeting materials')
         self.assertContains(page, 'colspan="3"')

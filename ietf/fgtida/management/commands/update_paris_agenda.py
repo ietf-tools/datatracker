@@ -12,6 +12,10 @@ from ietf.fgtida import core, workflow
 from ietf.meeting.models import Session, Schedule, TimeSlot, SchedTimeSessAssignment, Room
 
 
+BUNDLED_AGENDA_VERSION = '0.4'
+BUNDLED_AGENDA_FILENAME = 'paris_agenda_2026_v04.docx'
+
+
 class Command(BaseCommand):
     help = 'Preview the Paris agenda update; use --apply after taking a database backup.'
 
@@ -19,9 +23,9 @@ class Command(BaseCommand):
         parser.add_argument('--apply', action='store_true')
         parser.add_argument('--meeting', help='Exact meeting number if date lookup is ambiguous.')
         parser.add_argument('--agenda-file', help='Reviewed replacement DOCX agenda file, retained as a new document version.')
-        parser.add_argument('--bundled-agenda', action='store_true', help='Use the reviewed Paris agenda v0.3 Word document shipped with the code.')
+        parser.add_argument('--bundled-agenda', action='store_true', help=f'Use the reviewed Paris agenda v{BUNDLED_AGENDA_VERSION} Word document shipped with the code.')
         parser.add_argument('--agenda-document', help='Exact existing agenda document identifier when lookup is ambiguous.')
-        parser.add_argument('--agenda-version', help='Optional new X.Y archive version. The bundled agenda defaults to 0.3.')
+        parser.add_argument('--agenda-version', help=f'Optional new X.Y archive version. The bundled agenda defaults to {BUNDLED_AGENDA_VERSION}.')
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -37,7 +41,7 @@ class Command(BaseCommand):
         if options.get('bundled_agenda'):
             if options['agenda_file']:
                 raise CommandError('Choose --bundled-agenda or --agenda-file, not both.')
-            options['agenda_file'] = str(Path(__file__).resolve().parents[2] / 'paris_agenda_2026_v03.docx')
+            options['agenda_file'] = str(Path(__file__).resolve().parents[2] / BUNDLED_AGENDA_FILENAME)
         replacement = agenda_document = None
         if options['agenda_file']:
             source = Path(options['agenda_file'])
@@ -93,6 +97,9 @@ class Command(BaseCommand):
             if not session and wg:
                 topics = candidates.filter(name__iregex=rf'(^|[^A-Za-z0-9])WG{wg[1]}([^A-Za-z0-9]|$)')
                 topics = topics.filter(name__icontains='fireside') if 'fireside' in title.lower() else topics.exclude(name__icontains='fireside')
+                part = re.search(r'\bpart\s+(\d+)\b', title, re.I)
+                if part and topics.count() > 1:
+                    topics = topics.filter(name__iregex=rf'(^|[^A-Za-z0-9])part\s+{part[1]}([^A-Za-z0-9]|$)')
                 if topics.count() > 1:
                     raise CommandError(f'Ambiguous WG{wg[1]} session; review existing rows first.')
                 session = topics.first()
@@ -163,10 +170,10 @@ class Command(BaseCommand):
                 if current and current.is_file() and current.read_bytes() == replacement:
                     self.stdout.write('The current downloadable agenda already matches this DOCX; no extra version created.')
                 else:
-                    core.save_document(agenda_document, actor, 'Paris agenda updated from the reviewed v0.3 Markdown, Session 1 wording and WG2 programme.',
+                    core.save_document(agenda_document, actor, 'Paris agenda updated from the supplied Word agenda, including its session details, presenters and document links.',
                         data=replacement, filename=Path(options['agenda_file']).name,
-                        source_metadata={'agenda_source': 'paris-v0.3'},
-                        version=options.get('agenda_version') or ('0.3' if options.get('bundled_agenda') else None))
+                        source_metadata={'agenda_source': 'paris-2026-11-30', 'agenda_filename': Path(options['agenda_file']).name},
+                        version=options.get('agenda_version') or (BUNDLED_AGENDA_VERSION if options.get('bundled_agenda') else None))
                     from ietf.fgtida.github_catalog import preserve_manual_document
                     preserve_manual_document(agenda_document)
                     self.stdout.write('Downloadable agenda updated; earlier document versions retained.')

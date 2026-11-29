@@ -1,5 +1,9 @@
 # Paris agenda v0.3 and participant publication
 
+For the current v0.4 agenda and downloadable Word document, follow
+[PARIS-AGENDA-V04-CO.md](PARIS-AGENDA-V04-CO.md). The `--bundled-agenda` option
+now selects v0.4. The participant-import instructions below remain applicable.
+
 The reviewed agenda has 30 rows and three public columns: Time, Location and
 Event. Session 1 uses the supplied high-level wording. WG2's detailed programme
 is distributed across 12:00–12:45 and 14:00–14:45. The final session ends at
