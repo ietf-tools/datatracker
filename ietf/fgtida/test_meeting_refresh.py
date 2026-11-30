@@ -285,6 +285,43 @@ class MeetingRefreshTests(TestCase):
                 self.assertContains(panel, f'href="{url}"')
         self.assertEqual(total, 44)
 
+    def test_dispatch_report_link_is_targeted_repeatable_and_keeps_live_agenda_edits(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        meeting = self.meeting()
+        session = Session.objects.create(meeting=meeting, group=self.root, purpose_id='regular', type_id='session',
+            name='Session 5 - New Work Items (NWI)', agenda_note='Live editor note\n\n[Earlier material](https://example.test/existing)')
+        other = Session.objects.create(meeting=meeting, group=self.root, purpose_id='regular', type_id='session',
+            name='Session 6 - WG2', agenda_note='Retain other session notes')
+        meeting.schedule = Schedule.objects.create(meeting=meeting, name='official', owner=core.actor_for(), public=True, visible=True)
+        meeting.save(update_fields=['schedule'])
+        slot = TimeSlot.objects.create(meeting=meeting, type_id='session',
+            time=datetime(2026, 11, 30, 11, 20, tzinfo=ZoneInfo('Europe/Paris')), duration=timedelta(minutes=25))
+        SchedTimeSessAssignment.objects.create(schedule=meeting.schedule, session=session, timeslot=slot)
+        slides = Document.objects.create(name='dispatch-existing-slides', title='Existing slides', type_id='slides', group=self.root)
+        SessionPresentation.objects.create(session=session, document=slides)
+        call_command('link_paris_dispatch_report', meeting=meeting.number, stdout=StringIO())
+        session.refresh_from_db()
+        self.assertNotIn('/dispatch/', session.agenda_note)
+        for _ in range(2):
+            call_command('link_paris_dispatch_report', meeting=meeting.number, apply=True, stdout=StringIO())
+        session.refresh_from_db()
+        other.refresh_from_db()
+        slot.refresh_from_db()
+        self.assertEqual(session.agenda_note.count('/dispatch/'), 1)
+        self.assertIn('Live editor note', session.agenda_note)
+        self.assertIn('https://example.test/existing', session.agenda_note)
+        self.assertEqual(other.agenda_note, 'Retain other session notes')
+        self.assertEqual(slot.time.astimezone(ZoneInfo('Europe/Paris')).hour, 11)
+        self.assertEqual(slot.time.astimezone(ZoneInfo('Europe/Paris')).minute, 20)
+        self.assertEqual(slot.duration, timedelta(minutes=25))
+        self.assertTrue(SessionPresentation.objects.filter(session=session, document=slides).exists())
+        self.client.logout()
+        panel = self.client.get(f'/session/{session.pk}/materials/?partial=1&tab=documents')
+        self.assertContains(panel, '2026-11-30-paris-dispatch-report-1-contributions-v0.10.md')
+        self.assertContains(panel, '30 November - 1 December 2026')
+        self.assertContains(self.client.get(f'/meeting/{meeting.number}/agenda/'), 'Dispatch Committee - Report 1')
+
     def test_agenda_references_are_deduplicated_sanitized_and_follow_admin_edits(self):
         import io
         import tarfile
