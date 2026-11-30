@@ -9,6 +9,12 @@ var x_axis;
 var width;
 var now;
 
+// "compact": one lane per row, bars strictly proportional to time.
+// "full": bars widened to fit their labels and be usable click targets, with
+// overlapping bars stepped down into extra lanes. Not persisted: restoring a
+// preference after load would shift the page content below the timeline.
+var mode = "compact";
+
 // Layout constants (px)
 var min_bar_width = 24; // WCAG 2.5.8 minimum target size
 var label_padding = 6; // space around a revision label inside its bar
@@ -123,30 +129,32 @@ function layout() {
     var y = 0;
 
     items.forEach(function (d, i) {
-        d.w = Math.max(bar_width(d, i), label_w[d.rev] + label_padding,
-            min_bar_width);
+        d.w = mode === "full" ?
+            Math.max(bar_width(d, i), label_w[d.rev] + label_padding,
+                min_bar_width) :
+            Math.max(bar_width(d, i), 1); // keep very short bars visible
         right = Math.max(right, x_scale(d.published) + d.w);
     });
 
     row_y = {};
     row_h = {};
     y_labels.forEach(function (name) {
-        var lane_end = [];
+        // Lanes only ever increase: a bar that overlaps the previous one moves
+        // to a new lane below, and later bars stay there (lanes are never
+        // reused), so each row steps down and to the right.
+        var lane = 0;
+        var prev_end = -Infinity;
         items
             .filter(function (d) { return d.name === name; })
             .sort(function (a, b) { return a.published - b.published; })
             .forEach(function (d) {
                 var x0 = x_scale(d.published);
-                // first lane in which this bar doesn't overlap the previous
-                // one (a small tolerance lets exactly adjacent bars share one)
-                var lane = lane_end.findIndex(function (end) {
-                    return x0 + 0.5 >= end;
-                });
-                if (lane < 0) { lane = lane_end.length; }
-                lane_end[lane] = x0 + d.w;
+                // a small tolerance lets exactly adjacent bars share a lane
+                if (mode === "full" && x0 + 0.5 < prev_end) { lane++; }
+                prev_end = x0 + d.w;
                 d.lane = lane;
             });
-        var lanes = Math.max(1, lane_end.length);
+        var lanes = lane + 1;
         row_y[name] = y;
         row_h[name] = lanes * bar_height + (lanes - 1) * lane_gap;
         y += row_h[name] + row_gap;
@@ -177,10 +185,13 @@ function update_timeline() {
         right = layout();
     }
 
-    chart.selectAll("g.bar")
+    // select() (unlike selectAll()) passes the updated data down to children
+    var bars = chart.selectAll("g.bar")
         .data(data.slice(0, -1))
-        .attr("transform", offset)
-        .select("rect")
+        .attr("transform", offset);
+    bars.select("a rect")
+        .attr("width", function (d) { return d.w; });
+    bars.select("clipPath rect")
         .attr("width", function (d) { return d.w; });
 
     // vertical line from each date on the x axis
@@ -205,7 +216,7 @@ function update_timeline() {
     update_x_axis();
 
     chart.selectAll(".y.axis text")
-        .attr("y", function (name) { return row_y[name] + row_h[name] / 2; });
+        .attr("y", function (name) { return row_y[name] + bar_height / 2; });
 
     // set height of timeline
     var x_label_height = 0;
@@ -319,9 +330,19 @@ function draw_timeline() {
             }
         });
 
+    // clip each label to its bar so that text never spills into neighbours
+    g.append("clipPath")
+        .attr("id", function (d, i) { return "bar-clip-" + i; })
+        .append("rect")
+        .attr("height", bar_height)
+        .attr("width", function (d) { return d.w; });
+
     var text = g.append("text");
     text.attr("x", 3)
-        .attr("y", bar_height / 2);
+        .attr("y", bar_height / 2)
+        .attr("clip-path", function (d, i) {
+            return "url(#bar-clip-" + i + ")";
+        });
     text.text(function (d) { return d.rev; });
 
     // faint vertical lines at each date (on top of the bars, so keep them
@@ -347,7 +368,7 @@ function draw_timeline() {
     chart.append("g")
         .attr("class", "x axis");
 
-    // one label per document, centered on its row
+    // one label per document, aligned with the top of its row
     chart.append("g")
         .attr("class", "y axis")
         .selectAll("text")
@@ -359,6 +380,42 @@ function draw_timeline() {
         .text(function (name) { return name; });
 
     update_timeline();
+    add_mode_toggle(div);
+}
+
+// A button, top-right of the timeline, to switch between compact and full.
+function add_mode_toggle(div) {
+    var button = $('<button type="button" ' +
+        'class="btn btn-sm btn-secondary p-0"><i class="bi"></i>' +
+        '</button>');
+    button.css({
+        position: "absolute",
+        right: 0,
+        top: "-10px",
+        width: "30px",
+        height: "30px"
+    });
+    div.css("position", "relative")
+        .append(button);
+
+    function refresh() {
+        var full = mode === "full";
+        button.attr("aria-pressed", full)
+            .attr("aria-label", full ?
+                "Compact timeline" : "Expand timeline to show every revision")
+            .attr("title", full ?
+                "Compact timeline" : "Expand timeline to show every revision")
+            .find("i")
+            .toggleClass("bi-zoom-in", !full)
+            .toggleClass("bi-zoom-out", full);
+    }
+
+    button.on("click", function () {
+        mode = mode === "full" ? "compact" : "full";
+        refresh();
+        update_timeline();
+    });
+    refresh();
 }
 
 d3.json("doc.json")
