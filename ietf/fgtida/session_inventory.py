@@ -97,6 +97,12 @@ def inventory(session):
         key = 'agenda' if doc.type_id == 'agenda' else 'minutes' if doc.type_id in {'minutes', 'narrativeminutes'} else 'recording' if doc.type_id == 'recording' else 'slides'
         grouped[key].append({'title': doc.title, 'url': reverse('fgtida:document', args=[doc.name]),
             'available': available, 'format': Path(doc.uploaded_filename or '').suffix.lower()})
+        if key == 'slides' and Path(doc.uploaded_filename or '').suffix.lower() in {'.md', '.markdown', '.rst', '.txt'}:
+            # Reading documents can also be the presentation material. Show the
+            # same checked native record in both panels, without copying files.
+            item = grouped[key][-1]
+            if not any(row['url'] == item['url'] for row in grouped['documents']):
+                grouped['documents'].append(item)
         if key == 'slides':
             for alternative in doc.tida_formats.all():
                 if alternative.revision == doc.rev and alternative.is_public and alternative.kind in {'pdf', 'pptx'}:

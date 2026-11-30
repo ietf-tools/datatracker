@@ -70,3 +70,22 @@ following report 1's naming convention. Tuesday Session 13 links to it in the
 agenda and Show meeting materials > Documents. The folder index lists both
 reports. Publishing the report does not apply its proposed WG classifications,
 contribution dispatch decisions or approvals to the database.
+
+To import the full Report 2 as a native reading document and attach it to
+Session 13 for Arnaud Taddei, run after deployment:
+
+```bash
+python ietf/manage.py import_paris_dispatch_report --apply --skip-checks
+```
+
+Omit `--apply` for a plan. The command downloads the reviewed immutable GitHub
+snapshot, verifies its checksum, applies the usual file security checks, and
+reuses an existing matching report. It creates no NWI/contribution or GitHub
+writes and does not reschedule sessions. Repeat runs do not duplicate its
+document, archive or material association. An existing different archive is
+preserved for manual review.
+
+The report appears in both **Show meeting materials > Documents** and **Slides**,
+with a document/source icon in the session's agenda row. Clicking it opens the
+full Markdown reading preview on Datatracker. It is not labelled as PDF or
+PowerPoint; its original Markdown source remains scan-gated.

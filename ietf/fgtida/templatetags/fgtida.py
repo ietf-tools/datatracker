@@ -63,6 +63,10 @@ def session_actions(session):
             links = [('All session slides', slides_url)]
         actions.append({'key': key, 'label': label, 'icon': icon, 'links': links,
                         'slides': key in {'pdf', 'pptx'}})
+    sources = [row for row in grouped['slides'] if row['format'] not in {'.pdf', '.ppt', '.pptx'}]
+    if sources:
+        actions.append({'key': 'source', 'label': 'Documents and source materials', 'icon': 'file-earmark-text',
+            'links': [('All session documents', slides_url)] if any(row['available'] for row in sources) else [], 'slides': True})
     return {'actions': actions, 'session': session, 'archive_ready': archive_ready}
 
 @register.simple_tag
