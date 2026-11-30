@@ -1,5 +1,8 @@
 # Paris agenda from the supplied v0.6 Word file
 
+The later [Tuesday 1 December update](PARIS-DAY2-V07.md) supersedes this
+programme. Use its targeted import instructions to preserve other live Monday edits.
+
 The Paris meeting agenda follows the supplied
 `agenda-fg-tida-first-meeting-2026-11-30-0.6.docx`. It contains 30 timetable
 rows and 44 document links used in those rows. Times are Paris local time

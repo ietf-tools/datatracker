@@ -1,5 +1,8 @@
 # Paris Session 5 dispatch report
 
+Report 2 and its Tuesday Session 13 link are described in
+[the Tuesday agenda update](PARIS-DAY2-V07.md).
+
 Report 1, version v0.10, is published in the FG-TIDA meetings repository:
 
 [2026-11-30 Paris dispatch report 1 - contributions](https://github.com/FG-TIDA/meetings/blob/main/dispatch/2026-11-30-paris-dispatch-report-1-contributions-v0.10.md).

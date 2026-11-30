@@ -283,7 +283,7 @@ class MeetingRefreshTests(TestCase):
             for url in expected:
                 self.assertContains(agenda, f'href="{url}"')
                 self.assertContains(panel, f'href="{url}"')
-        self.assertEqual(total, 44)
+        self.assertEqual(total, 42)
 
     def test_dispatch_report_link_is_targeted_repeatable_and_keeps_live_agenda_edits(self):
         from datetime import datetime
@@ -377,4 +377,4 @@ class MeetingRefreshTests(TestCase):
         self.assertContains(page, 'colspan="3"')
         self.assertNotContains(page, '<th scope="col">Lead / Presenter</th>')
         self.assertContains(page, 'Mariagrazia SQUICCIARINI')
-        self.assertContains(page, '17:45')
+        self.assertContains(page, '18:00')

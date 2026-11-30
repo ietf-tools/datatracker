@@ -12,8 +12,8 @@ from ietf.fgtida import core, workflow
 from ietf.meeting.models import Session, Schedule, TimeSlot, SchedTimeSessAssignment, Room
 
 
-BUNDLED_AGENDA_VERSION = '0.7'
-BUNDLED_AGENDA_FILENAME = 'paris_agenda_2026_v06.docx'
+BUNDLED_AGENDA_VERSION = '0.8'
+BUNDLED_AGENDA_FILENAME = 'paris_agenda_2026_v08.docx'
 
 
 class Command(BaseCommand):
@@ -26,6 +26,7 @@ class Command(BaseCommand):
         parser.add_argument('--bundled-agenda', action='store_true', help=f'Use the reviewed Paris agenda v{BUNDLED_AGENDA_VERSION} Word document shipped with the code.')
         parser.add_argument('--agenda-document', help='Exact existing agenda document identifier when lookup is ambiguous.')
         parser.add_argument('--agenda-version', help=f'Optional new X.Y archive version. The bundled agenda defaults to {BUNDLED_AGENDA_VERSION}.')
+        parser.add_argument('--tuesday-update', action='store_true', help='Update Tuesday and move the specified Monday topics/materials, preserving other live Monday agenda edits.')
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -38,6 +39,17 @@ class Command(BaseCommand):
         if meeting.date != date(2026, 11, 30) or meeting.days != 2:
             raise CommandError('The selected meeting must run 30 November–1 December 2026.')
         rows = json.loads(Path(__file__).resolve().parents[2].joinpath('paris_agenda_2026.json').read_text(encoding='utf-8-sig'))
+        indexed_rows = [(index, row) for index, row in enumerate(rows, 1)
+                        if not options['tuesday_update'] or row['day'] == 1]
+        zone = ZoneInfo(meeting.time_zone or 'Europe/Paris')
+        monday_start = datetime.combine(meeting.date, datetime.min.time(), zone)
+        monday_ids = set(SchedTimeSessAssignment.objects.filter(schedule_id=meeting.schedule_id,
+            session__meeting=meeting, timeslot__time__gte=monday_start,
+            timeslot__time__lt=monday_start+timedelta(days=1)).values_list('session_id', flat=True)) if meeting.schedule_id else set()
+        methods = Session.objects.filter(pk__in=monday_ids, name__iendswith='Working methods')
+        if methods.count() > 1:
+            raise CommandError('Multiple Monday Working methods sessions need review. No changes saved.')
+        protected = monday_ids - set(methods.values_list('pk', flat=True)) if options['tuesday_update'] else set()
         if options.get('bundled_agenda'):
             if options['agenda_file']:
                 raise CommandError('Choose --bundled-agenda or --agenda-file, not both.')
@@ -59,7 +71,7 @@ class Command(BaseCommand):
                 raise CommandError('Select exactly one existing meeting agenda using --agenda-document IDENTIFIER; no document was replaced.')
             agenda_document = choices.get()
             self.stdout.write('Replacement agenda document: ' + agenda_document.name)
-        self.stdout.write(f'{meeting.number}: {len(rows)} agenda rows. ' + ('Applying.' if options['apply'] else 'Preview only; use --apply to save.'))
+        self.stdout.write(f'{meeting.number}: {len(indexed_rows)} agenda rows. ' + ('Applying.' if options['apply'] else 'Preview only; use --apply to save.'))
         actor = core.actor_for() if options['apply'] else None
         if options['apply']:
             room = Room.objects.filter(meeting=meeting, name__iexact='ROOM XI').first()
@@ -73,13 +85,13 @@ class Command(BaseCommand):
             meeting.schedule = Schedule.objects.create(meeting=meeting, name='official', owner=actor, public=True, visible=True)
             meeting.save(update_fields=['schedule'])
         matched = set()
-        for index, row in enumerate(rows, 1):
+        for index, row in indexed_rows:
             lines = row['event'].splitlines()
             title = lines[0].strip()
             short = f'paris2026-{index:02}'
             # A revised agenda can move topics AND reuse session numbers. Match
             # WG topics before row positions, preserving their linked materials.
-            candidates = Session.objects.filter(meeting=meeting).exclude(pk__in=matched)
+            candidates = Session.objects.filter(meeting=meeting).exclude(pk__in=matched | protected)
             if candidates.filter(on_agenda=True).exists():
                 candidates = candidates.filter(on_agenda=True)
             session = candidates.filter(name=title).first() if title.lower() not in {'coffee break', 'lunch'} else None
@@ -97,6 +109,8 @@ class Command(BaseCommand):
             if not session and wg:
                 topics = candidates.filter(name__iregex=rf'(^|[^A-Za-z0-9])WG{wg[1]}([^A-Za-z0-9]|$)')
                 topics = topics.filter(name__icontains='fireside') if 'fireside' in title.lower() else topics.exclude(name__icontains='fireside')
+                if 'continued' in title.lower():
+                    topics = topics.filter(name__icontains='continued')
                 part = re.search(r'\bpart\s+(\d+)\b', title, re.I)
                 if part and topics.count() > 1:
                     topics = topics.filter(name__iregex=rf'(^|[^A-Za-z0-9])part\s+{part[1]}([^A-Za-z0-9]|$)')
@@ -158,10 +172,20 @@ class Command(BaseCommand):
                 SchedTimeSessAssignment.objects.create(session=session, schedule=meeting.schedule, timeslot=slot)
             if not session.schedulingevent_set.exists():
                 workflow.set_session_status(session, 'appr', actor)
+        from ietf.fgtida.paris_day2 import remove_moved_topics, move_wg0_materials
+        for session in Session.objects.filter(pk__in=monday_ids).exclude(pk__in=matched):
+            note, removed = remove_moved_topics(session.agenda_note)
+            if removed:
+                self.stdout.write(f'{removed} moved presentation block(s) removed from Monday {session.name}.')
+                if options['apply']:
+                    session.agenda_note = note
+                    session.save(update_fields=['agenda_note'])
+        target = Session.objects.filter(meeting=meeting, name__iregex=r'^Session 20\s*[-–]\s*WG0:', on_agenda=True).first()
+        move_wg0_materials(meeting, monday_ids, target, apply=options['apply'], report=self.stdout.write)
         if options['apply']:
             # Keep previous session/material records, but do not mix the old
             # schedule with the replacement agenda. Historical schedules remain.
-            old = Session.objects.filter(meeting=meeting).exclude(pk__in=matched)
+            old = Session.objects.filter(meeting=meeting).exclude(pk__in=matched | protected)
             self.stdout.write(f'{old.count()} previous unmatched sessions retained off agenda.')
             old.update(on_agenda=False)
             SchedTimeSessAssignment.objects.filter(schedule=meeting.schedule, session__in=old).delete()
