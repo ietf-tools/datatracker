@@ -8,5 +8,12 @@ export default defineNuxtConfig({
   vite: {
     plugins: [tailwindcss()]
   },
-  typescript: { strict: true }
+  typescript: { strict: true },
+  devServer: { port: 8001 },
+  nitro: {
+    // Dev only: mirror the Cloudflare Worker by sending /api/ to Django.
+    devProxy: {
+      '/api/': { target: 'http://localhost:8000/api/', changeOrigin: true }
+    }
+  }
 })
