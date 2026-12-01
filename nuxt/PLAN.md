@@ -1,0 +1,52 @@
+# Incrementally Replacing Django Templates with Nuxt/Vue
+
+## Goal
+
+Django continues to own data and APIs. Nuxt/Vue progressively replaces Django templates as the rendering layer, one route at a time, with no big-bang migration.
+
+## Principles
+
+- **Per-route migration.** Django pages are not an SPA, so each route can move independently.
+- **Anonymous server render, personalised client.** SSR output is identical for every user and therefore cacheable. User-specific content loads client-side.
+- **No runtime fallback.** Errors in Nuxt routes are fixed, not masked by falling back to Django. Reverting a route means removing it from the allowlist.
+- **Explicit contracts.** Django exposes hand-written, per-route serializers described by an OpenAPI schema. This prevents accidental data leaks and lets Nuxt generate TypeScript types.
+
+## Architecture
+
+**Routing.** A Cloudflare Worker in front of Django serves a request from Nuxt only if the route is on an allowlist of Nuxt-owned routes. All other routes go to Django. Moving a route to or from Nuxt is a change to the allowlist. Nuxt uses a distinct assets path so its bundles never collide with Django static files. Within Nuxt, links to Django-owned routes are plain anchors, not client-side navigation.
+
+**Deployment.** Nuxt is deployed separately from Django. The OpenAPI contract and the route allowlist are the points where the two couple.
+
+**Stack.** Latest Nuxt, TypeScript, Tailwind CSS. A fresh codebase in `/nuxt/`, parallel to `client/`. No Bootstrap.
+
+**Django APIs.** All tiers are hand-written serializers with an OpenAPI contract.
+
+| Tier | Purpose | Example | Caching |
+|---|---|---|---|
+| Global anonymous | Site-wide layout data (menu, footer, site status) | `/api/v1/ssr-anon/_site.json` | Long-lived |
+| Route anonymous | Aggregate data for one route, in a single request | `/api/v1/ssr-anon/ROUTE.json` | Long-lived, with a purge strategy |
+| Per-user | Name, role-based menu items, bookmarks | `/api/v1/me/...` | Never shared, fetched client-side |
+
+Nuxt's server render makes at most one data request per route (plus the cached global one) and never forwards user cookies to Django. Client requests are same-origin, so session cookies work. The route-anonymous tier can later move to a blobstore.
+
+**Personalisation.** A non-HttpOnly hint cookie lets the client reserve space for the user menu and show a skeleton instead of a logged-out flash. Each route is audited for user-conditional template logic: role-gated sections, edit controls, CSRF tokens and flash messages.
+
+## Visual parity
+
+Users should be able to move between Django and Nuxt pages without noticing. Because Nuxt does not use Bootstrap, parity means matching design tokens (color, spacing, typography, breakpoints) in Tailwind. It is verified by Playwright screenshot comparisons of the same URL rendered by each stack, within an agreed tolerance.
+
+## Phases
+
+- [ ] **1. Foundation.** Add `/nuxt/` and build the site layout (header, menu, footer, site status). Add the `_site.json` and `/me` APIs, the OpenAPI toolchain and the visual-diff harness.
+- [ ] **2. Routing.** Build the Worker with the route allowlist. Validate it on a non-production test route.
+- [ ] **3. Pilot: homepage.** First production route. Proves the layout, the anonymous/personalised split and the caching model.
+- [ ] **4. Cache invalidation.** Purge wiring from Django data changes to the cache, with a granular Datatracker-specific strategy.
+- [ ] **5. Scale out.** Migrate read-only routes first. Forms and POST flows come last.
+
+## Open items
+
+- Cache TTLs and the purge mechanism (phase 4).
+- Visual-diff tolerance.
+- Homepage visibility: any parity gap will be noticed immediately.
+- Contract versioning policy, given the separate deployments.
+- Whether the Worker allowlist and Nuxt's list of Django-owned routes (for plain-anchor links) share one source.
