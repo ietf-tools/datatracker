@@ -79,21 +79,32 @@ def _table_versions(text):
             rows, spans, header_separator = [], [], False
 
 
+def _latest_version(values):
+    valid = [value for value in values if re.fullmatch(r'(0|[1-9][0-9]{0,5})\.[0-9]{1,6}', value)]
+    return max(valid, key=Decimal) if valid else None
+
+
 def _declared_version_in_block(text):
     """Read explicit version fields and version-history tables, never dates or section numbers."""
     values = []
     prefix = text[:65536]
-    values.extend(_table_versions(prefix))
     field = r'(?:charter\s+|document\s+)?version'
-    for match in re.finditer(rf'(?im)^\s*(?:[-*+]\s+)?(?:\|\s*|\*\*|:)?{field}\s*(?:\*\*)?\s*[:|]\s*(?:\*\*)?\s*v?(\d+\.\d+)(?=\s|\*\*|\||$)', prefix):
+    for match in re.finditer(rf'(?im)^\s*(?:[-*+]\s+)?(?:\|\s*|\*\*|:)?{field}\s*(?:\*\*)?\s*[:|]\s*(?:\*\*)?\s*v?(\d+\.\d+)(?=\s|,[ \t]|\*\*|\||$)', prefix):
         values.append(match[1])
     values.extend(re.findall(rf'(?im)^[ \t]*{field}[ \t]*:?[ \t]*\n[ \t]*v?(\d+\.\d+)[ \t]*(?:\n|$)', prefix))
+    values.extend(re.findall(rf'(?im)^[ \t]*\*[ \t]+-[ \t]+(?:\*\*)?{field}(?:\*\*)?[ \t]*\n'
+        r'[ \t]+-[ \t]+(?:\*\*)?v?(\d+\.\d+)(?=\s|,[ \t]|\*\*|$)', prefix))
+    # A report can list other documents and their versions. Its own explicit
+    # Version field takes precedence over those unrelated table columns.
+    explicit = _latest_version(values)
+    if explicit is not None:
+        return explicit
+    values = list(_table_versions(prefix))
     for match in re.finditer(r'(?im)^\s*\*\s+-\s+Version\s*\n(?P<table>(?:[ \t]+[^\n]*\n|\s*\n)+)', prefix):
         values.extend(re.findall(r'(?m)^\s*\*\s+-\s+(?:\*\*|``)?v?(\d+\.\d+)(?:\*\*|``)?\s*$', match['table']))
     for match in re.finditer(r'(?im)^\s*\|\s*Version\s*\|[^\n]*\n\s*\|[- :|]+\|\s*\n(?P<table>(?:\s*\|[^\n]*\n?)+)', prefix):
         values.extend(re.findall(r'(?m)^\s*\|\s*v?(\d+\.\d+)\s*\|', match['table']))
-    valid = [value for value in values if re.fullmatch(r'(0|[1-9][0-9]{0,5})\.[0-9]{1,6}', value)]
-    return max(valid, key=Decimal) if valid else None
+    return _latest_version(values)
 
 
 def declared_version(text):

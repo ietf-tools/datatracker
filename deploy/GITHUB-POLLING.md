@@ -19,6 +19,10 @@ Automatic Datatracker-to-GitHub pull requests are deferred. Keep
 - **Decimal order:** X.Y is compared as an exact decimal, never a float or text.
   For example, 0.90 > 0.3, 0.10 < 0.9, 0.90 = 0.9 and 1.0 > 0.90. Versions come from the document's
   History or explicit version field, never commit dates or filename guesses.
+  An explicit report Version field takes precedence over version columns for
+  other documents listed inside that report. Dispatch Report 1 is 0.10; a
+  listed contribution's 1.1 does not make the report version 1.1. Decimal 0.1
+  and 0.10 compare equal, even though their displayed precision differs.
   Numerically equal labels cannot create distinct new revisions. For automatic
   version increments, the previous precision is retained: 0.9 -> 1.0,
   0.90 -> 0.91 and 0.99 -> 1.00. Existing archives are never renumbered silently.
@@ -97,7 +101,10 @@ python ietf/manage.py reconcile_fgtida_versions --skip-checks
 
 This command is a plan by default. Review its proposed corrections and deliberate
 admin version overrides first. Apply only the reviewed corrections with the same
-command plus `--apply`, or correct individual labels under **Document versions**.
+command plus `--apply`. To correct the current archive individually, open
+**Admin → Documents → the document → Current archive version** and provide a
+history note; leave the upload empty. Historic archive-label conflicts need
+separate review rather than changing the current label to bypass them.
 Release labels and archive order remain protected. Source comparison uses the
 accepted tracker version labels, so those labels must accurately represent the
 document before the first sync. Imports also check the existing archive's bounded

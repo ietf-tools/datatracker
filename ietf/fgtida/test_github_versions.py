@@ -43,6 +43,22 @@ class NumericComparisonTests(SimpleTestCase):
         self.assertEqual(declared_version('History\n-------\n|Version|Change|\n|---|---|\n'
             '|0.9|First|\n|0.10|Lower decimal value|\n'), '0.9')
 
+    def test_report_version_with_date_wins_over_listed_contribution_versions(self):
+        from .source_versions import declared_version
+        for version in ['0.10', '0.7']:
+            report = ('# Paris Dispatch Committee\n## Report\n\n'
+                f'- **Version:** v{version}, 30 November 2026\n\n'
+                '| ID | Version | Title |\n|---|---|---|\n'
+                '| INCUBATION-009 | 1.1 | A listed contribution |\n')
+            self.assertEqual(declared_version(report), version)
+
+    def test_rst_metadata_version_is_not_replaced_by_a_comparison_table(self):
+        from .source_versions import declared_version
+        text = ('Charter\n=======\n\n.. list-table::\n\n'
+            '   * - **Charter version**\n     - 0.4\n\n'
+            '| Version | Protocol |\n|---|---|\n|9.0|Other standard|\n')
+        self.assertEqual(declared_version(text), '0.4')
+
 
 @override_settings(FGTIDA_REQUIRE_ADMIN_MFA=False, FGTIDA_UPLOAD_SCAN_REQUIRED=False)
 class VersionPolicyTests(TestCase):
