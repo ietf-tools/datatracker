@@ -23,9 +23,11 @@ Django continues to own data and APIs. Nuxt/Vue progressively replaces Django te
 
 | Tier | Purpose | Example | Caching |
 |---|---|---|---|
-| Global anonymous | Site-wide layout data (menu, footer, site status) | `/api/v1/ssr-anon/_site.json` | Long-lived |
-| Route anonymous | Aggregate data for one route, in a single request | `/api/v1/ssr-anon/ROUTE.json` | Long-lived, with a purge strategy |
-| Per-user | Name, role-based menu items, bookmarks | `/api/v1/me/...` | Never shared, fetched client-side |
+| Global anonymous | Site-wide layout data (menu, footer, site status) | `/api/anon/_site.json` | Long-lived |
+| Route anonymous | Aggregate data for one route, in a single request | `/api/anon/ROUTE.json` | Long-lived, with a purge strategy |
+| Per-user | Name, role-based menu items, bookmarks | Existing per-user APIs where they exist; new ones under `/api/my/...` | Never shared, fetched client-side |
+
+New endpoints live under `/api/anon/` and `/api/my/`. The `/api/v1/` prefix is reserved by Django's tastypie API and is not used for new APIs.
 
 Nuxt's server render makes at most one data request per route (plus the cached global one) and never forwards user cookies to Django. Client requests are same-origin, so session cookies work. The route-anonymous tier can later move to a blobstore.
 
@@ -37,7 +39,7 @@ Users should be able to move between Django and Nuxt pages without noticing. Bec
 
 ## Phases
 
-- [ ] **1. Foundation.** Add `/nuxt/` and build the site layout (header, menu, footer, site status). Add the `_site.json` and `/me` APIs, the OpenAPI toolchain and the visual-diff harness.
+- [ ] **1. Foundation.** Add `/nuxt/` and build the site layout (header, menu, footer, site status). Add the `_site.json` and per-user APIs, the OpenAPI toolchain and the visual-diff harness.
 - [ ] **2. Routing.** Build the Worker with the route allowlist. Validate it on a non-production test route.
 - [ ] **3. Pilot: homepage.** First production route. Proves the layout, the anonymous/personalised split and the caching model.
 - [ ] **4. Cache invalidation.** Purge wiring from Django data changes to the cache, with a granular Datatracker-specific strategy.
