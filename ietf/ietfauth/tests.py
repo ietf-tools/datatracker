@@ -291,7 +291,7 @@ class IetfAuthTests(TestCase):
         # add email address
         empty_outbox()
         new_email_address = "plain2@example.com"
-        with_new_email_address = {"section": "emails"}
+        with_new_email_address = {"section": "add_email"}
         with_new_email_address["new_email"] = new_email_address
         r = self.client.post(url, with_new_email_address)
         self.assertEqual(r.status_code, 200)
@@ -381,8 +381,7 @@ class IetfAuthTests(TestCase):
         login_testing_unauthorized(self, person.user.username, url)
 
         data = {
-            "section": "emails",
-            "active_emails": [e.address for e in person.email_set.filter(active=True)],
+            "section": "add_email",
             "new_email": "testaddress@example.net",
         }
         r = self.client.post(url, data)

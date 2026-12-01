@@ -301,7 +301,7 @@ def profile(request):
                 'email_confirmations': [],
             })
 
-    elif section == "emails":
+    elif section == "add_email":
         for e in request.POST.getlist("new_email", []):
             new_email_forms.append(NewEmailForm({ "new_email": e }))
 
@@ -314,20 +314,25 @@ def profile(request):
                 email_confirmations.append(to_email)
                 send_new_email_confirmation_request(person, to_email)
 
-            primary_email = request.POST.get("primary_email", None)
-            active_emails = request.POST.getlist("active_emails", [])
-            for email in emails:
-                email.active = email.pk in active_emails
-                email.primary = email.address == primary_email
-                if email.primary and not email.active:
-                    email.active = True
-                if not email.origin:
-                    email.origin = person.user.username
-                email.save()
-
             return render(request, 'registration/confirm_profile_update.html', {
                 'email_confirmations': email_confirmations,
             })
+
+    elif section == "emails":
+        primary_email = request.POST.get("primary_email", None)
+        active_emails = request.POST.getlist("active_emails", [])
+        for email in emails:
+            email.active = email.pk in active_emails
+            email.primary = email.address == primary_email
+            if email.primary and not email.active:
+                email.active = True
+            if not email.origin:
+                email.origin = person.user.username
+            email.save()
+
+        return render(request, 'registration/confirm_profile_update.html', {
+            'email_confirmations': [],
+        })
 
     elif section == "roles":
         for r in roles:

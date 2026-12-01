@@ -34,9 +34,6 @@
     <form class="form-horizontal" method="post">
         {% csrf_token %}
         <input type="hidden" name="section" value="emails">
-        {% for f in new_email_forms %}
-            {% bootstrap_form_errors f %}
-        {% endfor %}
         <div class="row mb-3">
             <div class="col-sm-2"></div>
             <div class="col-sm-10 emails">
@@ -78,17 +75,49 @@
                     </tbody>
                 </table>
                 {% bootstrap_button button_type="submit" content="Save email changes" extra_classes="" %}
-                <p class="form-text ">
+                <p class="form-text">
                     Email addresses cannot be deleted, only deactivated.
-                    <button type="button" class="btn btn-primary btn-sm add-email align-baseline">Add another email address</button>
+                    <button type="button"
+                            class="btn btn-primary btn-sm align-baseline open-add-email"
+                            data-bs-toggle="modal"
+                            data-bs-target="#add-email-modal">Add another email address</button>
                 </p>
-                {% for f in new_email_forms %}
-                    {% bootstrap_field f.new_email layout="horizontal" show_label=False %}
-                {% endfor %}
-                <div class="new-emails"></div>                
             </div>
-        </div>        
+        </div>
     </form>
+    <div class="modal fade"
+         id="add-email-modal"
+         tabindex="-1"
+         aria-labelledby="add-email-modal-title"
+         aria-hidden="true">
+        <div class="modal-dialog">
+            <form class="modal-content add-email-form" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="section" value="add_email">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="add-email-modal-title">Add an email address</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    {% for f in new_email_forms %}
+                        {% bootstrap_form_errors f %}
+                    {% endfor %}
+                    <p>A confirmation email will be sent to each address. To add an address that cannot be confirmed this way, contact the secretariat.</p>
+                    {% for f in new_email_forms %}
+                        {% bootstrap_field f.new_email show_label=False %}
+                    {% empty %}
+                        <input class="form-control mb-1" type="email" name="new_email" aria-label="New email address">
+                    {% endfor %}
+                    <div class="new-emails"></div>
+                    <button type="button" class="btn btn-secondary btn-sm add-email mt-2">Add another email</button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    {% bootstrap_button button_type="submit" content="Send confirmation email" %}
+                </div>
+            </form>
+        </div>
+    </div>
     {% if roles %}
     <h2 class="mt-5">Role emails</h2>
     <p>The address used for each of your roles.</p>
@@ -212,6 +241,11 @@
 {% endblock %}
 {% block js %}
     <script>
+        // Reopen the add email modal, e.g. so validation errors are visible
+        function showAddEmailModal() {
+            $("#add-email-modal").modal("show");
+        }
+
         $(document)
             .ready(function () {
             $("input[name=active_emails]")
@@ -238,6 +272,19 @@
             })
                 .trigger("change");
 
+            // start each manual opening of the modal with a clean form
+            $(".open-add-email")
+                .on("click", function () {
+                var modal = $("#add-email-modal");
+                modal.find(".new-emails").empty();
+                modal.find("input[name=new_email]")
+                    .val("")
+                    .removeClass("is-invalid")
+                    .slice(1)
+                    .remove();
+                modal.find(".invalid-feedback, .alert").remove();
+            });
+
             $(".add-email")
                 .on("click", function (e) {
                 e.preventDefault();
@@ -246,13 +293,16 @@
                     .closest("form")
                     .find(".new-emails");
 
-                $('<input class="form-control mb-1" name="new_email" placeholder="You will get a confirmation challenge. To add an address that cannot be confirmed this way, contact the secretariat.">')
+                $('<input class="form-control mb-1" type="email" name="new_email" aria-label="New email address">')
                     .appendTo(container)
                     .trigger("focus");
-                $('<div class="float-end text-body-secondary small mb-3">Remember to submit the form for the new email challenge to be sent.</div>')
-                    .appendTo(container);
             })
         });
 
     </script>
+    {% if new_email_forms %}
+        <script>
+            $(showAddEmailModal);
+        </script>
+    {% endif %}
 {% endblock %}
