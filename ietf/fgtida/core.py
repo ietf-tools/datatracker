@@ -102,7 +102,10 @@ def save_document(doc, actor, note, data=None, filename=None, state=None, sessio
         type='new_revision' if data is not None else 'changed_document', desc=note)
     if data is not None:
         # All revisions retain distinct filenames; an old revision is never overwritten.
-        folder = Path(doc.get_file_path())
+        archive_folder = doc.get_file_path()
+        if not archive_folder:
+            raise ValidationError('Link this document to its meeting session before archiving its file. No application-directory fallback is allowed.')
+        folder = Path(archive_folder)
         folder.mkdir(parents=True, exist_ok=True)
         artifact = folder / doc.uploaded_filename
         if artifact.exists():

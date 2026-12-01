@@ -102,6 +102,120 @@ class PollingDocumentTests(TestCase):
         return store_source(self.repo, 'file:charter.md', text, 'charter.md', 'Test charter',
             self.repo.url+'/blob/main/charter.md', sha, source_metadata={'github_commit': sha}, verified_public=True)
 
+    def test_new_meeting_minutes_are_linked_before_writing_the_archive(self):
+        from datetime import date
+        from django.conf import settings
+        from ietf.meeting.models import Meeting
+        meeting = Meeting.objects.create(number='tida-2026-11-04-preparation-meeting-5',
+            date=date(2026, 11, 4), type_id='tida', days=1, time_zone='UTC')
+        self.repo.name, self.repo.document_type = 'meetings', 'slides'
+        self.repo.paths = ['20*/minutes.md']
+        self.repo.save()
+        client = Mock()
+        source_path = '2026-11-4-preparation-meeting-5/minutes.md'
+        client.request.side_effect = lambda method, path: {'sha': 'a'*40} if '/commits/' in path else {'tree': [
+            {'type': 'blob', 'path': source_path, 'sha': 'b'*40}]}
+        client.blob.return_value = b'# Meeting minutes\n\nVersion: 0.1\n\nMeeting discussion.'
+        permitted = Path(settings.AGENDA_PATH).resolve()
+        original_open = Path.open
+        def guarded_open(path, mode='r', *args, **kwargs):
+            if any(flag in mode for flag in 'wax+') and not path.resolve().is_relative_to(permitted):
+                raise PermissionError(13, 'Read-only application directory', str(path))
+            return original_open(path, mode, *args, **kwargs)
+        with patch.object(Path, 'open', guarded_open):
+            sync_repository(self.repo, client=client, metadata={'id': 123})
+        source = GitHubSource.objects.get(repository=self.repo, source_key='file:'+source_path)
+        document = source.document
+        self.assertEqual(document.get_related_meeting().pk, meeting.pk)
+        self.assertTrue(Path(document.get_file_name()).is_relative_to(permitted / meeting.number / 'minutes'))
+        self.assertEqual(Path(document.get_file_name()).read_bytes(), client.blob.return_value)
+        self.assertTrue(Path(document.get_file_name()).with_suffix('.txt').exists())
+        self.assertEqual(sync_repository(self.repo, client=client, metadata={'id': 123}), ['unchanged; equal'])
+        self.assertEqual(document.session_set.count(), 1)
+
+    def test_missing_meeting_does_not_create_or_archive_minutes_in_preview_or_apply(self):
+        from ietf.meeting.models import Session
+        self.repo.name = 'meetings'
+        self.repo.save()
+        for dry_run in [True, False]:
+            with self.assertRaisesMessage(ValidationError, 'No existing FG-TIDA meeting'):
+                store_source(self.repo, 'file:2026-11-4-preparation-meeting-5/minutes.md',
+                    b'# Minutes\nVersion: 0.1', 'minutes.md', 'Minutes',
+                    self.repo.url+'/blob/main/2026-11-4-preparation-meeting-5/minutes.md', 'a'*40,
+                    kind='minutes', dry_run=dry_run, verified_public=True)
+        self.assertFalse(GitHubSource.objects.filter(repository=self.repo).exists())
+        self.assertFalse(Session.objects.exists())
+
+    def test_partial_reusable_slide_import_is_linked_on_retry_without_moving_files(self):
+        from datetime import date
+        from ietf.meeting.models import Meeting
+        self.repo.name, self.repo.document_type = 'meetings', 'slides'
+        self.repo.paths = ['20*/*.txt']
+        self.repo.save()
+        client = Mock()
+        path = '2026-11-4-preparation-meeting-5/slides.txt'
+        client.request.side_effect = lambda method, route: {'sha': 'a'*40} if '/commits/' in route else {'tree': [
+            {'type': 'blob', 'path': path, 'sha': 'b'*40}]}
+        client.blob.return_value = b'Version: 0.1\nSlides already imported'
+        sync_repository(self.repo, client=client, metadata={'id': 123})
+        doc = GitHubSource.objects.get(repository=self.repo).document
+        original_path = doc.get_file_name()
+        self.assertFalse(doc.session_set.exists())
+        meeting = Meeting.objects.create(number='tida-2026-11-04-preparation-meeting-5',
+            date=date(2026, 11, 4), type_id='tida', days=1, time_zone='UTC')
+        self.assertEqual(sync_repository(self.repo, client=client, metadata={'id': 123}), ['unchanged; equal'])
+        doc.refresh_from_db()
+        self.assertTrue(doc.session_set.filter(meeting=meeting).exists())
+        self.assertEqual(doc.get_file_name(), original_path)
+        self.assertEqual(Path(original_path).read_bytes(), client.blob.return_value)
+        self.assertEqual(doc.tida_versions.count(), 1)
+        self.assertEqual(client.blob.call_count, 1)
+
+    def test_manual_meeting_source_does_not_create_or_change_material_links(self):
+        from datetime import date
+        from ietf.meeting.models import Meeting
+        self.store(b'Version: 0.1\nManual record')
+        source = GitHubSource.objects.get(repository=self.repo)
+        source.source_key = 'file:2026-11-4-preparation-meeting-5/minutes.md'
+        source.sync_mode = 'manual'
+        source.save()
+        self.repo.name = 'meetings'
+        self.repo.save()
+        meeting = Meeting.objects.create(number='tida-2026-11-04-preparation-meeting-5',
+            date=date(2026, 11, 4), type_id='tida', days=1, time_zone='UTC')
+        result = store_source(self.repo, source.source_key, b'Version: 0.2\nChanged upstream',
+            'minutes.md', 'Minutes', self.repo.url+'/blob/main/'+source.source_key[5:], 'b'*40,
+            kind='minutes', verified_public=True)
+        self.assertEqual(result, 'manual/excluded')
+        self.assertFalse(meeting.session_set.exists())
+        self.assertFalse(source.document.session_set.exists())
+        self.assertEqual(Path(source.document.get_file_name()).read_bytes(), b'Version: 0.1\nManual record')
+
+    def test_failed_meeting_file_validation_rolls_back_material_session(self):
+        from datetime import date
+        from ietf.meeting.models import Meeting
+        meeting = Meeting.objects.create(number='tida-2026-11-04-preparation-meeting-5',
+            date=date(2026, 11, 4), type_id='tida', days=1, time_zone='UTC')
+        self.repo.name = 'meetings'
+        self.repo.save()
+        with patch('ietf.fgtida.github_catalog.core.save_document', side_effect=ValidationError('Security check required')):
+            with self.assertRaisesMessage(ValidationError, 'Security check required'):
+                store_source(self.repo, 'file:2026-11-4-preparation-meeting-5/minutes.md',
+                    b'# Minutes\nVersion: 0.1', 'minutes.md', 'Minutes',
+                    self.repo.url+'/blob/main/2026-11-4-preparation-meeting-5/minutes.md', 'a'*40,
+                    kind='minutes', verified_public=True)
+        self.assertFalse(meeting.session_set.exists())
+        self.assertFalse(GitHubSource.objects.filter(repository=self.repo).exists())
+
+    def test_permission_error_is_reported_as_storage_failure(self):
+        with patch('ietf.fgtida.management.commands.sync_fgtida_github.GitHubClient') as client, patch(
+                'ietf.fgtida.management.commands.sync_fgtida_github.sync_repository', side_effect=PermissionError('denied')):
+            client.return_value.request.return_value = {'id': 123}
+            with self.assertRaisesMessage(CommandError, 'Filesystem access was denied during import'):
+                call_command('sync_fgtida_github', repository=self.repo.full_name, apply=True, skip_checks=True, stdout=io.StringIO())
+        self.repo.refresh_from_db()
+        self.assertIn('Filesystem access was denied', self.repo.last_error)
+
     def test_same_version_changes_preserve_reading_preview_and_archive(self):
         self.store(b'# Test charter\nVersion: 0.1\nOriginal body.')
         source = GitHubSource.objects.get(repository=self.repo)

@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 import re
 from urllib.parse import urlsplit, unquote
 import requests
+from datetime import date
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -79,6 +80,67 @@ def existing_issue(repository, key, source_url):
     return GitHubSource.objects.filter(mappings).exists() or Document.objects.filter(documents).exists()
 
 
+def meeting_session_for_source(repository, key, document, *, create=True):
+    """Resolve existing meeting identity before its archive path is calculated.
+
+    Runs within store_source's transaction, after manual/version guards. Never
+    create meetings or move a meeting-bound document between different meetings.
+    """
+    if repository.full_name.casefold() != 'fg-tida/meetings' or not key.startswith('file:'):
+        return None
+    folder = PurePosixPath(key.removeprefix('file:')).parts[0]
+    candidates = {'tida-'+folder}
+    match = re.fullmatch(r'(\d{4})-(\d{1,2})-(\d{1,2})(-.+)', folder)
+    if match:
+        try:
+            candidates.add('tida-'+date(*map(int, match.groups()[:3])).isoformat()+match[4])
+        except ValueError:
+            raise ValidationError('The meeting folder has an invalid date. Review the source path.') from None
+    meetings = core.meetings().filter(number__in=candidates)
+    if meetings.count() > 1:
+        raise ValidationError('Multiple meetings match this source folder. Review the existing meeting identifiers; no material was moved.')
+    meeting = meetings.first()
+    if meeting is None:
+        if document.type_id in {'agenda', 'minutes', 'narrativeminutes', 'bluesheets', 'procmaterials', 'chatlog', 'polls'}:
+            raise ValidationError('No existing FG-TIDA meeting matches this agenda/minutes folder. Review the meeting identifier and source path before importing.')
+        return None
+    if document.pk and document.meeting_related():
+        existing = document.get_related_meeting()
+        if existing and existing.pk != meeting.pk:
+            raise ValidationError('This document already belongs to a different meeting. Preserve its archive and review the source mapping.')
+    session = document.session_set.filter(meeting=meeting).first() if document.pk else None
+    if session is None:
+        session = meeting.session_set.filter(group=repository.group).first()
+    if session is None and create:
+        from ietf.meeting.models import Session
+        session = Session.objects.create(meeting=meeting, group=repository.group,
+            name='Meeting materials', type_id='session', purpose_id='regular')
+    return session
+
+
+@transaction.atomic
+def link_existing_meeting_material(source, repository):
+    """Repair reusable material links left by a partial earlier import.
+
+    Meeting-bound files must already have a meeting: attaching them now would
+    change their physical archive path without moving their historic files.
+    """
+    if repository.full_name.casefold() != 'fg-tida/meetings' or not source or not source.document_id or source.sync_mode != 'automatic':
+        return
+    document = Document.objects.select_for_update().get(pk=source.document_id)
+    source = GitHubSource.objects.select_for_update().get(pk=source.pk)
+    if source.document_id != document.pk or source.repository_id != repository.pk or source.sync_mode != 'automatic':
+        return
+    if WorkItem.objects.filter(document=document).exclude(sync_mode='automatic').exists():
+        return
+    if document.meeting_related() and document.get_related_meeting() is None:
+        return  # Needs a reviewed archive relocation, not a silent relink.
+    session = meeting_session_for_source(repository, source.source_key, document)
+    if session:
+        from ietf.meeting.models import SessionPresentation
+        SessionPresentation.objects.get_or_create(session=session, document=document)
+
+
 @transaction.atomic
 def store_source(repository, key, data, filename, title, source_url, sha, category=None, kind=None, dry_run=False, source_metadata=None, new_only=False, template_issue=False, client=None, verified_public=False):
     if new_only and existing_issue(repository, key, source_url):
@@ -123,6 +185,7 @@ def store_source(repository, key, data, filename, title, source_url, sha, catego
         if decision and decision != 'github_ahead':
             return {'tracker_ahead': 'Datatracker ahead; keep', 'equal': 'equal version; keep',
                     'review': 'GitHub version not declared or local version unavailable; review'}[decision]
+        meeting_session_for_source(repository, key, doc or Document(type_id=kind or repository.document_type), create=False)
         return 'update' if doc else 'create'
     if doc:
         doc = Document.objects.select_for_update().get(pk=doc.pk)
@@ -148,6 +211,8 @@ def store_source(repository, key, data, filename, title, source_url, sha, catego
     manual = source.sync_mode != 'automatic' or (doc and WorkItem.objects.filter(document=doc).exclude(sync_mode='automatic').exists())
     decision = compare(local_version(doc), stated_version) if doc and doc.uploaded_filename else None
     if manual or (decision and decision != 'github_ahead'):
+        if not manual:
+            link_existing_meeting_material(source, repository)
         if not manual and source.checksum == digest:
             # Identical bytes can repair an evidenced mapping without replacing
             # content. Changed equal/older sources must not replace metadata.
@@ -195,8 +260,10 @@ def store_source(repository, key, data, filename, title, source_url, sha, catego
     state = None if doc.pk and doc.states.exists() else State.objects.filter(type_id=doc.type_id, slug=initial if doc.type_id in {'tida','charter'} else 'active').first()
     if archive_metadata:
         doc.abstract = ''
+    session = meeting_session_for_source(repository, key, doc)
     core.save_document(doc, core.actor_for(), f'Synchronized {repository.full_name}: {key} ({sha}).',
-        data=publication, filename=publication_name, state=state, version=stated_version or '0.0', source_metadata={**observed, **(archive_metadata or {})})
+        data=publication, filename=publication_name, state=state, session=session,
+        version=stated_version or '0.0', source_metadata={**observed, **(archive_metadata or {})})
     GitHubWorkingCopy.objects.filter(document=doc).delete()
     doc.tags.remove(*doc.tags.filter(slug__in=['tida-'+slug for slug, _ in core.categories()]))
     if selected_category in dict(core.categories()):
@@ -367,6 +434,7 @@ def _sync_repository(repository, dry_run=False, client=None, metadata=None, *, n
                 and source.document_id and source.document.uploaded_filename and Path(source.document.get_file_name()).is_file()
                 and (comparison['state'] != 'github_ahead' or comparison['manual'])):
             if not dry_run:
+                link_existing_meeting_material(source, repository)
                 metadata = {**source.source_metadata, CHECK_KEY: {**check, 'checked_at': timezone.now().isoformat(), 'commit': sha}}
                 GitHubSource.objects.filter(pk=source.pk).update(last_sync=timezone.now(), source_metadata=metadata)
             results.append('unchanged; '+comparison['state'])
@@ -402,16 +470,6 @@ def _sync_repository(repository, dry_run=False, client=None, metadata=None, *, n
             title_for(data,path), source_url, row['sha'],
             kind=kind,dry_run=dry_run,source_metadata=source_metadata)
         results.append(result)
-        if not dry_run and repository.name=='meetings':
-            from ietf.meeting.models import Session,SessionPresentation
-            meeting=core.meetings().filter(number='tida-'+PurePosixPath(path).parts[0]).first()
-            if meeting:
-                session=meeting.session_set.filter(group=repository.group).first()
-                if not session:
-                    session=Session.objects.create(meeting=meeting,group=repository.group,name='Meeting materials',type_id='session',purpose_id='regular')
-                source=GitHubSource.objects.filter(repository=repository,source_key='file:'+path,document__isnull=False).first()
-                if source and source.sync_mode=='automatic':
-                    SessionPresentation.objects.get_or_create(session=session,document=source.document)
     require_complete()
     if not dry_run:
         repository.last_sync, repository.last_error = timezone.now(), ''

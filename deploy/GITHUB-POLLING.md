@@ -48,6 +48,12 @@ Automatic Datatracker-to-GitHub pull requests are deferred. Keep
   Missing paths produce an error for review rather than deleting documents.
 - **Security:** downloads and previews remain gated by file validation/scanning.
   A source that fails validation cannot replace the last good content.
+- **Meeting storage:** agenda/minutes files are linked to an existing meeting
+  session before archiving under the persistent proceedings directory. Meeting
+  folder dates such as `2026-11-4` also match `2026-11-04` in existing identifiers.
+  Missing/ambiguous meetings are held for review; no meeting is invented and no
+  file falls back to the read-only application directory. Retrying a partial
+  import can attach reusable slides without moving files or adding revisions.
 - **Identity:** a rename/transfer can retain the mapping only when its stored
   GitHub numeric ID matches and its new owner is an enabled registered account.
   Unambiguous exact source URLs (including encoded spaces) can reuse existing

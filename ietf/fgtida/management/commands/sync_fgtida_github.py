@@ -84,7 +84,12 @@ class Command(BaseCommand):
                 raise CommandError(detail) from None
             except Exception as error:
                 # Never print tokens, request bodies or upstream response contents.
-                detail='; '.join(error.messages) if isinstance(error,ValidationError) else 'Check source configuration, GitHub permissions or rate limits.'
+                if isinstance(error, ValidationError):
+                    detail = '; '.join(error.messages)
+                elif isinstance(error, PermissionError):
+                    detail = 'Filesystem access was denied during import. Check the meeting/session archive path and persistent-disk ownership. This is not a GitHub API permission response.'
+                else:
+                    detail = 'Check source configuration, GitHub permissions or rate limits.'
                 message = f'Synchronization failed for {repository}. {type(error).__name__}: {detail}'
                 if options['apply']:
                     GitHubRepository.objects.filter(pk=repository.pk).update(last_error=detail[:200])
