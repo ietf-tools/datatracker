@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* Design tokens: tuned to match the Django/Bootstrap look. */
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
