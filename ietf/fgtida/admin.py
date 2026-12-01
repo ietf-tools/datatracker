@@ -1260,7 +1260,17 @@ class GitHubSourceAdmin(IntegrationAdmin):
     list_display=['source_key','repository','document','sync_mode','last_sync']
     search_fields=['source_key','repository__name','document__name','document__title']
     list_filter=['sync_mode','repository']
-    readonly_fields=['sha','checksum','last_sync','source_url','source_metadata']
+    readonly_fields=['sha','checksum','last_sync','source_url','source_metadata','version_comparison']
+
+    @admin.display(description='GitHub version comparison')
+    def version_comparison(self, obj):
+        from .github_versions import status
+        check = status(obj) if obj.pk else None
+        if not check:
+            return 'Not verified yet. Run synchronization to check the mapped public source.'
+        label = {'tracker_ahead': 'Ahead of GitHub', 'github_ahead': 'GitHub is newer',
+                 'equal': 'Equal versions - Datatracker kept', 'review': 'Version review required'}[check['state']]
+        return f"{label}. Datatracker: {check['tracker_version'] or 'unknown'}; GitHub: {check['github_version'] or 'not declared'}. Last checked: {check['checked_at']}." + (' Admin override preserved.' if check['manual'] else '')
 
     def save_model(self,request,obj,form,change):
         if 'sync_mode' in form.changed_data and obj.sync_mode=='automatic':

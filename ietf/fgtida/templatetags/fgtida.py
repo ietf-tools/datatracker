@@ -44,7 +44,17 @@ def version_tag(document,revision):
 @register.filter
 def document_version(document):
     from ietf.fgtida.versioning import public_version
+    if not document.is_dochistory():
+        from ietf.fgtida.github_versions import local_version
+        return local_version(document) or public_version(document)
     return public_version(document)
+
+
+@register.inclusion_tag('fgtida/github_version_status.html')
+def github_version_status(document, details=False):
+    from ietf.fgtida.github_versions import status
+    checks = [value for source in document.github_sources.all() if (value := status(source, document))]
+    return {'checks': checks, 'details': details}
 
 
 @register.inclusion_tag('fgtida/session_actions.html')

@@ -20,7 +20,15 @@ def invoke(command, timeout):
 
 
 def main(task):
-    last_catalog=0
+    last_catalog=None
+    catalog_interval = 7200
+    if task == 'github':
+        try:
+            catalog_interval = int(os.environ.get('FGTIDA_GITHUB_POLL_SECONDS', '7200'))
+            if not 300 <= catalog_interval <= 86400:
+                raise ValueError
+        except ValueError:
+            raise SystemExit('FGTIDA_GITHUB_POLL_SECONDS must be 300-86400 seconds; default is 7200.')
     last_security_check=0
     last_archive_scan=None
     # Allow the web service to come up before the first maintenance operation.
@@ -46,8 +54,8 @@ def main(task):
                 last_archive_scan = time.monotonic()
         else:
             invoke(['process_fgtida_github', '--limit', '10'], 180)
-            if time.monotonic() - last_catalog >= 900:
-                invoke(['sync_fgtida_github', '--discover', '--apply'], 600)
+            if last_catalog is None or time.monotonic() - last_catalog >= catalog_interval:
+                invoke(['sync_fgtida_github', '--discover', '--apply'], 1800)
                 last_catalog = time.monotonic()
         time.sleep(60)
 

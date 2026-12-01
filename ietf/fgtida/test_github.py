@@ -76,8 +76,9 @@ class SourceValidationTests(SimpleTestCase):
             with self.assertRaises(ValidationError):
                 repository_name(url)
 
-    def test_semantic_release_order(self):
-        self.assertLess(version_tuple('v1.9'),version_tuple('v1.10'))
+    def test_decimal_release_order_and_tag_syntax(self):
+        from .versioning import number
+        self.assertGreater(number('1.9'),number('1.10'))
         self.assertEqual(version_tuple('v1.0'),(1,0,0))
         for tag in ['main','v01.0','v1','v1.0.1','v1.0-beta','../v1.0']:
             with self.assertRaises(ValidationError):
@@ -142,12 +143,44 @@ class GitHubWorkflowTests(TestCase):
     def test_working_build_has_no_numbered_revision(self):
         document,item=self.document()
         manifest,pdf,source=self.artifacts()
-        self.assertEqual(receive_build(self.repo,manifest,pdf),('working','00'))
+        with patch('ietf.fgtida.files.extract_text', return_value='Version: 0.1\nWorking PDF'):
+            self.assertEqual(receive_build(self.repo,manifest,pdf),('working','00'))
         document.refresh_from_db()
         self.assertEqual(document.rev,'00')
         self.assertEqual(document.docevent_set.filter(type='new_revision').count(),1)
         self.assertEqual(receive_build(self.repo,manifest,pdf),('unchanged','00'))
         self.assertFalse(WorkItemRelease.objects.exists())
+
+    def test_build_and_tag_cannot_downgrade_a_newer_accepted_working_source(self):
+        from .github_working import store
+        from .github_versions import local_version
+        document, item = self.document()
+        source = GitHubSource.objects.create(repository=self.repo, document=document,
+            source_key='file:src/doc/index.rst', source_url=self.repo.url+'/blob/main/src/doc/index.rst')
+        store(source, document, b'Version: 0.90\nLatest source', 'index.rst', document.title, '0.90', {})
+        manifest, pdf, archive = self.artifacts()
+        with patch('ietf.fgtida.files.extract_text', return_value='Version: 0.3\nOlder build'):
+            self.assertEqual(receive_build(self.repo, manifest, pdf)[0], 'version review; Datatracker kept')
+        manifest['tag'] = 'v0.3'
+        with patch('ietf.fgtida.files.extract_text', return_value='Version: 0.3\nOlder release'):
+            with self.assertRaisesMessage(ValidationError, 'already has a newer version'):
+                receive_build(self.repo, manifest, pdf, archive)
+        item.refresh_from_db()
+        document.refresh_from_db()
+        self.assertFalse(item.working_sha)
+        self.assertFalse(item.releases.exists())
+        self.assertEqual(local_version(document), '0.90')
+        self.assertEqual(document.rev, '00')
+
+    def test_release_tags_use_decimal_order_and_reject_equivalent_labels(self):
+        document, item = self.document()
+        manifest, pdf, archive = self.artifacts('v0.9')
+        self.assertEqual(receive_build(self.repo, manifest, pdf, archive)[0], 'released')
+        for tag in ['v0.10', 'v0.90']:
+            with self.assertRaisesMessage(ValidationError, 'Release tags must increase'):
+                receive_build(self.repo, {**manifest, 'tag': tag}, pdf, archive)
+        self.assertEqual(receive_build(self.repo, {**manifest, 'tag': 'v0.95'}, pdf, archive)[0], 'released')
+        self.assertEqual(item.releases.count(), 2)
 
     def test_source_declared_version_and_release_finalization_keep_archive_identity(self):
         from .models import DocumentFormat
@@ -245,7 +278,7 @@ class GitHubWorkflowTests(TestCase):
         self.assertEqual(store_source(*args,dry_run=True),'create')
         self.assertFalse(GitHubSource.objects.exists())
         store_source(*args)
-        self.assertEqual(store_source(*args),'unchanged')
+        self.assertEqual(store_source(*args),'version requires review; kept')
         self.assertEqual(Document.objects.get(title='Original').rev,'00')
 
     def test_sync_backfills_issue_attribution_without_creating_a_revision(self):
@@ -273,7 +306,7 @@ class GitHubWorkflowTests(TestCase):
 
     def test_catalog_refresh_reuses_explicit_work_item_link(self):
         document, item = self.document()
-        store_source(self.repo, 'file:src/doc/index.rst', b'Updated text', 'index.rst',
+        store_source(self.repo, 'file:src/doc/index.rst', b'Version: 0.1\nUpdated text', 'index.rst',
             'Title from GitHub', self.repo.url + '/blob/main/src/doc/index.rst', 'new-source',
             source_metadata={'authors': ['GitHub Author']})
         link = GitHubSource.objects.get(repository=self.repo)

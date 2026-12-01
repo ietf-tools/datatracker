@@ -1,5 +1,6 @@
 """Stable public versions; existing archive paths and URLs remain valid."""
 import re
+from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from .models import DocumentVersion, DocumentVersionAlias
@@ -7,22 +8,36 @@ from .source_versions import declared_version
 
 
 def parts(value):
-    if not re.fullmatch(r'(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})',value or ''):
+    if not isinstance(value, str) or not re.fullmatch(r'(0|[1-9][0-9]{0,5})\.[0-9]{1,6}',value):
         raise ValidationError('Use X.Y notation, for example 0.0, 0.1 or 1.0.')
     return tuple(map(int,value.split('.')))
 
 
+def number(value):
+    """FG-TIDA versions use exact decimal order: 0.10 < 0.9 = 0.90."""
+    parts(value)
+    return Decimal(value)
+
+
 def next_version(document, requested=None):
     versions=list(DocumentVersion.objects.filter(document=document).values_list('version',flat=True)) if document.pk else []
-    latest=max((parts(value) for value in versions),default=None)
+    latest=max(versions,key=number,default=None)
     if requested is not None:
-        value=parts(requested)
-        if document.pk and DocumentVersionAlias.objects.filter(document=document, version=requested).exists():
+        value=number(requested)
+        if document.pk and any(number(alias) == value for alias in DocumentVersionAlias.objects.filter(
+                document=document).values_list('version', flat=True)):
             raise ValidationError('This version is reserved by a link to an earlier archive. Choose a new version.')
-        if latest is not None and value<=latest:
+        if latest is not None and value<=number(latest):
             raise ValidationError('A new version must be greater than every archived version. Archived versions cannot be replaced.')
         return requested
-    return f'{latest[0]}.{latest[1]+1}' if latest else '0.0'
+    if latest is None:
+        return '0.0'
+    # Keep the latest label's precision and carry rather than producing a
+    # lower decimal version (0.9 -> 1.0; 0.90 -> 0.91; 0.99 -> 1.00).
+    digits = len(latest.split('.')[1])
+    candidate = format(number(latest) + Decimal(1).scaleb(-digits), f'.{digits}f')
+    parts(candidate)
+    return candidate
 
 
 def validate_correction(record, version):
@@ -34,11 +49,12 @@ def validate_correction(record, version):
         raise ValidationError('This archive belongs to a GitHub release. Publish a new vX.Y tag to change its version.')
     if DocumentVersion.objects.filter(document=record.document, version=version).exclude(pk=record.pk).exists():
         raise ValidationError('This version belongs to another archived revision.')
-    if DocumentVersionAlias.objects.filter(document=record.document, version=version).exclude(target=record).exists():
+    if any(number(alias) == number(version) for alias in DocumentVersionAlias.objects.filter(
+            document=record.document).exclude(target=record).values_list('version', flat=True)):
         raise ValidationError('This version is already a link to another archive.')
     for other in DocumentVersion.objects.filter(document=record.document).exclude(pk=record.pk):
-        if (int(other.revision) < int(record.revision) and parts(other.version) >= parts(version)) or (
-                int(other.revision) > int(record.revision) and parts(other.version) <= parts(version)):
+        if (int(other.revision) < int(record.revision) and number(other.version) >= number(version)) or (
+                int(other.revision) > int(record.revision) and number(other.version) <= number(version)):
             raise ValidationError('Keep version numbers increasing in archive order.')
 
 

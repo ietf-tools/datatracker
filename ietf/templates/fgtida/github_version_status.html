@@ -1,0 +1,8 @@
+{% for check in checks %}{% if check.state == 'tracker_ahead' %}
+<span class="badge text-bg-warning" title="Datatracker {{ check.tracker_version }}; GitHub {{ check.github_version }} in {{ check.repository }}. Last verified {{ check.checked_at }}.">Ahead of GitHub</span>
+{% if details %}<p class="small text-body-secondary">Datatracker version {{ check.tracker_version }} is newer than <a href="{{ check.source_url }}">GitHub version {{ check.github_version }}</a>. The Datatracker copy is retained. The owner can update GitHub manually.</p>{% endif %}
+{% elif details and check.state == 'review' %}
+<p class="small text-body-secondary"><strong>GitHub version review required.</strong> {% if not check.github_version %}The <a href="{{ check.source_url }}">GitHub source</a> has no explicit X.Y version.{% else %}The Datatracker version could not be compared with <a href="{{ check.source_url }}">GitHub version {{ check.github_version }}</a>.{% endif %} The Datatracker copy is retained.</p>
+{% elif details and check.state == 'github_ahead' and check.manual %}
+<p class="small text-body-secondary">GitHub has version {{ check.github_version }}. The deliberate admin override is retained; an administrator must review it before resuming synchronization.</p>
+{% endif %}{% endfor %}

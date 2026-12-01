@@ -1,7 +1,10 @@
 {% extends "base.html" %}{% load fgtida l10n tz %}
-{% block title %}{{ snapshot.title }} | FG-TIDA Datatracker{% endblock %}
+{% block title %}{{ reading_title }} | FG-TIDA Datatracker{% endblock %}
 {% block content %}{% timezone "UTC" %}
-<h1 class="fg-document-title">{{ snapshot.title }}</h1>
+<h1 class="fg-document-title">{{ reading_title }}</h1>
+{% if not old_revision %}{% github_version_status doc details=True %}{% endif %}
+{% if working_source %}<div class="alert alert-info"><strong>GitHub working copy{% if working_source.declared_version %} - version {{ working_source.declared_version }}{% endif %}.</strong> Updated {{ working_source.updated|date:'Y-m-d H:i T' }}{% if working_source.commit_sha %} · commit {{ working_source.commit_sha|slice:':12' }}{% endif %}. <a href="{% url 'fgtida:revision' doc.name selected_version.version|default:snapshot.rev %}">View the latest archived version {{ selected_version.version }}</a>. The working copy does not change approval status or replace an archive.</div>{% endif %}
+{% if working_pdf_current %}<div class="alert alert-info"><strong>GitHub working PDF - version {{ working_pdf_version }}.</strong> Updated {{ work_item.working_updated|date:'Y-m-d H:i T' }}. The reading preview below is from this build. Archived version {{ selected_version.version }} remains available in History.</div>{% endif %}
 {% if liaison %}<p><a href="{% url 'fgtida:liaisons' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Liaison Statement</a></p>
 <div class="table-responsive"><table class="table table-sm fg-liaison-metadata"><tbody>
 <tr><th scope="row">Direction</th><td>{% if liaison.direction == 'input' %}Input{% else %}Output{% endif %}</td></tr>
@@ -24,9 +27,9 @@
 {% if submitted_by %}<tr><th scope="row">Submitted by</th><td>{% for person in submitted_by %}<a href="{% url 'fgtida:person' person.person_id %}">{{ person.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endif %}
 {% if credits.affiliations %}<tr><th scope="row">Affiliation(s)</th><td>{{ credits.affiliations|join:", " }}</td></tr>{% endif %}
 {% if credits.contact_emails or credits.contacts %}<tr><th scope="row">Submission contact</th><td>{% for address in credits.contact_emails %}<a href="mailto:{{ address|urlencode:'@' }}">{{ address }}</a>{% if not forloop.last %}, {% endif %}{% empty %}{{ credits.contacts|join:", " }}{% endfor %}</td></tr>{% endif %}
-<tr><th scope="row">Version</th><td>{% if selected_version %}{{ selected_version.version }} · recorded <time datetime="{{ selected_version.recorded|date:'c' }}">{{ selected_version.recorded|date:'Y-m-d H:i T' }}</time>{% elif snapshot.uploaded_filename %}Version mapping unavailable - contact the administrator.{% else %}No archived version - content has not been imported or uploaded.{% endif %}</td></tr>
-<tr><th scope="row">Last updated</th><td>{{ snapshot.time|date:'Y-m-d H:i T' }}</td></tr>
-<tr><th scope="row">Formats</th><td>{% document_formats snapshot %}</td></tr>
+<tr><th scope="row">Version</th><td>{% if working_source %}{{ working_source.declared_version|default:'Not declared' }} (GitHub working copy); archived version {{ selected_version.version }}{% elif working_pdf_current %}{{ working_pdf_version }} (GitHub working PDF); archived version {{ selected_version.version }}{% elif selected_version %}{{ selected_version.version }} · recorded <time datetime="{{ selected_version.recorded|date:'c' }}">{{ selected_version.recorded|date:'Y-m-d H:i T' }}</time>{% elif snapshot.uploaded_filename %}Version mapping unavailable - contact the administrator.{% else %}No archived version - content has not been imported or uploaded.{% endif %}</td></tr>
+<tr><th scope="row">Last updated</th><td>{% if working_source %}{{ working_source.updated|date:'Y-m-d H:i T' }}{% elif working_pdf_current %}{{ work_item.working_updated|date:'Y-m-d H:i T' }}{% else %}{{ snapshot.time|date:'Y-m-d H:i T' }}{% endif %}</td></tr>
+<tr><th scope="row">Formats</th><td>{% if working_source %}{% if not security_pending %}<a href="{% url 'fgtida:github-working-source' doc.name %}">Working source</a> · {% endif %}<a href="{% url 'fgtida:revision' doc.name selected_version.version|default:snapshot.rev %}">Archived files</a>{% else %}{% document_formats snapshot %}{% endif %}</td></tr>
 </tbody><tbody>
 <tr><th scope="rowgroup" rowspan="4">FG-TIDA workflow</th><th scope="row">State</th><td>{% document_states snapshot %}</td></tr>
 <tr><th scope="row">Working group / stream</th><td>{% if snapshot.group.acronym != "tida" %}<a href="{% url 'fgtida:group' snapshot.group.acronym %}">{{ snapshot.group|group_label }}</a>{% endif %}</td></tr>

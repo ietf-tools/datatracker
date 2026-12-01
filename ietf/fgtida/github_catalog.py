@@ -2,23 +2,45 @@
 import fnmatch
 import hashlib
 import json
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 import re
 from urllib.parse import urlsplit, unquote
 import requests
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import slugify
 from ietf.doc.models import Document, State
 from ietf.name.models import DocTagName
 from . import core
-from .github_client import GitHubClient
+from .github_client import GitHubClient, GitHubRateLimit
 from .github_attribution import document_attribution, rst_table_attribution, structured_attribution
-from .models import GitHubSource, WorkItem
+from .models import GitHubSource, WorkItem, GitHubWorkingCopy
 
 SUFFIXES = {'.md','.rst','.pdf','.pptx','.docx','.txt','.xml'}
 SUPPORT = {'readme.md','changelog.md','howto.md','contributing.md','wg-onboarding.md','minutes-template.md','charter-template.md','license'}
+
+
+def source_identity(value):
+    """Exact public source identity; encoding and owner case do not create copies."""
+    parsed = urlsplit(value or '')
+    parts = unquote(parsed.path).strip('/').split('/')
+    if parsed.scheme != 'https' or parsed.netloc.lower() != 'github.com' or len(parts) < 2:
+        return None
+    return (parts[0].casefold(), parts[1].casefold(), *parts[2:])
+
+
+def existing_document(urls):
+    identities = {source_identity(url) for url in urls} - {None}
+    # URL matching only, never author/title similarity. Include percent-encoded
+    # spaces in legacy meeting material links while preserving case in paths.
+    matches = [doc for doc in core.documents(include_uncatalogued=True).filter(
+        Q(external_url__icontains='github.com/') | Q(external_url__in=urls)).only('pk', 'external_url')
+        if doc.external_url in urls or source_identity(doc.external_url) in identities]
+    if len(matches) > 1:
+        raise ValidationError('Multiple tracker documents reference this exact GitHub source. Review their source mappings before importing; no additional duplicate was created.')
+    return matches[0] if matches else None
 
 
 def eligible(path, patterns):
@@ -58,37 +80,49 @@ def existing_issue(repository, key, source_url):
 
 
 @transaction.atomic
-def store_source(repository, key, data, filename, title, source_url, sha, category=None, kind=None, dry_run=False, source_metadata=None, new_only=False, template_issue=False, client=None):
+def store_source(repository, key, data, filename, title, source_url, sha, category=None, kind=None, dry_run=False, source_metadata=None, new_only=False, template_issue=False, client=None, verified_public=False):
     if new_only and existing_issue(repository, key, source_url):
         return 'existing; skipped'
     source = GitHubSource.objects.filter(repository=repository, source_key=key).first()
     digest = hashlib.sha256(data).hexdigest()
-    if source and (source.sync_mode != 'automatic' or (not source.document_id and source.sha)):
+    if source and (source.sync_mode == 'excluded' or (not source.document_id and source.sha)):
         return 'manual/excluded'
+    if source and source.document_id and source.document.uploaded_filename and not Path(source.document.get_file_name()).is_file():
+        raise ValidationError('An existing archive is missing on disk. Restore its file backup before resuming synchronization; no archived version was replaced.')
     from .classification import resolve, refresh, USE_CASES_URL, LEGACY_USE_CASES_URL
     assigned_group, selected_category, observed = resolve(repository, key, source_url,
         source_metadata if source_metadata is not None else (source.source_metadata if source else {}))
     if source and source.source_metadata.get('issue_template'):
         observed = {**observed, 'issue_template': True}
-    if source and source.checksum == digest and source.document_id and source.document.uploaded_filename:
-        if dry_run:
-            return 'unchanged content; review classification'
-        if refresh(source, assigned_group, selected_category, observed, source_url):
-            return 'classification corrected; file unchanged'
-        return 'unchanged'
+        if source.source_metadata.get('template_adaptation'):
+            observed['template_adaptation'] = source.source_metadata['template_adaptation']
     urls=[source_url]
     if key.startswith('issue:') and source_url.lower().startswith(USE_CASES_URL + '/issues/'):
         urls.append(LEGACY_USE_CASES_URL + source_url[len(USE_CASES_URL):])
     if key=='file:src/doc/index.rst' and (repository.mode=='workitem' or repository.document_type in {'tida-template','charter'}):
         urls.extend([repository.url,repository.url+'/',f'https://{repository.account.organization.lower()}.github.io/{repository.name}/'])
     linked_item = WorkItem.objects.filter(repository=repository).select_related('document').first() if repository.mode == 'workitem' else None
-    if linked_item and (linked_item.sync_mode != 'automatic' or not linked_item.document_id):
+    if linked_item and not linked_item.document_id:
         return 'manual/excluded'
     linked_doc = linked_item.document if linked_item and key == 'file:src/doc/index.rst' else None
-    doc = source.document if source else linked_doc or core.documents(include_uncatalogued=True).filter(external_url__in=urls).first()
+    doc = source.document if source else linked_doc or existing_document(urls)
     if new_only and doc:
         return 'existing; skipped'
+    from .source_versions import declared_version
+    from .github_versions import CHECK_KEY, local_version, compare, observation, validate_archive_label
+    validate_archive_label(doc)
+    if PurePosixPath(filename).suffix.lower() in {'.md', '.rst', '.txt'}:
+        stated_version = declared_version(data.decode('utf-8-sig'))
+    else:
+        from .files import extract_text
+        stated_version = declared_version(extract_text(data, filename))
+    decision = compare(local_version(doc), stated_version) if doc and doc.uploaded_filename else None
     if dry_run:
+        if (source and source.sync_mode != 'automatic') or (doc and WorkItem.objects.filter(document=doc).exclude(sync_mode='automatic').exists()):
+            return 'manual override preserved; version check only'
+        if decision and decision != 'github_ahead':
+            return {'tracker_ahead': 'Datatracker ahead; keep', 'equal': 'equal version; keep',
+                    'review': 'GitHub version not declared or local version unavailable; review'}[decision]
         return 'update' if doc else 'create'
     if doc:
         doc = Document.objects.select_for_update().get(pk=doc.pk)
@@ -101,22 +135,54 @@ def store_source(repository, key, data, filename, title, source_url, sha, catego
             source.source_url=source_url
             source.sha=sha
             source.save()
-            return 'manual/excluded'
     source=GitHubSource.objects.select_for_update().get(pk=source.pk)
-    if source.sync_mode!='automatic':
+    if source.sync_mode=='excluded':
         return 'manual/excluded'
-    if source.checksum==digest and source.document_id and source.document.uploaded_filename:
-        refresh(source, assigned_group, selected_category, observed, source_url)
-        return 'unchanged'
     if source.document_id and not doc:
         doc=Document.objects.select_for_update().get(pk=source.document_id)
-    if doc and repository.mode == 'workitem' and (linked_doc or doc.uploaded_filename):
+    validate_archive_label(doc)
+    # This observation is generated by the verified reader, never taken from
+    # repository-provided metadata. Manual sources may be compared, not imported.
+    check = observation(repository, key, source_url, stated_version, digest, observed, verified_public)
+    observed[CHECK_KEY] = check
+    manual = source.sync_mode != 'automatic' or (doc and WorkItem.objects.filter(document=doc).exclude(sync_mode='automatic').exists())
+    decision = compare(local_version(doc), stated_version) if doc and doc.uploaded_filename else None
+    if manual or (decision and decision != 'github_ahead'):
+        if not manual and source.checksum == digest:
+            # Identical bytes can repair an evidenced mapping without replacing
+            # content. Changed equal/older sources must not replace metadata.
+            refresh(source, assigned_group, selected_category, observed, source_url)
+        else:
+            observed = {**source.source_metadata, CHECK_KEY: check}
+        source.source_metadata, source.source_url = observed, source_url
+        source.last_sync = timezone.now()
+        source.save(update_fields=['source_metadata', 'source_url', 'last_sync'])
+        if manual:
+            return 'manual/excluded'  # Version observation only; override unchanged.
+        return {'tracker_ahead': 'Datatracker ahead; kept', 'equal': 'equal version; kept',
+                'review': 'version requires review; kept'}[decision]
+    publication, publication_name, archive_metadata = data, filename, None
+    if key.startswith('issue:') and (template_issue or source.source_metadata.get('issue_template')):
+        from .issue_packages import prepare_issue
+        publication, archive_metadata = prepare_issue(data, title=title, credits=source_metadata or {}, client=client)
+        publication_name = 'issue-source.zip'
+        # Abstract is already part of the prepared reading content; do not
+        # repeat the first 2,000 characters of raw Markdown above that preview.
+        observed = {**observed, 'issue_template': True}
+        observed['template_adaptation'] = archive_metadata['template_adaptation']
+        from .github_attribution import CREDIT_FIELDS
+        observed.update({field: archive_metadata[field] for field in CREDIT_FIELDS})
+    if doc and doc.uploaded_filename and repository.mode == 'workitem':
+        from .github_working import store
+        store(source, doc, publication, publication_name, title, stated_version, observed)
         refresh(source, assigned_group, selected_category, observed, source_url)
-        # Main-branch source changes never manufacture an archived revision.
-        # The authenticated PDF callback updates the working copy; tags archive it.
+        # Only a strictly newer declared branch version can become the preview.
+        # Versioned work items are finalized only by the authenticated release flow.
+        source.document = doc
+        source.source_metadata, source.source_url = observed, source_url
         source.sha,source.checksum,source.last_sync=sha,digest,timezone.now()
-        source.save(update_fields=['sha','checksum','last_sync'])
-        return 'working source changed; awaiting build'
+        source.save(update_fields=['document','source_metadata','source_url','sha','checksum','last_sync'])
+        return 'working source updated; archive unchanged'
     if not doc:
         name = 'fg-tida-'+slugify(repository.full_name+'-'+key)[:175]+'-'+hashlib.sha256((repository.full_name+':'+key).encode()).hexdigest()[:10]
         doc = Document(name=name, group=assigned_group, type_id=kind or repository.document_type)
@@ -127,19 +193,11 @@ def store_source(repository, key, data, filename, title, source_url, sha, catego
     doc.external_url = source_url
     initial = 'draft' if repository.mode == 'workitem' or doc.type_id=='charter' else 'submitted'
     state = None if doc.pk and doc.states.exists() else State.objects.filter(type_id=doc.type_id, slug=initial if doc.type_id in {'tida','charter'} else 'active').first()
-    publication, publication_name, archive_metadata = data, filename, None
-    if key.startswith('issue:') and (template_issue or source.source_metadata.get('issue_template')):
-        from .issue_packages import prepare_issue
-        publication, archive_metadata = prepare_issue(data, title=title, credits=source_metadata or {}, client=client)
-        publication_name = 'issue-source.zip'
-        # Abstract is already part of the prepared reading content; do not
-        # repeat the first 2,000 characters of raw Markdown above that preview.
+    if archive_metadata:
         doc.abstract = ''
-        observed = {**observed, 'issue_template': True}
-        from .github_attribution import CREDIT_FIELDS
-        observed.update({field: archive_metadata[field] for field in CREDIT_FIELDS})
     core.save_document(doc, core.actor_for(), f'Synchronized {repository.full_name}: {key} ({sha}).',
-        data=publication, filename=publication_name, state=state, source_metadata=archive_metadata)
+        data=publication, filename=publication_name, state=state, version=stated_version or '0.0', source_metadata={**observed, **(archive_metadata or {})})
+    GitHubWorkingCopy.objects.filter(document=doc).delete()
     doc.tags.remove(*doc.tags.filter(slug__in=['tida-'+slug for slug, _ in core.categories()]))
     if selected_category in dict(core.categories()):
         doc.tags.add('tida-'+selected_category)
@@ -161,8 +219,38 @@ def store_source(repository, key, data, filename, title, source_url, sha, catego
 
 
 def sync_repository(repository, dry_run=False, client=None, metadata=None, *, new_only=False, template_issues=False):
-    client = client or GitHubClient(repository.account)
+    # Webhook jobs and scheduled polls share the same lock. Do not let an older
+    # branch read overwrite a newer working copy or race repository discovery.
+    from django.db import connection
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_try_advisory_lock(746433, %s)', [repository.pk])
+        acquired = cursor.fetchone()[0]
+    if not acquired:
+        return ['another sync is running; skipped']
+    try:
+        return _sync_repository(repository, dry_run, client, metadata,
+            new_only=new_only, template_issues=template_issues)
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_advisory_unlock(746433, %s)', [repository.pk])
+
+
+def _sync_repository(repository, dry_run=False, client=None, metadata=None, *, new_only=False, template_issues=False):
+    client = client or GitHubClient(repository.account, public_read=True)
     results = []
+    failures = []
+    def checked_store(*args, **kwargs):
+        try:
+            return store_source(*args, **kwargs, verified_public=True)
+        except GitHubRateLimit:
+            raise
+        except ValidationError:
+            failures.append(args[1])
+            return 'source validation failed; previous content preserved'
+    def require_complete():
+        if failures:
+            # Source keys are public paths/issue numbers, never document bodies.
+            raise ValidationError(f'{len(failures)} source(s) failed validation: '+', '.join(failures[:5])+'. Review file scans, archive version labels and source version configuration. Other valid sources were processed.')
     if not repository.enabled or not repository.account.enabled:
         return ['disabled']
     # Enforce the public-source boundary for webhook jobs as well as CLI imports.
@@ -171,6 +259,18 @@ def sync_repository(repository, dry_run=False, client=None, metadata=None, *, ne
         raise ValidationError('Only public repositories may feed the public tracker catalog.')
     if repository.github_id and metadata.get('id')!=repository.github_id:
         raise ValidationError('Repository identity changed; administrator review is required.')
+    canonical = metadata.get('full_name', repository.full_name)
+    if canonical.casefold() != repository.full_name.casefold():
+        from .models import GitHubAccount, GitHubRepository
+        from .github_client import repository_name
+        owner, name = repository_name('https://github.com/'+canonical).split('/')
+        account = GitHubAccount.objects.filter(organization__iexact=owner, enabled=True).first()
+        if not repository.github_id or not account or GitHubRepository.objects.filter(account=account, name__iexact=name).exclude(pk=repository.pk).exists():
+            raise ValidationError('Repository moved outside a configured organization or conflicts with another mapping. Administrator review is required.')
+        if dry_run:
+            return ['repository renamed; apply to retain the existing mapping and document identities']
+        repository.account, repository.name = account, name
+        repository.save(update_fields=['account', 'name'])
     if not dry_run and not repository.github_id:
         repository.github_id=metadata['id']
         repository.save(update_fields=['github_id'])
@@ -186,7 +286,7 @@ def sync_repository(repository, dry_run=False, client=None, metadata=None, *, ne
             issue_body = issue.get('body') or ''
             body = ('# '+issue['title']+'\n\n'+issue_body+'\n').encode()
             attribution = document_attribution(issue_body)
-            outcome = store_source(repository, key, body, f'issue-{issue["number"]}.md',
+            outcome = checked_store(repository, key, body, f'issue-{issue["number"]}.md',
                 issue['title'][:255], issue['html_url'], issue['updated_at'], dry_run=dry_run,
                 new_only=new_only, template_issue=template_issues, client=client,
                 source_metadata={'labels':[label['name'] for label in issue.get('labels',[])], 'state':issue.get('state',''),
@@ -208,7 +308,7 @@ def sync_repository(repository, dry_run=False, client=None, metadata=None, *, ne
                     results.append('unavailable issue attachment skipped')
                     continue
                 key='attachment:'+hashlib.sha256(url.encode()).hexdigest()
-                results.append(store_source(repository,key,data,filename,issue['title'][:200]+' — '+filename[:50],
+                results.append(checked_store(repository,key,data,filename,issue['title'][:200]+' — '+filename[:50],
                     url,issue['updated_at'],dry_run=dry_run,source_metadata={'labels':[label['name'] for label in issue.get('labels',[])],
                         'state':issue.get('state',''), 'parent_issue':issue['html_url'], **attribution}))
                 if not dry_run:
@@ -219,13 +319,14 @@ def sync_repository(repository, dry_run=False, client=None, metadata=None, *, ne
                     if parent and attachment:
                         relation,_=DocRelationshipName.objects.get_or_create(slug='tida-material',defaults={'name':'Supporting material'})
                         RelatedDocument.objects.get_or_create(source=parent.document,target=attachment.document,relationship=relation)
+        require_complete()
         if not dry_run and not new_only:
             repository.last_sync,repository.last_error=timezone.now(),''
             repository.save(update_fields=['last_sync','last_error'])
         return results
     commit = client.request('GET', f'/repos/{repository.full_name}/commits/{repository.branch}')
     if not commit:
-        return ['repository unavailable']
+        raise ValidationError('The configured public branch is unavailable. Check the repository branch in administration.')
     sha = commit['sha']
     tree = client.request('GET', f'/repos/{repository.full_name}/git/trees/{sha}?recursive=1')
     if not tree or tree.get('truncated'):
@@ -244,30 +345,61 @@ def sync_repository(repository, dry_run=False, client=None, metadata=None, *, ne
             attribution = structured_attribution(declared)
     for row in files:
         path = row['path']
+        source_url = repository.url+'/blob/'+repository.branch+'/'+path
         if row.get('size',0) > 10*1024*1024:
             results.append('oversized file skipped')
+            failures.append('file:'+path)
+            continue
+        base = str(PurePosixPath(path).parent)
+        chapters = [part for part in tree['tree'] if part['type']=='blob' and part['path'].startswith(base+'/chapters/') and part['path'].endswith('.rst')] if path.endswith('/index.rst') and '/chapters/' not in path else []
+        if len(chapters) > 80:
+            raise ValueError('Too many specification chapters.')
+        dependencies = [row, *chapters, *[part for part in tree['tree'] if part['path'] == metadata_path]]
+        fingerprint = hashlib.sha256(json.dumps(sorted((part['path'], part['sha']) for part in dependencies)).encode()).hexdigest()
+        source = GitHubSource.objects.filter(repository=repository, source_key='file:'+path).select_related('document').first()
+        if source and (source.sync_mode == 'excluded' or (not source.document_id and source.sha)):
+            results.append('manual/excluded')
+            continue
+        from .github_versions import CHECK_KEY, valid_check, status
+        check = valid_check(source) if source else None
+        comparison = status(source) if check else None
+        if (check and (source.checksum or comparison['manual']) and check.get('tree_fingerprint') == fingerprint and source.source_url == source_url
+                and source.document_id and source.document.uploaded_filename and Path(source.document.get_file_name()).is_file()
+                and (comparison['state'] != 'github_ahead' or comparison['manual'])):
+            if not dry_run:
+                metadata = {**source.source_metadata, CHECK_KEY: {**check, 'checked_at': timezone.now().isoformat(), 'commit': sha}}
+                GitHubSource.objects.filter(pk=source.pk).update(last_sync=timezone.now(), source_metadata=metadata)
+            results.append('unchanged; '+comparison['state'])
             continue
         data = client.blob(repository, sha, path)
         suffix = PurePosixPath(path).suffix.lower()
         source_metadata = attribution.copy() if len(files) == 1 or path == 'src/doc/index.rst' else {}
+        source_metadata.update(github_commit=sha, tree_fingerprint=fingerprint)
         if suffix in {'.md', '.rst'}:
-            text = data.decode('utf-8-sig')
+            try:
+                text = data.decode('utf-8-sig')
+            except UnicodeDecodeError:
+                failures.append('file:'+path)
+                results.append('non-UTF-8 text skipped; previous content preserved')
+                continue
             declared = document_attribution(text)
             if suffix == '.rst':
                 declared.update({key: values for key, values in rst_table_attribution(text).items() if values})
             source_metadata.update({key: values for key, values in declared.items() if values})
         # A Sphinx specification is one document, not one catalog entry per chapter.
         if path.endswith('/index.rst') and '/chapters/' not in path:
-            base = str(PurePosixPath(path).parent)
-            chapters = [part['path'] for part in tree['tree'] if part['type']=='blob' and part['path'].startswith(base+'/chapters/') and part['path'].endswith('.rst')]
-            if len(chapters) > 80:
-                raise ValueError('Too many specification chapters.')
-            data += b'\n\n'+b'\n\n'.join(client.blob(repository,sha,part) for part in sorted(chapters))
-            if len(data)>10*1024*1024:
-                raise ValueError('Specification exceeds the document size limit.')
+            combined = bytearray(data)
+            for part in sorted(chapters, key=lambda part: part['path']):
+                if part.get('size', 0) + len(combined) + 2 > 10*1024*1024:
+                    raise ValidationError('Specification exceeds the document size limit.')
+                chapter = client.blob(repository, sha, part['path'], limit=10*1024*1024-len(combined)-2)
+                combined.extend(b'\n\n'+chapter)
+                if len(combined) > 10*1024*1024:
+                    raise ValidationError('Specification exceeds the document size limit.')
+            data = bytes(combined)
         kind='minutes' if PurePosixPath(path).name.lower()=='minutes.md' else 'agenda' if PurePosixPath(path).name.lower()=='agenda.md' else repository.document_type
-        result=store_source(repository, 'file:'+path, data, PurePosixPath(path).name,
-            title_for(data,path), repository.url+'/blob/'+repository.branch+'/'+path, row['sha'],
+        result=checked_store(repository, 'file:'+path, data, PurePosixPath(path).name,
+            title_for(data,path), source_url, row['sha'],
             kind=kind,dry_run=dry_run,source_metadata=source_metadata)
         results.append(result)
         if not dry_run and repository.name=='meetings':
@@ -280,6 +412,7 @@ def sync_repository(repository, dry_run=False, client=None, metadata=None, *, ne
                 source=GitHubSource.objects.filter(repository=repository,source_key='file:'+path,document__isnull=False).first()
                 if source and source.sync_mode=='automatic':
                     SessionPresentation.objects.get_or_create(session=session,document=source.document)
+    require_complete()
     if not dry_run:
         repository.last_sync, repository.last_error = timezone.now(), ''
         repository.save(update_fields=['last_sync','last_error'])

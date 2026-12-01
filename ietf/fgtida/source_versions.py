@@ -1,5 +1,6 @@
 """Bounded document-version parsing, also usable by isolated Word conversion."""
 import re
+from decimal import Decimal
 
 
 def _row_versions(rows):
@@ -84,15 +85,15 @@ def _declared_version_in_block(text):
     prefix = text[:65536]
     values.extend(_table_versions(prefix))
     field = r'(?:charter\s+|document\s+)?version'
-    for match in re.finditer(rf'(?im)^\s*(?:\|\s*|\*\*|:)?{field}\s*(?:\*\*)?\s*[:|]\s*(?:\*\*)?\s*v?(\d+\.\d+)\b', prefix):
+    for match in re.finditer(rf'(?im)^\s*(?:[-*+]\s+)?(?:\|\s*|\*\*|:)?{field}\s*(?:\*\*)?\s*[:|]\s*(?:\*\*)?\s*v?(\d+\.\d+)(?=\s|\*\*|\||$)', prefix):
         values.append(match[1])
     values.extend(re.findall(rf'(?im)^[ \t]*{field}[ \t]*:?[ \t]*\n[ \t]*v?(\d+\.\d+)[ \t]*(?:\n|$)', prefix))
     for match in re.finditer(r'(?im)^\s*\*\s+-\s+Version\s*\n(?P<table>(?:[ \t]+[^\n]*\n|\s*\n)+)', prefix):
-        values.extend(re.findall(r'(?m)^\s*\*\s+-\s+v?(\d+\.\d+)\s*$', match['table']))
+        values.extend(re.findall(r'(?m)^\s*\*\s+-\s+(?:\*\*|``)?v?(\d+\.\d+)(?:\*\*|``)?\s*$', match['table']))
     for match in re.finditer(r'(?im)^\s*\|\s*Version\s*\|[^\n]*\n\s*\|[- :|]+\|\s*\n(?P<table>(?:\s*\|[^\n]*\n?)+)', prefix):
         values.extend(re.findall(r'(?m)^\s*\|\s*v?(\d+\.\d+)\s*\|', match['table']))
-    valid = [value for value in values if re.fullmatch(r'(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})', value)]
-    return max(valid, key=lambda value: tuple(map(int, value.split('.')))) if valid else None
+    valid = [value for value in values if re.fullmatch(r'(0|[1-9][0-9]{0,5})\.[0-9]{1,6}', value)]
+    return max(valid, key=Decimal) if valid else None
 
 
 def declared_version(text):
@@ -100,6 +101,11 @@ def declared_version(text):
     lines = text[:65536].splitlines()
     headings = []
     for index, line in enumerate(lines[:-1]):
+        markdown = re.fullmatch(r'#{1,6}\s+(.+?)\s*#*', line)
+        if markdown:
+            label = re.sub(r'^\d+(?:\.\d+)*[.)]?\s+', '', markdown[1]).casefold()
+            headings.append((index, label))
+            continue
         if line.strip() and line == line.lstrip() and not line.startswith('.. '):
             underline = lines[index + 1].strip()
             if re.fullmatch(r'([=~^+#*\-])\1{2,}', underline) and len(underline) >= len(line.rstrip()):
@@ -108,7 +114,7 @@ def declared_version(text):
     for position, (start, label) in enumerate(headings):
         if label in {'history', 'version history', 'document history', 'revision history'}:
             end = headings[position + 1][0] if position + 1 < len(headings) else len(lines)
-            version = _declared_version_in_block('\n'.join(lines[start + 2:end]))
+            version = _declared_version_in_block('\n'.join(lines[start + 1:end]))
             if version is not None:
                 return version
     return _declared_version_in_block(text)

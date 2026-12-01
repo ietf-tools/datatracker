@@ -57,6 +57,8 @@ def receive_build(repository, manifest, pdf, source_archive=None):
     item = WorkItem.objects.select_for_update().get(pk=linked.pk)
     if not item.document_id or item.sync_mode != 'automatic':
         raise ValidationError('This work item is deleted, excluded or managed manually.')
+    from .github_versions import validate_archive_label
+    validate_archive_label(document)
     if state_of(document) not in {'draft', 'review'}:
         raise ValidationError('Builds are accepted only while Draft or Under review.')
     sha = manifest.get('commit', '')
@@ -75,6 +77,13 @@ def receive_build(repository, manifest, pdf, source_archive=None):
             if item.working_checksum != checksum:
                 raise ValidationError('This commit already has a different working build.')
             return 'unchanged', document.rev
+        from .github_versions import local_version, compare
+        from .source_versions import declared_version
+        stated = declared_version(pdf_text)
+        current = local_version(document)
+        if compare(current, stated) != 'github_ahead':
+            return 'version review; Datatracker kept', document.rev
+        manifest = {**manifest, 'tracker_declared_version': stated}
         item.working_sha, item.working_pdf = sha, pdf
         item.working_checksum, item.working_manifest = checksum, manifest
         item.working_updated = timezone.now()
@@ -98,9 +107,13 @@ def receive_build(repository, manifest, pdf, source_archive=None):
         if previous.commit_sha == sha and previous.checksum == checksum and previous.manifest == manifest:
             return 'unchanged', previous.revision
         raise ValidationError('A released tag cannot be replaced.')
-    if any(tuple(release.version) >= version for release in item.releases.only('version')):
+    from .versioning import number
+    if any(number(release.tag.removeprefix('v')) >= number(tag.removeprefix('v')) for release in item.releases.only('tag')):
         raise ValidationError('Release tags must increase; duplicate or out-of-order tags are rejected.')
     release_label = tag.removeprefix('v')
+    from .github_versions import compare, local_version
+    if compare(local_version(document), release_label) == 'tracker_ahead':
+        raise ValidationError('Datatracker already has a newer version. Publish a higher vX.Y release; the current content has been kept.')
     existing = document.tida_versions.filter(version=release_label).first()
     if existing:
         # A source import can already carry the release's declared label.
@@ -117,6 +130,10 @@ def receive_build(repository, manifest, pdf, source_archive=None):
             suffix = Path(document.uploaded_filename).suffix.lower()
             snapshot = existing.source_metadata.get('snapshot', {})
             matches = snapshot.get('commit') == sha and snapshot.get('sha256') == hashlib.sha256(original).hexdigest()
+            # The public poller may have archived an index plus inert chapter
+            # text from this exact commit before its signed release arrives.
+            matches = matches or (existing.source_metadata.get('github_commit') == sha
+                and existing.source_metadata.get('file_sha256') == hashlib.sha256(original).hexdigest())
             if not matches:
                 if zipfile.is_zipfile(io.BytesIO(source_archive)):
                     with zipfile.ZipFile(io.BytesIO(source_archive)) as archive:
@@ -142,4 +159,6 @@ def receive_build(repository, manifest, pdf, source_archive=None):
         core.save_document(document, core.actor_for(), f'GitHub release {tag}, commit {sha}.', data=pdf, filename='release.pdf',version=release_label)
     WorkItemRelease.objects.create(work_item=item, tag=tag, version=list(version), revision=document.rev,
         commit_sha=sha, checksum=checksum, manifest=manifest, source_archive=source_archive)
+    from .models import GitHubWorkingCopy
+    GitHubWorkingCopy.objects.filter(document=document, commit_sha=sha).delete()
     return 'released', document.rev

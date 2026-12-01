@@ -21,6 +21,7 @@ SOURCE_RULES = {
     'fg-tida-wg0/use-cases': USE_CASES_RULE,
     'fg-tida/meetings': ('tida', '', '', ''),
     'fg-tida/marketing': ('tida', '', '', ''),
+    'fg-tida/presentations': ('tida', '', '', ''),
     'fg-tida/spec-template': ('tida', 'templates', '', 'https://github.com/FG-TIDA/spec-template'),
     'fg-tida/wg-charter-template': ('tida', 'templates', '', 'https://github.com/FG-TIDA/wg-charter-template'),
     'fg-tida/wg1-ra-aai': ('tidawg1', '', 'https://github.com/FG-TIDA/wg1-ra-aai#readme', ''),

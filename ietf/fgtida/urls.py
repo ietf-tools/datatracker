@@ -10,9 +10,12 @@ from . import github_views
 from . import document_formats
 from . import training
 from . import liaisons
+from . import github_working
 
 app_name = 'fgtida'
 urlpatterns = [
+    path('doc/<slug:name>/github-working-source/', github_working.download, name='github-working-source'),
+    path('doc/<slug:name>/github-working-images/<path:path>', github_working.image, name='github-working-image'),
     path('liaison/', liaisons.index, name='liaisons'),
     path('liaison/<int:pk>/', liaisons.detail, name='liaison'),
     path('work/incubation/', views.incubation, name='incubation'),

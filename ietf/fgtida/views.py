@@ -187,7 +187,7 @@ def document(request, name, rev=None):
     for item in revisions:
         unique.setdefault(item.rev, item)
     from .models import WorkItem
-    work_item=WorkItem.objects.select_related('repository').defer('working_pdf').filter(document=doc).first()
+    work_item=WorkItem.objects.select_related('repository__account').defer('working_pdf').filter(document=doc).first()
     releases={item.revision:item for item in work_item.releases.defer('source_archive')} if work_item else {}
     for item in unique.values():
         item.github_release=releases.get(item.rev)
@@ -209,9 +209,27 @@ def document(request, name, rev=None):
         # Keep the archived source intact and let editors supply a real abstract.
         abstract=''
     from .file_safety import safe_document_text, preview_source
-    preview_bytes, preview_filename = preview_source(snapshot)
+    from .github_working import current
+    from .github_versions import working_pdf_visible, working_pdf_version
+    working_source = current(doc) if not rev else None
+    working_pdf_current = not rev and not working_source and working_pdf_visible(work_item)
+    reading_title = working_source.title if working_source else snapshot.title
+    if working_source or working_pdf_current:
+        from .file_safety import allowed
+        preview_bytes, preview_filename = ((bytes(working_source.data), working_source.filename) if working_source
+            else (bytes(work_item.working_pdf), 'working.pdf'))
+        # Only text sources are rendered here; no repository build code executes.
+        from .files import extract_text
+        from django.core.exceptions import ValidationError
+        try:
+            scanned_text = extract_text(preview_bytes, preview_filename) if allowed(preview_bytes, preview_filename) else None
+        except ValidationError:
+            scanned_text = '' if allowed(preview_bytes, preview_filename) else None
+        abstract = ''
+    else:
+        preview_bytes, preview_filename = preview_source(snapshot)
+        scanned_text = safe_document_text(snapshot) if preview_bytes else ''
     file_available = bool(preview_bytes)
-    scanned_text = safe_document_text(snapshot) if file_available else ''
     security_pending = scanned_text is None
     body = scanned_text or ''
     package_chapters = []
@@ -221,11 +239,12 @@ def document(request, name, rev=None):
         from .file_safety import allowed
         if allowed(preview_bytes, preview_filename):
             package_chapters = chapters(preview_bytes,
-                lambda path: reverse('fgtida:document-image', args=[doc.name, snapshot.rev, path]))
+                lambda path: reverse('fgtida:github-working-image', args=[doc.name, path]) if working_source else
+                    reverse('fgtida:document-image', args=[doc.name, snapshot.rev, path]))
         else:
             security_pending, body = True, ''
     from .rendering import without_duplicate_title, preview_abstract
-    package_chapters = [(name, without_duplicate_title(text, snapshot.title),
+    package_chapters = [(name, without_duplicate_title(text, reading_title),
                          context | {'source_url': snapshot.external_url})
                         for name, text, context in package_chapters]
     if abstract and body and body.lstrip().startswith(abstract.strip()):
@@ -234,7 +253,7 @@ def document(request, name, rev=None):
     abstract = preview_abstract(abstract, [body] + [text for _, text, _ in package_chapters])
     source_records = list(doc.github_sources.exclude(sync_mode='excluded').select_related('repository'))
     selected_version = version_rows.get(snapshot.rev)
-    version_metadata = selected_version.source_metadata if selected_version else {}
+    version_metadata = working_source.source.source_metadata if working_source else selected_version.source_metadata if selected_version else {}
     if version_metadata.get('snapshot', {}).get('template_validation'):
         abstract = ''  # Show the revised source's Abstract, retaining catalogue metadata in admin/history.
     authors = list(doc.documentauthor_set.select_related('person').order_by('order'))
@@ -249,6 +268,8 @@ def document(request, name, rev=None):
     from .author_links import document_people
     author_entries, submitted_by = document_people(doc, authors, credits, assigned_authors)
     return render(request, 'fgtida/document.html', {'doc': doc, 'snapshot': snapshot,
+        'working_source': working_source, 'reading_title': reading_title,
+        'working_pdf_current': working_pdf_current, 'working_pdf_version': working_pdf_version(work_item),
         'liaison': getattr(doc, 'tida_listing', None),
         'revisions': ordered, 'file_available': file_available,'display_abstract':abstract,
         'security_pending': security_pending,
@@ -257,11 +278,11 @@ def document(request, name, rev=None):
         'source_snapshot': version_metadata.get('snapshot'),
         'template_adaptation': version_metadata.get('template_adaptation', {}),
         'last_change':doc.docevent_set.order_by('-time','-pk').first(),
-        'text': without_duplicate_title(body, snapshot.title),
-        'text_is_markdown': Path(snapshot.uploaded_filename or '').suffix.lower() in ('.md', '.markdown'),
+        'text': without_duplicate_title(body, reading_title),
+        'text_is_markdown': Path(preview_filename).suffix.lower() in ('.md', '.markdown'),
         'text_is_rst': Path(preview_filename).suffix.lower() == '.rst' or (Path(preview_filename).suffix.lower() == '.zip' and not hasattr(doc, 'tida_listing')),
         'text_is_package': Path(preview_filename).suffix.lower() == '.zip' and not hasattr(doc, 'tida_listing'),
-        'work_item':work_item,'old_revision':bool(rev and rev!=doc.rev),'show_working':not rev,
+        'work_item':work_item,'old_revision':bool(rev and rev!=doc.rev),'show_working':not rev and working_pdf_visible(work_item),
         'events': doc.docevent_set.select_related('by')[:100],
         'authors': authors, 'author_entries': author_entries, 'submitted_by': submitted_by, 'credits': credits, 'source_records': source_records,
         'credit_edit_item': owned_contribution(doc, request.user),

@@ -33,7 +33,7 @@ class Command(BaseCommand):
             (account,'themes','tida','issues','themes','tida',[]),
             (GitHubAccount.objects.get(organization='fg-tida-wg0'),'use-cases','tidawg0','issues','use-cases','tida',[]),
             (account,'meetings','tida','files','','slides',['20*/*.pptx','20*/*.pdf','20*/*.docx','20*/minutes.md','20*/agenda.md']),
-            (account,'marketing','tida','files','','slides',['*.pptx','*.pdf']),
+            (account,'presentations','tida','files','','slides',['*.pptx','*.pdf']),
             (account,'spec-template','tida','files','templates','tida-template',['src/doc/index.rst']),
             (account,'wg-charter-template','tida','files','templates','tida-template',['src/doc/index.rst']),
         ]
@@ -53,6 +53,8 @@ class Command(BaseCommand):
                 'group_evidence': 'https://github.com/fg-tida-wg1/wg1-cdra-ra-aai',
             })
         for owner, name, acronym, mode, category, kind, paths in sources:
+            if name == 'presentations' and GitHubRepository.objects.filter(account=owner, name='marketing').exists():
+                continue  # The sync verifies the stable GitHub ID before renaming this mapping.
             from ietf.fgtida.classification import SOURCE_RULES
             _, _, group_evidence, category_evidence = SOURCE_RULES[(owner.organization+'/'+name).lower()]
             GitHubRepository.objects.get_or_create(account=owner, name=name, defaults={

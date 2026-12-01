@@ -438,10 +438,12 @@ does not modify repositories previously created from it.
    editorial step. Merely pasting a personal draft-repository URL does not activate
    sync. The tracker stages an adopted contribution's source and assets on the
    review branch during the initial connection. Review the diff before merging.
-   Later metadata refreshes use the existing GitHub source as the working copy.
+   Later refreshes reuse the existing GitHub source mapping. Only a strictly
+   newer declared X.Y version can replace the tracker preview; equal/older or
+   unversioned GitHub content keeps Datatracker's copy. Admin overrides stay paused.
 5. Set `FGTIDA_GITHUB_INGEST_ENABLED=true`, redeploy, and merge a reviewed document
    change. In **GitHub → repository → Actions**, open the build. The publisher
-   should report a working-copy update; the tracker history should identify its
+   should report a working-copy update for a higher declared document version; the tracker history should identify its
    commit, while the archived version stays unchanged.
 6. To archive, open the repository's **Releases → Draft a new release → Choose a
    tag**, create **v0.1** against reviewed `main` (or the next greater X.Y version),
@@ -452,7 +454,7 @@ does not modify repositories previously created from it.
    run the job command again. Verify its GitHub badge/managed label. Only editors
    should mark Published after the real WG decision and archived release.
 
-**Pass:** main merges update only the working copy; a new tag creates exactly one
+**Pass:** main merges with a higher declared version update only the working copy; a new tag creates exactly one
 archive; retrying an identical release does not create another archive. No pending
 job has an unexplained error. A label, issue closure or tag alone is not WG approval.
 
@@ -462,7 +464,10 @@ job has an unexplained error. A label, issue closure or tag alone is not WG appr
    Save/deploy, wait for Live, then inspect **Logs** after the first minute.
 2. Look for job completion/import summaries, then verify a newly queued job is
    processed without your running a Shell command. Job polling is approximately
-   every minute; catalog polling approximately every 15 minutes plus processing time.
+   every minute; public catalog polling every two hours plus processing time
+   (`FGTIDA_GITHUB_POLL_SECONDS=7200`). The first catalog poll starts after about
+   90 seconds. Follow [the public polling setup and coverage checks](GITHUB-POLLING.md)
+   for all WG organizations, deliberate admin overrides and renamed repositories.
 3. Check **GitHub jobs**, **GitHub repositories → Last sync**, Render memory/CPU,
    and database/disk usage. Test a representative larger PDF before announcing sync.
 

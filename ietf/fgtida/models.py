@@ -391,6 +391,19 @@ class GitHubSource(models.Model):
         return f'{self.repository}: {self.source_key}'
 
 
+class GitHubWorkingCopy(models.Model):
+    """Latest checked public source; immutable document archives stay separate."""
+    document = models.OneToOneField('doc.Document', on_delete=models.CASCADE, related_name='github_working_copy')
+    source = models.OneToOneField(GitHubSource, on_delete=models.CASCADE, related_name='working_copy')
+    data = models.BinaryField(editable=False)
+    filename = models.CharField(max_length=255)
+    title = models.CharField(max_length=255)
+    declared_version = models.CharField(max_length=32, blank=True)
+    commit_sha = models.CharField(max_length=40, blank=True)
+    checksum = models.CharField(max_length=64)
+    updated = models.DateTimeField(auto_now=True)
+
+
 class WorkItem(models.Model):
     document = models.OneToOneField('doc.Document', null=True, blank=True, on_delete=models.SET_NULL, related_name='tida_work_item')
     repository = models.OneToOneField(GitHubRepository, null=True, blank=True, on_delete=models.SET_NULL, related_name='work_item')

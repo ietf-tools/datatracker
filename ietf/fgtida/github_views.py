@@ -127,7 +127,8 @@ def state_badge(request,pk):
 @require_safe
 def working_pdf(request,pk):
     item=public_item(pk)
-    if not item.working_pdf:
+    from .github_versions import working_pdf_visible
+    if not working_pdf_visible(item) or not item.working_pdf:
         from django.http import Http404
         raise Http404
     from .file_safety import require_clean

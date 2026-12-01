@@ -12,7 +12,7 @@ from django.utils import timezone
 from ietf.fgtida import core
 from ietf.fgtida.file_safety import allowed, format_key, quarantine_path, required, scanner_version, scan_stream, validate_file, record_event, scanner_test_pattern, has_exception
 from ietf.fgtida.models import (Contribution, DocumentFormat, DocumentVersion, FileScan,
-    SessionResource, TrainingVideo, WorkItem, WorkItemRelease)
+    SessionResource, TrainingVideo, WorkItem, WorkItemRelease, GitHubWorkingCopy)
 
 
 class Command(BaseCommand):
@@ -101,6 +101,11 @@ class Command(BaseCommand):
             data = bytes(alternative.content)
             if self.check(data, alternative.filename):
                 DocumentFormat.objects.filter(pk=alternative.pk).update(sha256=hashlib.sha256(data).hexdigest())
+        for working in GitHubWorkingCopy.objects.filter(document__in=documents).defer('data').iterator():
+            if self.attempted >= limit:
+                break
+            if self.needs_bytes(working.checksum, working.filename):
+                self.check(bytes(working.data), working.filename)
         from ietf.fgtida.models import ContributionRevisionOriginal
         for original in ContributionRevisionOriginal.objects.all().iterator(chunk_size=1):
             if self.attempted >= limit:

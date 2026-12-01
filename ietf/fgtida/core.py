@@ -36,7 +36,12 @@ def groups():
 
 
 def documents(include_uncatalogued=False, include_duplicates=False):
-    records = Document.objects.filter(group__in=groups()).prefetch_related('tida_formats', 'tida_attribution__additional_types')
+    from django.db.models import Prefetch
+    from .models import GitHubSource, GitHubWorkingCopy, WorkItem
+    records = Document.objects.filter(group__in=groups()).prefetch_related('tida_formats', 'tida_attribution__additional_types',
+        'tida_versions', Prefetch('github_sources', queryset=GitHubSource.objects.select_related('repository__account')),
+        Prefetch('github_working_copy', queryset=GitHubWorkingCopy.objects.defer('data').select_related('source__repository__account')),
+        Prefetch('tida_work_item', queryset=WorkItem.objects.select_related('repository__account').defer('working_pdf')))
     if not include_duplicates:
         records = records.exclude(contribution__duplicate_of__isnull=False)
     return records if include_uncatalogued else records.exclude(tags__slug='tida-uncatalogued')

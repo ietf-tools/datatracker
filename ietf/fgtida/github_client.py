@@ -1,16 +1,31 @@
 """Bounded GitHub API client. App credentials stay in server secret files."""
 import base64
+import hashlib
 import json
+import logging
 from pathlib import Path, PurePosixPath
 import re
 import time
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlsplit, urljoin
 import requests
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.views.decorators.debug import sensitive_variables
 
 API = 'https://api.github.com'
+
+
+class GitHubRateLimit(ValidationError):
+    """Stop a batch rather than immediately retrying every remaining repository."""
+
+
+def _cache(method, *args):
+    # Conditional reads are an optimization, never a cache-service dependency.
+    from django.core.cache import cache
+    try:
+        return getattr(cache, method)(*args)
+    except Exception:
+        return None
 
 
 def repository_name(url):
@@ -42,9 +57,16 @@ def installation_token(account):
 
 class GitHubClient:
     @sensitive_variables()
-    def __init__(self, account, write=False):
+    def __init__(self, account, write=False, public_read=False):
         self.account = account
-        self.token = installation_token(account)
+        self.public_read = public_read and not write
+        try:
+            self.token = installation_token(account)
+        except (OSError, ValueError, ValidationError, requests.RequestException):
+            if not self.public_read:
+                raise
+            self.token = None
+            logging.getLogger(__name__).warning('GitHub App authentication unavailable; public catalog reads use the lower anonymous rate limit.')
         self.write = write
         if write and (not getattr(settings, 'FGTIDA_GITHUB_WRITE_ENABLED', False) or not self.token):
             raise ValidationError('GitHub writes are disabled or the GitHub App is not configured.')
@@ -58,17 +80,46 @@ class GitHubClient:
         headers = {'Accept':'application/vnd.github+json', 'User-Agent':'FG-TIDA-Datatracker'}
         if self.token:
             headers['Authorization'] = 'Bearer '+self.token
-        with requests.request(method, API+path, json=data, headers=headers, timeout=(5,30), allow_redirects=False, stream=True) as response:
-            if response.status_code == 404:
-                return None
-            if response.status_code not in {200,201,202,204}:
-                raise ValidationError(f'GitHub API returned HTTP {response.status_code}. Check permissions or rate limits.')
-            result = bytearray()
-            for chunk in response.iter_content(65536):
-                result.extend(chunk)
-                if len(result) > limit:
-                    raise ValidationError('GitHub API response exceeded the configured size limit.')
-            return json.loads(result) if result else {}
+        namespace = f'{getattr(self.account,"pk",None)}:{getattr(self.account,"installation_id",None)}:{bool(self.token)}:'
+        key = 'fgtida:github:read:1:' + hashlib.sha256((namespace+path).encode()).hexdigest()
+        cached = _cache('get', key) if self.public_read else None
+        if isinstance(cached, dict) and isinstance(cached.get('etag'), str):
+            headers['If-None-Match'] = cached['etag']
+        url = API+path
+        for hop in range(4):
+            parsed = urlsplit(url)
+            if parsed.scheme != 'https' or parsed.netloc != 'api.github.com' or parsed.username or parsed.password:
+                raise ValidationError('GitHub API redirects must stay on api.github.com.')
+            with requests.request(method, url, json=data, headers=headers, timeout=(5,30), allow_redirects=False, stream=True) as response:
+                if method == 'GET' and response.status_code in {301,302,307,308}:
+                    url = urljoin(url, response.headers.get('Location', ''))
+                    continue
+                if response.status_code == 401 and self.public_read and self.token:
+                    self.token = None
+                    headers.pop('Authorization', None)
+                    headers.pop('If-None-Match', None)
+                    cached = None
+                    continue
+                if response.status_code == 404:
+                    return None
+                if response.status_code == 304 and isinstance(cached, dict) and 'body' in cached:
+                    return cached['body']
+                if response.status_code == 429 or (response.status_code == 403 and (
+                        response.headers.get('X-RateLimit-Remaining') == '0' or response.headers.get('Retry-After'))):
+                    raise GitHubRateLimit('GitHub rate limit reached. This batch stopped; retry after the GitHub rate limit resets.')
+                if response.status_code not in {200,201,202,204}:
+                    raise ValidationError(f'GitHub API returned HTTP {response.status_code}. Check permissions or rate limits.')
+                result = bytearray()
+                for chunk in response.iter_content(65536):
+                    result.extend(chunk)
+                    if len(result) > limit:
+                        raise ValidationError('GitHub API response exceeded the configured size limit.')
+                body = json.loads(result) if result else {}
+                etag = response.headers.get('ETag')
+                if self.public_read and isinstance(etag, str) and len(result) <= 256*1024:
+                    _cache('set', key, {'etag': etag, 'body': body}, 86400)
+                return body
+        raise ValidationError('Too many GitHub API redirects.')
 
     def pages(self, path):
         for page in range(1, 21):
