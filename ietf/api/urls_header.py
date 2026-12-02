@@ -1,10 +1,12 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
-"""URL patterns for the site header APIs
+"""URL patterns for the site header APIs.
 
-``header_patterns`` is included by ietf.api.urls. ``urlpatterns`` mounts the same
-patterns under /api/ so the schema for just these endpoints can be exported:
+``header_patterns`` is included by ietf.api.urls. ``urlpatterns`` mounts the same patterns under
+/api/ so that the OpenAPI schema can be exported for these endpoints only. Run this in the dev
+container whenever the serializers or views change, then regenerate the Nuxt Zod schemas
+(``npm run api:generate`` in nuxt/):
 
-    ietf/manage.py spectacular --urlconf ietf.api.urls_header \\
+    ietf/manage.py spectacular --settings=settings_local --urlconf ietf.api.urls_header \\
         --format openapi-json --file nuxt/openapi/schema.json
 """
 

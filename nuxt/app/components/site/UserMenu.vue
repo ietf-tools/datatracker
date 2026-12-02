@@ -17,6 +17,7 @@ const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu p
 </script>
 
 <template>
+  <!-- Not modal. Modal mode sets aria-hidden on the focusable rest of the page, which axe reports. -->
   <DropdownMenuRoot :modal="false">
     <DropdownMenuTrigger class="group flex items-center gap-1 rounded-md p-2 text-nav-fg hover:text-fg">
       {{ label }}

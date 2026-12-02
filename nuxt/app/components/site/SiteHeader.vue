@@ -16,6 +16,7 @@ const userNode = computed<MenuNode>(
   () => mine.value?.user_menu ?? mergeMenuItems(site.value ? [site.value.user_menu] : [], mine.value?.items ?? {})[0] ?? { label: 'User' }
 )
 const userLabel = computed(() => userNode.value.label)
+// The server-rendered route is safe to use here, because shared caches key responses by URL.
 const signInHref = computed(() => `/accounts/login/?next=${encodeURIComponent(route.fullPath)}`)
 
 // User-specific controls are hidden until per-user data loads. This prevents layout shift and a

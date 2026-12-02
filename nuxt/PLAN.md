@@ -6,7 +6,7 @@ Django keeps the data model and the APIs. Nuxt renders the pages. Routes move fr
 
 ## Principles
 
-- **Per-route rendering.** Django renders each page per request and is not a single-page app. A Cloudflare Worker can therefore select the renderer (Django or Nuxt) for each route.
+- **Per-route rendering.** Django pages are not a single-page app, so the Cloudflare Worker can select the renderer (Django or Nuxt) per route.
 - **Anonymous server render.** The HTML that Nuxt renders on the server is identical for every user, so shared caches can store it. User-specific data is fetched by the browser after load.
 - **No runtime fallback.** A failing Nuxt route is fixed. It does not fall back to Django. To revert a route, remove it from the allowlist.
 - **Hand-written serializers.** Each Django API response is built from an explicit serializer, so model fields and template context are never exposed by accident. The OpenAPI schema describes the responses. Nuxt generates Zod schemas from it and infers its TypeScript types from those.
@@ -37,7 +37,7 @@ Anonymous endpoints live under `/api/anon/v1/` and per-user endpoints under `/ap
 
 The Nuxt server makes at most one request per route, plus the global anonymous request, and never forwards user cookies to Django. The browser calls Django on the same origin, so session cookies apply. The route-anonymous responses can later be served from a blob store.
 
-**Per-user content in the header.** User-specific header controls are rendered hidden and occupy their layout space until the per-user response arrives. Each migrated route is audited for user-conditional template logic: role-gated sections, edit controls, CSRF tokens and flash messages.
+**Route audit.** Each migrated route is audited for user-conditional template logic: role-gated sections, edit controls, CSRF tokens and flash messages.
 
 ## Visual parity
 
