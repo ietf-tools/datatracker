@@ -293,3 +293,44 @@ test('declares icons that load', async ({ page, request }) => {
     expect((await request.get(href)).status(), href).toBe(200)
   }
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`placeholder text meets 4.5:1 contrast (${colorScheme}); axe does not check it`, async ({ browser }) => {
+    const page = await (await browser.newContext({ colorScheme })).newPage()
+    await ready(page)
+    const ratios = await page.evaluate(() => {
+      const pixel = (draw: (g: CanvasRenderingContext2D) => void) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 1
+        const g = canvas.getContext('2d')!
+        draw(g)
+        return g.getImageData(0, 0, 1, 1).data
+      }
+      const luminance = (rgb: Uint8ClampedArray) => {
+        const channel = (v: number) => ((v / 255) <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * channel(rgb[0]!) + 0.7152 * channel(rgb[1]!) + 0.0722 * channel(rgb[2]!)
+      }
+      return Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder]'))
+        .filter((input) => input.getBoundingClientRect().width > 0)
+        .map((input) => {
+          const background = getComputedStyle(input).backgroundColor
+          const placeholder = getComputedStyle(input, '::placeholder')
+          const text = pixel((g) => {
+            g.fillStyle = background
+            g.fillRect(0, 0, 1, 1)
+            g.fillStyle = placeholder.color
+            g.globalAlpha = Number(placeholder.opacity)
+            g.fillRect(0, 0, 1, 1)
+          })
+          const back = pixel((g) => {
+            g.fillStyle = background
+            g.fillRect(0, 0, 1, 1)
+          })
+          const [a, b] = [luminance(text), luminance(back)]
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+        })
+    })
+    expect(ratios.length).toBeGreaterThan(0)
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5)
+  })
+}

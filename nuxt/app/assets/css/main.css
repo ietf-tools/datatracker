@@ -32,6 +32,12 @@
     @apply cursor-pointer;
   }
 
+  /* Tailwind's default placeholder color is 50% of the text color, which fails WCAG 1.4.3. */
+  ::placeholder {
+    color: var(--fg-muted);
+    opacity: 1;
+  }
+
   /* Focus indicator for all focusable elements (WCAG 2.4.7, 2.4.13). */
   :focus-visible {
     outline: 2px solid var(--focus);
