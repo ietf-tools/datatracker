@@ -9,7 +9,7 @@ import myAd from './my-header.ad.json'
 import site from './site.json'
 
 // site.json, group-menu.json, home.json and my-header.anonymous.json are captured from the endpoints.
-// my-header.ad.json is hand-written, because the real endpoint needs a session.
+// my-header.ad.json is not captured, because the real endpoint needs a session.
 const ids = (nodes: MenuNode[]): string[] => nodes.flatMap((n) => [...(n.id ? [n.id] : []), ...ids(n.children ?? [])])
 
 describe('fixtures match the OpenAPI contract', () => {
