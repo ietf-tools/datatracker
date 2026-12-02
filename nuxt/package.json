@@ -12,7 +12,8 @@
     "test": "vitest run",
     "tokens": "node scripts/build-tokens.ts",
     "tokens:derive": "node scripts/derive-bootstrap.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "api:generate": "openapi-ts"
   },
   "dependencies": {
     "@hey-api/openapi-ts": "0.99.0",

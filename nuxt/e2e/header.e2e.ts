@@ -147,3 +147,22 @@ test('renders without hydration warnings', async ({ page }) => {
   await ready(page)
   expect(problems.filter((text) => /hydrat/i.test(text))).toEqual([])
 })
+
+test('survives the WCAG 1.4.12 text spacing overrides without clipping or overflow', async ({ page }) => {
+  await ready(page)
+  await page.addStyleTag({
+    content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }'
+  })
+  const clipped = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('header *, footer *:not(.sr-only)'))
+      .filter((el) => !el.classList.contains('sr-only'))
+      .filter((el) => {
+        const style = getComputedStyle(el)
+        return style.overflow !== 'visible' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+      })
+      .map((el) => el.tagName.toLowerCase())
+  )
+  expect(clipped).toEqual([])
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+})
