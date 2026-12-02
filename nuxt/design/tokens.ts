@@ -74,7 +74,7 @@ export const contrastPairs: Array<[TokenName, TokenName, number, string]> = [
 
 const px = (value: number): string => `${value / 16}rem`
 
-// Bootstrap's breakpoints, not Tailwind's: the header must wrap at the same widths as Django's,
+// Bootstrap's breakpoints instead of Tailwind's defaults: the header must wrap at the same widths as Django's,
 // or its height changes (and the page reflows) when moving between Django and Nuxt pages.
 export const breakpoints = {
   sm: bootstrap.breakpoints.sm,
