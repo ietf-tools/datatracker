@@ -355,14 +355,34 @@ def construct_group_menu_context(request, group, selected, group_type, others):
     return d
 
 
+def menu_groups_queryset():
+    """Active groups shown in the group flyouts of the site menu
+
+    Shared by the legacy /group/groupmenu.json view and the /api/anon/group-menu.json API.
+    """
+    return (
+        Group.objects.filter(state="active", parent__state="active")
+        .filter(
+            Q(type__features__acts_like_wg=True)
+            | Q(type_id__in=["program", "iabasg", "iabworkshop"])
+            | Q(parent__acronym="ietfadminllc")
+            | Q(parent__acronym="rfceditor")
+        )
+        .order_by("-type_id", "acronym")
+        .select_related("type", "parent")
+    )
+
+
 def group_features_group_filter(groups, person, feature):
     """This returns a list of groups filtered such that the given person has
     a role listed in the given feature for each group."""
+    groups = list(groups)
+    groups_by_pk = {g.pk: g for g in groups}
+    roles = person.role_set.filter(group__in=groups).select_related("group__type__features")
     feature_groups = set([])
-    for g in groups:
-        for r in person.role_set.filter(group=g):
-            if r.name.slug in getattr(r.group.type.features, feature):
-                feature_groups.add(g)
+    for r in roles:
+        if r.name_id in getattr(r.group.type.features, feature):
+            feature_groups.add(groups_by_pk[r.group_id])
     return list(feature_groups)
 
 def group_features_role_filter(roles, person, feature):

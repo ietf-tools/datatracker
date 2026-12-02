@@ -1,0 +1,270 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Datatracker API",
+        "version": "1.0.0",
+        "description": "Datatracker API"
+    },
+    "paths": {
+        "/api/anon/_site.json": {
+            "get": {
+                "operationId": "anon__site.json_retrieve",
+                "description": "Menus and footer data that are the same for every visitor, so the response can be cached for everyone.",
+                "tags": [
+                    "anon"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SiteResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/anon/group-menu.json": {
+            "get": {
+                "operationId": "anon_group_menu.json_retrieve",
+                "description": "The groups under each parent in the site menu's Groups menu, keyed by the id of the parent node. The same for every visitor.",
+                "tags": [
+                    "anon"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GroupMenuResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/my/header.json": {
+            "get": {
+                "operationId": "my_header.json_retrieve",
+                "description": "Menu items and details that depend on who is signed in. Never cached or shared. A visitor who is not signed in gets authenticated=false.",
+                "tags": [
+                    "my"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    },
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyHeaderResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "Footer": {
+                "type": "object",
+                "properties": {
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MenuNode"
+                        }
+                    },
+                    "version": {
+                        "type": "string"
+                    },
+                    "patch": {
+                        "type": "string"
+                    },
+                    "branch": {
+                        "type": "string"
+                    },
+                    "git_hash": {
+                        "type": "string"
+                    },
+                    "bugreport_email": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "branch",
+                    "bugreport_email",
+                    "git_hash",
+                    "links",
+                    "patch",
+                    "version"
+                ]
+            },
+            "GroupMenuResponse": {
+                "type": "object",
+                "description": "Group flyouts, keyed by the id of the parent node in the site menu",
+                "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/components/schemas/MenuNode"
+                    }
+                }
+            },
+            "MenuNode": {
+                "type": "object",
+                "description": "A node in a menu tree\n\nA node with an href is a link. A node with children and no href is a labelled group.\nThe tree is recursive; consumers render it to a limited depth.",
+                "properties": {
+                    "label": {
+                        "type": "string",
+                        "description": "Text of the link or group"
+                    },
+                    "href": {
+                        "type": "string",
+                        "description": "Link destination"
+                    },
+                    "id": {
+                        "type": "string",
+                        "description": "Stable identifier, present where per-user items attach"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MenuNode"
+                        }
+                    }
+                },
+                "required": [
+                    "label"
+                ]
+            },
+            "MyHeaderResponse": {
+                "type": "object",
+                "description": "Header data that depends on who is signed in. Never shared between users.",
+                "properties": {
+                    "authenticated": {
+                        "type": "boolean"
+                    },
+                    "username": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "display_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "user_menu": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/MenuNode"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "Replaces the anonymous user_menu from the site data"
+                    },
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/components/schemas/MenuNode"
+                            }
+                        },
+                        "description": "Nodes to append to the children of the site menu node with that id"
+                    },
+                    "sign_out": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SignOut"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "authenticated",
+                    "display_name",
+                    "items",
+                    "sign_out",
+                    "user_menu",
+                    "username"
+                ]
+            },
+            "SignOut": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "description": "URL to POST the sign out form to"
+                    },
+                    "csrf_token": {
+                        "type": "string",
+                        "description": "CSRF token to send with the POST"
+                    }
+                },
+                "required": [
+                    "action",
+                    "csrf_token"
+                ]
+            },
+            "SiteResponse": {
+                "type": "object",
+                "description": "Site-wide header and footer data, identical for every visitor",
+                "properties": {
+                    "menu": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MenuNode"
+                        }
+                    },
+                    "user_menu": {
+                        "$ref": "#/components/schemas/MenuNode"
+                    },
+                    "footer": {
+                        "$ref": "#/components/schemas/Footer"
+                    }
+                },
+                "required": [
+                    "footer",
+                    "menu",
+                    "user_menu"
+                ]
+            }
+        },
+        "securitySchemes": {
+            "cookieAuth": {
+                "type": "apiKey",
+                "in": "cookie",
+                "name": "sessionid"
+            }
+        }
+    },
+    "servers": [
+        {
+            "url": "http://localhost:8000",
+            "description": "local dev server"
+        },
+        {
+            "url": "https://datatracker.ietf.org",
+            "description": "production server"
+        }
+    ]
+}
