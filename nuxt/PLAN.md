@@ -45,6 +45,8 @@ The Nuxt server SHOULD make at most one request per route, plus the global anony
 
 Django and Nuxt pages each render their own header. The header MUST NOT shift when a user moves between them. The Nuxt header MUST have the same size, the same wrapping at every viewport width, and the same controls in the same order and places as the Django header. It MAY deviate only where WCAG requires. Users learn where the controls are, so controls MUST NOT be added, removed or rearranged. Colors MAY differ where WCAG requires.
 
+The header MUST be fixed to the top of the viewport, as in Django, and the page MUST be offset by the same amount so that content and focused elements are not covered. Django never deviates from this, and neither does Nuxt. One deviation is required by WCAG. Django does not cap the height of its top-level menus, so their lower links cannot be reached at short viewports. The Nuxt menu panels MUST scroll within the available height.
+
 `nuxt/e2e/parity.e2e.ts` compares the geometry of the Nuxt header at multiple widths with a recording of the Django header. The footer and the page content are not compared. Page content MAY depart from Django to fix UX problems.
 
 ## Phases

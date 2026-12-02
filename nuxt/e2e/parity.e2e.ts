@@ -48,10 +48,8 @@ for (const width of WIDTHS) {
     // Same size is the requirement. Compare it exactly.
     expect.soft(actual.header?.h, 'header height').toBeCloseTo(expected.header!.h, 1)
     expect.soft(actual.header?.w, 'header width').toBeCloseTo(expected.header!.w, 1)
-    // Django's fixed header overlaps its content when it wraps to two rows, which is not worth copying.
-    if (expected.header!.h <= expected.main!.y) {
-      expect.soft(actual.main?.y, 'content start').toBeCloseTo(expected.main!.y, 1)
-    }
+    // Both pages offset their content by the same amount, including where the header wraps.
+    expect.soft(actual.main?.y, 'content start').toBeCloseTo(expected.main!.y, 1)
 
     // Same controls in the same places.
     for (const name of ['brand', 'logo', 'Groups', 'Documents', 'Meetings', 'Other', 'User', 'reportBug', 'signIn', 'search', 'toggler']) {

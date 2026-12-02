@@ -57,10 +57,62 @@ test('landmarks: one banner, one labelled main nav, main, contentinfo', async ({
   await expect(page.getByRole('contentinfo')).toHaveCount(1)
 })
 
-test('the header scrolls with the page (not fixed or sticky)', async ({ page }) => {
+test('the header is fixed and stays visible while the page scrolls, as in Django', async ({ page }) => {
   await ready(page)
-  const position = await page.getByRole('banner').evaluate((el) => getComputedStyle(el).position)
-  expect(position).toBe('static')
+  await page.getByText('Additional search criteria').click()
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200)
+  const header = page.getByRole('banner')
+  expect(await header.evaluate((el) => getComputedStyle(el).position)).toBe('fixed')
+  expect((await header.boundingBox())!.y).toBe(0)
+})
+
+for (const size of [{ width: 1400, height: 900 }, { width: 320, height: 256 }]) {
+  test(`the fixed header never covers a focused element (WCAG 2.4.11) at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await ready(page)
+    await page.getByText('Additional search criteria').click()
+    const covered: string[] = []
+    const check = async () => {
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null
+        if (!el || el === document.body || el.tagName.toLowerCase().startsWith('devframes')) return null
+        const repeated = el.dataset.coverStop === 'seen'
+        el.dataset.coverStop = 'seen'
+        const header = document.querySelector('header')!.getBoundingClientRect()
+        const rect = el.getBoundingClientRect()
+        return { repeated, inHeader: !!el.closest('header'), top: rect.top, headerBottom: header.bottom, label: `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') || el.getAttribute('name') || el.textContent || '').trim().slice(0, 25)}"` }
+      })
+      if (stop && !stop.inHeader && stop.top < stop.headerBottom - 0.5) {
+        covered.push(`${stop.label} top ${stop.top.toFixed(1)}, header bottom ${stop.headerBottom.toFixed(1)}`)
+      }
+      return stop
+    }
+    // Forward, which scrolls elements in at the bottom edge. Then backward, which scrolls them in at
+    // the top edge, where the header is.
+    let stops = 0
+    for (let i = 0; i < 200; i++) {
+      await page.keyboard.press('Tab')
+      const stop = await check()
+      if (!stop || stop.repeated) break
+      stops++
+    }
+    for (let i = 0; i < stops; i++) {
+      await page.keyboard.press('Shift+Tab')
+      await check()
+    }
+    expect(stops).toBeGreaterThan(20)
+    expect(covered).toEqual([])
+  })
+}
+
+test('without JavaScript the menu iframe is below the header and does not cover the page', async ({ browser }) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage()
+  await page.goto(HOME_PATH)
+  const header = (await page.getByRole('banner').boundingBox())!
+  const iframe = (await page.locator('iframe[title="Site menu"]').boundingBox())!
+  expect(header.height).toBeLessThan(100)
+  expect(iframe.y).toBeGreaterThanOrEqual(header.y + header.height)
 })
 
 test('main nav is a disclosure: Enter opens, Tab reaches links, Escape closes and returns focus', async ({ page }) => {
@@ -249,7 +301,7 @@ test.describe('Groups menu sizing', () => {
     }
   })
 
-  test('on a short viewport the whole panel can be reached by scrolling the page', async ({ page }) => {
+  test('on a short viewport every link in the panel can be reached by scrolling the panel', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 500 })
     await ready(page)
     await page.getByRole('button', { name: 'Groups' }).click()
@@ -407,3 +459,37 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+test.describe('menu panels stay inside a short viewport and scroll within it (Django does not cap them)', () => {
+  const height = 300
+  test.use({ viewport: { width: 1400, height } })
+  const bottomOf = async (locator: ReturnType<Page['locator']>) => {
+    const box = (await locator.boundingBox())!
+    return box.y + box.height
+  }
+
+  test('Groups and Documents panels', async ({ page }) => {
+    await ready(page)
+    for (const name of ['Groups', 'Documents']) {
+      await page.getByRole('button', { name, exact: true }).click()
+      const panel = page.locator('[data-reka-navigation-menu] .absolute.top-full').first()
+      await expect(panel).toBeVisible()
+      expect(await bottomOf(panel), name).toBeLessThanOrEqual(height)
+      await page.keyboard.press('Escape')
+    }
+  })
+
+  test('User menu', async ({ page }) => {
+    await ready(page)
+    await page.getByRole('button', { name: 'User' }).click()
+    expect(await bottomOf(page.getByRole('menu'))).toBeLessThanOrEqual(height)
+  })
+
+  test('search suggestions', async ({ page }) => {
+    await page.route(`**${DOC_SEARCH_SUGGESTIONS_PATH}**`, (route) => route.fulfill({ json: Array.from({ length: 30 }, (_, i) => ({ id: i, url: `/doc/${i}/`, text: `draft-example-${i}` })) }))
+    await ready(page)
+    await page.getByRole('combobox', { name: 'Document search' }).fill('example')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    expect(await bottomOf(page.getByRole('listbox'))).toBeLessThanOrEqual(height)
+  })
+})

@@ -7,7 +7,7 @@
         </NavigationMenuTrigger>
         <NavigationMenuContent class="absolute top-full left-0 z-20 mt-1 rounded-md border border-menu-edge bg-menu py-2 shadow-lg">
           <GroupsPanel v-if="node.id === 'groups'" :nodes="node.children ?? []" />
-          <div v-else class="min-w-56"><MenuItems :nodes="node.children ?? []" /></div>
+          <div v-else class="max-h-(--panel-max-height) min-w-56 overflow-y-auto"><MenuItems :nodes="node.children ?? []" /></div>
         </NavigationMenuContent>
       </NavigationMenuItem>
       <li :data-pending="pending ? '' : undefined" :class="pending ? 'invisible' : ''" :inert="pending || undefined">

@@ -11,7 +11,7 @@
     </ComboboxAnchor>
     <ComboboxPortal>
       <ComboboxContent position="popper" side="bottom" align="start" :side-offset="4" class="z-30 w-(--reka-combobox-trigger-width) rounded-md border border-menu-edge bg-menu py-1 shadow-lg">
-        <ComboboxViewport class="max-h-96 overflow-y-auto">
+        <ComboboxViewport class="max-h-(--reka-combobox-content-available-height) overflow-y-auto">
           <ComboboxEmpty class="px-3 py-1 text-fg-muted">No results found</ComboboxEmpty>
           <ComboboxItem v-for="result in results" :key="result.id" :value="result" class="px-3 py-1 text-fg" :class="arrowed ? 'data-[highlighted]:bg-surface-alt' : 'outline-none hover:bg-surface-alt'">
             {{ result.text }}

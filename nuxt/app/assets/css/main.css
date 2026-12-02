@@ -1,8 +1,23 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
+/* Django offsets the page by the height of its fixed header. This is the same offset. Anchors and
+   focused elements scroll to the same distance from the top, so the header does not cover them. */
+:root {
+  --header-offset: calc(var(--spacing) * 15);
+}
+
+/* The tallest height a panel opening below the fixed header can have and still fit the viewport.
+   Django does not cap its top-level menus, so at short viewports their lower links cannot be
+   reached. WCAG requires them to be reachable, so the panels scroll inside this height instead.
+   No default scale expresses a viewport height minus the header. */
+:root {
+  --panel-max-height: calc(100dvh - var(--spacing) * 24);
+}
+
 @layer base {
   html {
+    scroll-padding-top: var(--header-offset);
     font-family: var(--font-sans);
     font-size: 100%;
     line-height: 1.5;

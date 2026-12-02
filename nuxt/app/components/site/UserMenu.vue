@@ -50,5 +50,5 @@ const props = defineProps<{
 }>()
 const formRef = ref<HTMLFormElement | null>(null)
 const itemClass = 'block rounded-sm px-4 py-1 text-fg no-underline data-[highlighted]:bg-surface-alt'
-const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu py-2 shadow-lg'
+const contentClass = 'z-30 max-h-(--reka-dropdown-menu-content-available-height) min-w-56 overflow-y-auto rounded-md border border-menu-edge bg-menu py-2 shadow-lg'
 </script>

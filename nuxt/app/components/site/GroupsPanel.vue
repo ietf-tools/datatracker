@@ -1,8 +1,8 @@
 <template>
-  <!-- The parent list sets the height. The pane fills it and scrolls. There is no viewport cap,
-       because the header is not fixed and the page scrolls. -->
-  <div class="flex">
-    <div ref="listRef" class="min-w-52 shrink-0">
+  <!-- The parent list sets the height, up to the space below the header. The pane fills it and
+       scrolls. -->
+  <div class="flex max-h-(--panel-max-height)">
+    <div ref="listRef" class="min-w-52 shrink-0 overflow-y-auto">
       <MenuItems :nodes="props.nodes" :activate="activate" :on-link-keydown="onParentKeydown" />
     </div>
     <div v-if="activeGroups" class="relative w-72 border-l border-edge">
