@@ -98,7 +98,7 @@
 import type { HomeResponse } from '~/types/api'
 import { DOC_SEARCH_PATH, IETF_SEARCH_URL, MAIL_ARCHIVE_URL } from '~/utils/urls'
 
-// A plain GET form to /doc/search/ that works without JavaScript. The server ignores the fields
+// A plain GET form to the Django document search page that works without JavaScript. The server ignores the fields
 // of any "search by" choice other than the selected one. With JavaScript, editing a field also
 // selects its radio button.
 defineProps<{ options: HomeResponse }>()

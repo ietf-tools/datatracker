@@ -358,7 +358,7 @@ def construct_group_menu_context(request, group, selected, group_type, others):
 def menu_groups_queryset():
     """Active groups listed in the Groups menu flyouts.
 
-    Shared by the legacy /group/groupmenu.json view and /api/anon/v1/group-menu.json.
+    Shared by the legacy group menu data view and the group menu API.
     """
     return (
         Group.objects.filter(state="active", parent__state="active")

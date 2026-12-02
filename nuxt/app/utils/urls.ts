@@ -38,6 +38,9 @@ export const FAVICON_16_SRC = '/ietf-logo-nor-16.png'
 export const MASK_ICON_SRC = '/ietf-logo-nor-mask.svg'
 export const WEB_MANIFEST_PATH = '/site.webmanifest'
 
+// Django origin used by the dev proxy and the e2e tests when DJANGO_ORIGIN is not set
+export const DJANGO_ORIGIN_DEFAULT = 'http://localhost:8000'
+
 // External sites
 export const IETF_URL = 'https://www.ietf.org/'
 export const IETF_SEARCH_URL = 'https://www.ietf.org/search'

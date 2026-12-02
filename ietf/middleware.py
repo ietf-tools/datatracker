@@ -102,7 +102,7 @@ ANONYMOUS_API_PREFIX = "/api/anon/"
 
 
 def anonymous_api_middleware(get_response):
-    """Strips session state from /api/anon/ responses so shared caches can serve every user.
+    """Strips session state from the anonymous API responses so shared caches can serve every user.
 
     These views do not read the session. SESSION_SAVE_EVERY_REQUEST still adds ``Vary: Cookie``
     and a refreshed session cookie to any request that carries a session cookie. This middleware

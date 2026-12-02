@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { HOME_PATH, LOGIN_PATH } from '../app/utils/urls'
+import { DJANGO_ORIGIN_DEFAULT, HOME_PATH, LOGIN_PATH } from '../app/utils/urls'
 
 // The Nuxt header MUST match the Django header's size, wrapping and control positions, so nothing
 // shifts when a user moves between Django and Nuxt pages. Requires Django on DJANGO_ORIGIN.
 // Colors are not compared: they may differ where WCAG requires. The footer is not compared.
-const django = process.env.DJANGO_ORIGIN ?? 'http://localhost:8000'
+const django = process.env.DJANGO_ORIGIN ?? DJANGO_ORIGIN_DEFAULT
 const widths = [320, 400, 576, 768, 800, 960, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1048, 1100, 1200, 1400]
 const POSITION_TOLERANCE_PX = 1
 

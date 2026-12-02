@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// Requires Django on :8000. PLAYWRIGHT_CHROMIUM_EXECUTABLE overrides the Chromium binary.
+// Requires Django on DJANGO_ORIGIN. PLAYWRIGHT_CHROMIUM_EXECUTABLE overrides the Chromium binary.
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',

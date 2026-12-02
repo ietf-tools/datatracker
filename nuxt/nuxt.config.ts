@@ -4,6 +4,7 @@ import {
   ACCOUNTS_PREFIX,
   API_PREFIX,
   APPLE_TOUCH_ICON_SRC,
+  DJANGO_ORIGIN_DEFAULT,
   DOC_SEARCH_SUGGESTIONS_PATH,
   FAVICON_16_SRC,
   FAVICON_32_SRC,
@@ -21,7 +22,7 @@ import {
 const themeScript = `(()=>{try{var t=localStorage.getItem('theme')||'auto';if(t==='auto'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})()`
 
 // Dev proxy target for Django (override with DJANGO_ORIGIN).
-const django = process.env.DJANGO_ORIGIN ?? 'http://localhost:8000'
+const django = process.env.DJANGO_ORIGIN ?? DJANGO_ORIGIN_DEFAULT
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -35,7 +36,8 @@ export default defineNuxtConfig({
   typescript: { strict: true },
   devServer: { port: 8001 },
   nitro: {
-    // Dev only. Proxies /api/ to Django, as the Cloudflare Worker does in production.
+    // Dev only. Proxies the API and the Django routes that the sign-in page uses, as the Cloudflare
+    // Worker does in production.
     devProxy: {
       [API_PREFIX]: { target: `${django}${API_PREFIX}`, changeOrigin: true },
       [DOC_SEARCH_SUGGESTIONS_PATH]: { target: `${django}${DOC_SEARCH_SUGGESTIONS_PATH}`, changeOrigin: true },

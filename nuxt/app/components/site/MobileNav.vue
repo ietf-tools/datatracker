@@ -1,6 +1,6 @@
 <template>
   <DialogRoot v-model:open="open">
-    <!-- Same box as Bootstrap's navbar toggler: 56 x 40 px. -->
+    <!-- Same box as Bootstrap's navbar toggler. -->
     <DialogTrigger aria-label="Menu" class="rounded-md border border-edge px-3 py-1 text-xl leading-none text-nav-fg lg:hidden">
       <svg class="size-7.5" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-miterlimit="10"><path d="M4 7h22M4 15h22M4 23h22" /></svg>
     </DialogTrigger>

@@ -22,26 +22,27 @@ const build = (theme: Theme) => {
     fg: bs(theme, 'body-color'),
     // Bootstrap's muted text is translucent. Flatten it to compute contrast.
     'fg-muted': flatten(bs(theme, 'secondary-color'), surface),
-    // Override (light). Bootstrap blue #0d6efd is 4.38:1 on the footer background, below 4.5:1.
+    // Override (light). Bootstrap's link color fails text contrast on the footer background.
     link: theme === 'light' ? bs('light', 'link-hover-color') : bs('dark', 'link-color'),
     edge: bs(theme, 'border-color'), // decorative dividers and borders (no contrast requirement)
-    // Override. Bootstrap uses the decorative border color for inputs, but WCAG 1.4.11 requires 3:1.
+    // Override. Bootstrap uses the decorative border color for inputs, but WCAG 1.4.11 sets a contrast
+    // minimum for input boundaries.
     'edge-strong': bs('light', 'gray-600'),
     nav: navBg,
-    // Bootstrap's navbar links are 65% opacity of the text color.
+    // Bootstrap's navbar link color is translucent. Flatten it to compute contrast.
     'nav-fg': flatten(theme === 'light' ? '#000000a6' : '#ffffffa6', navBg),
     menu: surface,
     'menu-edge': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-600'),
-    // Override (dark). Bootstrap header gray #6c757d is 3.28:1 on the dark menu, below 4.5:1.
+    // Override (dark). Bootstrap's header gray fails text contrast on the dark menu.
     'menu-label': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-500'),
-    // Override. Bootstrap danger #dc3545 is 3.39:1 (light) and 3.99:1 (dark) on the navbar.
+    // Override. Bootstrap's danger color fails text contrast on the navbar in both themes.
     danger: theme === 'light' ? '#b02a37' : bs('dark', 'danger-text-emphasis'),
-    // Primary button. White text must reach 4.5:1.
+    // Primary button. White text on it must meet the text contrast minimum.
     primary: theme === 'light' ? bs('light', 'link-hover-color') : bs('light', 'primary'),
     'primary-fg': '#ffffff',
     accent: bs('light', 'warning'), // Sign in button (production styling)
     'accent-fg': '#000000',
-    // Focus indicator. Needs 3:1 against adjacent colors (WCAG 2.4.13).
+    // Focus indicator. WCAG 2.4.13 sets a contrast minimum against adjacent colors.
     focus: theme === 'light' ? bs('light', 'link-hover-color') : bs('dark', 'link-color')
   }
 }
@@ -49,7 +50,7 @@ const build = (theme: Theme) => {
 export const tokens = { light: build('light'), dark: build('dark') }
 export type TokenName = keyof typeof tokens.light
 
-/** [foreground, background, minimum ratio, description]. 4.5 for text, 3 for UI boundaries. */
+/** [foreground, background, minimum ratio, description]. */
 export const contrastPairs: Array<[TokenName, TokenName, number, string]> = [
   ['fg', 'surface', 4.5, 'body text'],
   ['fg', 'surface-alt', 4.5, 'text on footer'],
