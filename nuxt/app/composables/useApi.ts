@@ -1,6 +1,6 @@
-import { zGroupMenuResponse, zMyHeaderResponse, zSiteResponse } from '~/api/generated/zod.gen'
+import { zGroupMenuResponse, zHomeResponse, zMyHeaderResponse, zSiteResponse } from '~/api/generated/zod.gen'
 import { validateContract } from '~/api/validate'
-import type { GroupMenuResponse, MyHeaderResponse, SiteResponse } from '~/types/api'
+import type { GroupMenuResponse, HomeResponse, MyHeaderResponse, SiteResponse } from '~/types/api'
 
 // The server fetches anonymous data directly from Django and MUST NOT forward cookies, so the
 // render is identical for all users. Per-user data is fetched client-side only. Responses are
@@ -11,6 +11,13 @@ export const useSite = () =>
   useAsyncData('site', async () => {
     const path = '/api/anon/v1/_site.json'
     return validateContract(zSiteResponse, await $fetch<unknown>(anonUrl(path)), path) as SiteResponse
+  })
+
+/** Choices for the home page search form. */
+export const useHome = () =>
+  useAsyncData('home', async () => {
+    const path = '/api/anon/v1/home.json'
+    return validateContract(zHomeResponse, await $fetch<unknown>(anonUrl(path)), path) as HomeResponse
   })
 
 /** Group lists. Fetched client-side on first menu open. */

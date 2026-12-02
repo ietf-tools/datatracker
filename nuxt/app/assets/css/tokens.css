@@ -17,6 +17,8 @@
   --menu-edge: #6c757d;
   --menu-label: #6c757d;
   --danger: #b02a37;
+  --primary: #0a58ca;
+  --primary-fg: #ffffff;
   --accent: #ffc107;
   --accent-fg: #000000;
   --focus: #0a58ca;
@@ -37,6 +39,8 @@
   --menu-edge: #6c757d;
   --menu-label: #adb5bd;
   --danger: #ea868f;
+  --primary: #0d6efd;
+  --primary-fg: #ffffff;
   --accent: #ffc107;
   --accent-fg: #000000;
   --focus: #6ea8fe;
@@ -59,6 +63,8 @@
     --menu-edge: #6c757d;
     --menu-label: #adb5bd;
     --danger: #ea868f;
+    --primary: #0d6efd;
+    --primary-fg: #ffffff;
     --accent: #ffc107;
     --accent-fg: #000000;
     --focus: #6ea8fe;
@@ -91,6 +97,8 @@
   --color-menu-edge: var(--menu-edge);
   --color-menu-label: var(--menu-label);
   --color-danger: var(--danger);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
   --color-focus: var(--focus);

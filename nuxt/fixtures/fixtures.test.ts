@@ -1,19 +1,21 @@
 import { describe, expect, test } from 'vitest'
-import { zGroupMenuResponse, zMyHeaderResponse, zSiteResponse } from '../app/api/generated/zod.gen'
+import { zGroupMenuResponse, zHomeResponse, zMyHeaderResponse, zSiteResponse } from '../app/api/generated/zod.gen'
 import type { MenuNode } from '../app/types/menu'
 import { mergeMenuItems } from '../app/utils/menu'
 import groupMenu from './group-menu.json'
+import home from './home.json'
 import myAnonymous from './my-header.anonymous.json'
 import myAd from './my-header.ad.json'
 import site from './site.json'
 
-// site.json, group-menu.json and my-header.anonymous.json are captured from the endpoints.
+// site.json, group-menu.json, home.json and my-header.anonymous.json are captured from the endpoints.
 // my-header.ad.json is hand-written, because the real endpoint needs a session.
 const ids = (nodes: MenuNode[]): string[] => nodes.flatMap((n) => [...(n.id ? [n.id] : []), ...ids(n.children ?? [])])
 
 describe('fixtures match the OpenAPI contract', () => {
   test('site.json', () => expect(zSiteResponse.safeParse(site).error?.issues ?? []).toEqual([]))
   test('group-menu.json', () => expect(zGroupMenuResponse.safeParse(groupMenu).error?.issues ?? []).toEqual([]))
+  test('home.json', () => expect(zHomeResponse.safeParse(home).error?.issues ?? []).toEqual([]))
   test('my-header.anonymous.json', () => expect(zMyHeaderResponse.safeParse(myAnonymous).error?.issues ?? []).toEqual([]))
   test('my-header.ad.json', () => expect(zMyHeaderResponse.safeParse(myAd).error?.issues ?? []).toEqual([]))
 })

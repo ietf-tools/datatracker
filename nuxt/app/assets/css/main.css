@@ -15,8 +15,10 @@
     font-feature-settings: "calt" off;
   }
 
+  /* Underlined, so links in running text do not rely on color alone (WCAG 1.4.1). */
   a {
     color: var(--link);
+    text-decoration: underline;
   }
 
   /* Focus indicator for all focusable elements (WCAG 2.4.7, 2.4.13). */
@@ -47,5 +49,12 @@
 @media print {
   .print\:hidden {
     display: none !important;
+  }
+}
+
+/* Safari draws a marker on <summary> that `list-none` does not remove. */
+@layer base {
+  summary::-webkit-details-marker {
+    display: none;
   }
 }

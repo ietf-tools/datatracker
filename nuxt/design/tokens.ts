@@ -36,6 +36,9 @@ const build = (theme: Theme) => {
     'menu-label': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-500'),
     // Override. Bootstrap danger #dc3545 is 3.39:1 (light) and 3.99:1 (dark) on the navbar.
     danger: theme === 'light' ? '#b02a37' : bs('dark', 'danger-text-emphasis'),
+    // Primary button. White text must reach 4.5:1.
+    primary: theme === 'light' ? bs('light', 'link-hover-color') : bs('light', 'primary'),
+    'primary-fg': '#ffffff',
     accent: bs('light', 'warning'), // Sign in button (production styling)
     'accent-fg': '#000000',
     // Focus indicator. Needs 3:1 against adjacent colors (WCAG 2.4.13).
@@ -62,6 +65,7 @@ export const contrastPairs: Array<[TokenName, TokenName, number, string]> = [
   ['danger', 'nav', 4.5, 'danger text on navbar'],
   ['menu-label', 'menu', 4.5, 'menu section label'],
   ['accent-fg', 'accent', 4.5, 'Sign in button'],
+  ['primary-fg', 'primary', 4.5, 'primary button'],
   ['edge-strong', 'surface', 3, 'input boundary'],
   ['menu-edge', 'surface', 3, 'menu boundary'],
   ['focus', 'surface', 3, 'focus indicator'],

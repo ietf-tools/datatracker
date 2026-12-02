@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import type { zMyHeaderResponse, zSiteResponse } from '~/api/generated/zod.gen'
+import type { zHomeResponse, zMyHeaderResponse, zSiteResponse } from '~/api/generated/zod.gen'
 import type { MenuNode } from './menu'
 
 // Types inferred from the generated Zod schemas (nuxt/openapi/schema.json). Only the recursive
@@ -16,3 +16,5 @@ export type MyHeaderResponse = Omit<z.infer<typeof zMyHeaderResponse>, 'user_men
   user_menu: MenuNode | null
   items: Record<string, MenuNode[]>
 }
+
+export type HomeResponse = z.infer<typeof zHomeResponse>
