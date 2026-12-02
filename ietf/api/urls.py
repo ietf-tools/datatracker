@@ -16,7 +16,7 @@ from ietf.submit import views as submit_views
 from ietf.utils.urls import url
 
 from . import views as api_views
-from .urls_header import header_patterns
+from .urls_nuxt import nuxt_patterns
 from .routers import PrefixedSimpleRouter 
 
 # DRF API routing - disabled until we plan to use it
@@ -63,8 +63,8 @@ urlpatterns = [
         name="ietf.api.reef_api.notify_rfc_popularity_updated",
     ),
     path("schema/", SpectacularAPIView.as_view()),
-    # --- Site header APIs (menu data for the Nuxt front end) ---
-    *header_patterns,
+    # --- APIs for the Nuxt front end ---
+    *nuxt_patterns,
     #
     # --- Custom API endpoints, sorted alphabetically ---
     # Account migration, for the account app's backend only

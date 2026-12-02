@@ -54,6 +54,30 @@
                 }
             }
         },
+        "/api/anon/v1/home.json": {
+            "get": {
+                "operationId": "anon_v1_home.json_retrieve",
+                "description": "Choices for the document search form on the home page. Identical for every visitor, so shared caches may store the response.",
+                "tags": [
+                    "anon"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/my/v1/header.json": {
             "get": {
                 "operationId": "my_v1_header.json_retrieve",
@@ -128,6 +152,65 @@
                         "$ref": "#/components/schemas/MenuNode"
                     }
                 }
+            },
+            "HomeResponse": {
+                "type": "object",
+                "description": "Choices for the document search form. Each list is the choice list of the SearchForm field of the same purpose.",
+                "properties": {
+                    "document_types": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Option"
+                        },
+                        "description": "Additional document types"
+                    },
+                    "areas": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Option"
+                        }
+                    },
+                    "streams": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Option"
+                        }
+                    },
+                    "area_directors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OptionGroup"
+                        },
+                        "description": "Active ADs, then inactive ADs"
+                    },
+                    "iesg_states": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Option"
+                        }
+                    },
+                    "iesg_substates": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Option"
+                        }
+                    },
+                    "irtf_states": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Option"
+                        }
+                    }
+                },
+                "required": [
+                    "area_directors",
+                    "areas",
+                    "document_types",
+                    "iesg_states",
+                    "iesg_substates",
+                    "irtf_states",
+                    "streams"
+                ]
             },
             "MenuNode": {
                 "type": "object",
@@ -206,6 +289,41 @@
                     "sign_out",
                     "user_menu",
                     "username"
+                ]
+            },
+            "Option": {
+                "type": "object",
+                "properties": {
+                    "value": {
+                        "type": "string",
+                        "description": "Value to submit"
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Text to show"
+                    }
+                },
+                "required": [
+                    "label",
+                    "value"
+                ]
+            },
+            "OptionGroup": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Option"
+                        }
+                    }
+                },
+                "required": [
+                    "label",
+                    "options"
                 ]
             },
             "SignOut": {
