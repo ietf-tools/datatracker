@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ToastAction, ToastClose, ToastDescription, ToastProvider, ToastRoot, ToastTitle, ToastViewport } from 'reka-ui'
 
-// Site-wide status notice (an incident or maintenance message). Same endpoint and dismissal
-// storage as Datatracker, so a notice dismissed on a Django page stays dismissed here. It never
-// times out on its own (WCAG 2.2.1): the reader dismisses it.
+// Site status notice. It uses the same endpoint and dismissal storage as Datatracker, so dismissals
+// carry over. It never auto-dismisses (WCAG 2.2.1).
 type Status = { hasMessage: boolean; id?: number; title?: string; body?: string; url?: string; date?: string }
 
 const STORAGE_KEY = 'status-dismissed'
@@ -25,7 +24,7 @@ const onOpenChange = (value: boolean) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify([status.value.id, ...dismissedIds()]))
     } catch {
-      // Storage may be unavailable; the notice simply shows again next time.
+      // Storage can be unavailable. The notice then shows again on the next load.
     }
   }
 }

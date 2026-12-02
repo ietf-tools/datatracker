@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Without JavaScript the link goes to #main. With it, focus moves to the page heading so a screen
-// reader announces where the reader has landed, without adding #main to the address.
+// Without JavaScript the link navigates to #main. With JavaScript it focuses the main heading,
+// which screen readers announce, and leaves the URL unchanged.
 const onClick = (event: MouseEvent) => {
   if (focusMain()) {
     event.preventDefault()

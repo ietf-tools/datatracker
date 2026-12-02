@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { MenuNode } from '~/types/menu'
 
-// The Groups menu: the area/parent links on the left; the groups under the active parent on the
-// right. The parent links go to server-rendered pages, so focusing or hovering a parent only
-// previews its groups: arrow right moves into them, arrow left returns.
+// Groups menu. Parent links are on the left and the groups of the active parent on the right.
+// Parent links go to server-rendered pages, so focus and hover only preview the groups.
+// ArrowRight moves into the pane and ArrowLeft returns.
 const props = defineProps<{ nodes: MenuNode[] }>()
 
 const { data: groupMenu, load } = useGroupMenu()
@@ -46,9 +46,8 @@ const onPaneKeydown = (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <!-- The parent list sets the height; the group pane fills exactly that height and scrolls inside
-       it, so the two always match. There is no viewport-based cap: the header is not fixed, so a
-       tall panel is reached by scrolling the page. -->
+  <!-- The parent list sets the height. The pane fills it and scrolls. There is no viewport cap,
+       because the header is not fixed and the page scrolls. -->
   <div class="flex">
     <div ref="listRef" class="min-w-52 shrink-0">
       <MenuItems :nodes="props.nodes" :activate="activate" :on-link-keydown="onParentKeydown" />

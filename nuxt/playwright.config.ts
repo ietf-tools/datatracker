@@ -1,7 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// Needs Django on :8000 for the API endpoints. Set PLAYWRIGHT_CHROMIUM_EXECUTABLE to use an
-// existing Chromium instead of the one `npx playwright install chromium` provides.
+// Requires Django on :8000. PLAYWRIGHT_CHROMIUM_EXECUTABLE overrides the Chromium binary.
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',

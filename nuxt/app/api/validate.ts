@@ -1,9 +1,8 @@
 import type { z } from 'zod'
 
 /**
- * Checks `data` against the schema generated from Django's OpenAPI contract, logging any mismatch
- * to the console so developers notice contract drift. Never throws and never alters the data: the
- * original response is returned whatever the outcome (Zod's parsed output would strip unknown keys).
+ * Validates `data` against the generated schema and logs each issue to the console. Never throws.
+ * Returns the original data, because the parsed output strips unknown keys.
  */
 export const validateContract = <T extends z.ZodType>(schema: T, data: unknown, name: string): z.input<T> => {
   const result = schema.safeParse(data)

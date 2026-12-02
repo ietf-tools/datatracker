@@ -2,8 +2,8 @@
 import { NavigationMenuContent, NavigationMenuItem, NavigationMenuList, NavigationMenuRoot, NavigationMenuTrigger } from 'reka-ui'
 import type { MenuNode } from '~/types/menu'
 
-// Desktop main navigation: the disclosure pattern for site navigation (a button toggles a panel of
-// links), not an ARIA menu. Hidden below the lg breakpoint, where MobileNav takes over.
+// Disclosure pattern (a button toggles a panel of links), not an ARIA menu. Hidden below lg,
+// where MobileNav takes over.
 defineProps<{ menu: MenuNode[] }>()
 
 const current = ref('')

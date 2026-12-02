@@ -2,8 +2,8 @@ import type { z } from 'zod'
 import type { zMyHeaderResponse, zSiteResponse } from '~/api/generated/zod.gen'
 import type { MenuNode } from './menu'
 
-// Types inferred from the Zod schemas generated from Django's OpenAPI contract
-// (nuxt/openapi/schema.json). Only the recursive MenuNode fields are restated.
+// Types inferred from the generated Zod schemas (nuxt/openapi/schema.json). Only the recursive
+// MenuNode fields are restated.
 export type SiteResponse = Omit<z.infer<typeof zSiteResponse>, 'menu' | 'user_menu' | 'footer'> & {
   menu: MenuNode[]
   user_menu: MenuNode

@@ -1,9 +1,6 @@
-// Semantic design tokens for the Datatracker site template.
-//
-// Values come from Datatracker's compiled Bootstrap theme (design/bootstrap.json, produced by
-// scripts/derive-bootstrap.mjs) so the Nuxt site looks like the Django site. Where the Bootstrap
-// value fails WCAG 2.2 AA, it is replaced here, and the reason is noted next to the override.
-// design/tokens.test.ts checks every foreground/background pair declared in `contrastPairs`.
+// Semantic design tokens. Base values come from Datatracker's compiled Bootstrap theme
+// (design/bootstrap.json, built by scripts/derive-bootstrap.mjs). Values that fail WCAG 2.2 AA are
+// overridden below with the reason. design/tokens.test.ts checks every pair in `contrastPairs`.
 import bootstrap from './bootstrap.json' with { type: 'json' }
 import { flatten } from './contrast.ts'
 
@@ -23,25 +20,25 @@ const build = (theme: Theme) => {
     surface,
     'surface-alt': bs(theme, 'light-bg-subtle'), // footer
     fg: bs(theme, 'body-color'),
-    // Bootstrap's muted text is translucent; flatten it so contrast can be computed.
+    // Bootstrap's muted text is translucent. Flatten it to compute contrast.
     'fg-muted': flatten(bs(theme, 'secondary-color'), surface),
-    // Override (light): Bootstrap blue #0d6efd is 4.38:1 on the footer background; below 4.5:1.
+    // Override (light). Bootstrap blue #0d6efd is 4.38:1 on the footer background, below 4.5:1.
     link: theme === 'light' ? bs('light', 'link-hover-color') : bs('dark', 'link-color'),
     edge: bs(theme, 'border-color'), // decorative dividers and borders (no contrast requirement)
-    // Override: Bootstrap uses the decorative border color for inputs; WCAG 1.4.11 needs 3:1.
+    // Override. Bootstrap uses the decorative border color for inputs, but WCAG 1.4.11 needs 3:1.
     'edge-strong': bs('light', 'gray-600'),
     nav: navBg,
     // Bootstrap's navbar links are 65% opacity of the text color.
     'nav-fg': flatten(theme === 'light' ? '#000000a6' : '#ffffffa6', navBg),
     menu: surface,
     'menu-edge': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-600'),
-    // Override (dark): Bootstrap header gray #6c757d is 3.28:1 on the dark menu; below 4.5:1.
+    // Override (dark). Bootstrap header gray #6c757d is 3.28:1 on the dark menu, below 4.5:1.
     'menu-label': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-500'),
-    // Override: Bootstrap danger #dc3545 is 3.39:1 (light) / 3.99:1 (dark) on the navbar.
+    // Override. Bootstrap danger #dc3545 is 3.39:1 (light) and 3.99:1 (dark) on the navbar.
     danger: theme === 'light' ? '#b02a37' : bs('dark', 'danger-text-emphasis'),
     accent: bs('light', 'warning'), // Sign in button (production styling)
     'accent-fg': '#000000',
-    // Focus indicator: needs 3:1 against adjacent colors (WCAG 2.4.13).
+    // Focus indicator. Needs 3:1 against adjacent colors (WCAG 2.4.13).
     focus: theme === 'light' ? bs('light', 'link-hover-color') : bs('dark', 'link-color')
   }
 }
@@ -105,7 +102,7 @@ ${vars('light')}
 ${vars('dark')}
 }
 
-/* Without JavaScript there is no data-theme attribute: follow the system preference. */
+/* Without JavaScript there is no data-theme attribute. Follow the system preference. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;

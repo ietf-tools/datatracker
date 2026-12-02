@@ -1,6 +1,6 @@
-// Moving focus to an element that is not normally focusable (the skip link target).
-// `tabindex="-1"` is present only while the element holds focus, so a later click does not
-// leave keyboard scrolling anchored on it. (Pattern borrowed from the RFC Editor site.)
+// Focuses targets that are not normally focusable, such as the skip link target.
+// tabindex="-1" is set only while the element has focus, so later clicks do not anchor keyboard
+// scrolling to it.
 export const focusTemporarily = (element: HTMLElement): void => {
   if (!element.hasAttribute('tabindex')) {
     element.setAttribute('tabindex', '-1')
@@ -9,7 +9,7 @@ export const focusTemporarily = (element: HTMLElement): void => {
   element.focus()
 }
 
-/** Focuses the page's main heading, else `<main>` itself. */
+/** Focuses the main heading, or `<main>` if there is none. */
 export const focusMain = (): boolean => {
   const target = document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main')
   if (!target) {

@@ -5,7 +5,7 @@ import {
 } from 'reka-ui'
 import type { MenuNode } from '~/types/menu'
 
-// The User menu holds account actions (including Sign out), so it is an ARIA menu button.
+// ARIA menu button for account actions, including Sign out.
 const props = defineProps<{
   node: MenuNode
   label: string

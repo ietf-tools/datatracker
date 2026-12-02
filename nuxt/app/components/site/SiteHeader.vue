@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { MenuNode } from '~/types/menu'
 
-// The site header scrolls with the page: it is not fixed or sticky (a fixed header can obscure
-// focused content, WCAG 2.4.11, and eats viewport height at high zoom).
+// The header is not fixed or sticky. A fixed header can obscure focused content (WCAG 2.4.11)
+// and reduces viewport height at high zoom.
 const { data: site } = await useSite()
 const { data: mine, loaded, load } = useMyHeader()
 const route = useRoute()
@@ -10,17 +10,16 @@ const route = useRoute()
 onMounted(load)
 
 const menu = computed<MenuNode[]>(() => mergeMenuItems(site.value?.menu ?? [], mine.value?.items ?? {}))
-// A signed-in user gets a full replacement User menu (labelled with their username); an anonymous
-// visitor gets the anonymous one from the site data.
+// Signed-in users get a full replacement User menu, labelled with the username. Anonymous
+// visitors get the anonymous menu.
 const userNode = computed<MenuNode>(
   () => mine.value?.user_menu ?? mergeMenuItems(site.value ? [site.value.user_menu] : [], mine.value?.items ?? {})[0] ?? { label: 'User' }
 )
 const userLabel = computed(() => userNode.value.label)
 const signInHref = computed(() => `/accounts/login/?next=${encodeURIComponent(route.fullPath)}`)
 
-// Until the per-user data arrives the user-specific controls keep their space but are hidden, so
-// nothing shifts and a signed-in user never sees a "Sign in" flash. Without JavaScript they stay
-// visible (see the noscript style below).
+// User-specific controls are hidden until per-user data loads. This prevents layout shift and a
+// Sign in flash. The noscript style shows them without JavaScript.
 const pending = computed(() => !loaded.value)
 const noscriptMenu = '<noscript><iframe title="Site menu" src="/site-menu" class="h-64 w-full border-0"></iframe></noscript>'
 useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!important}</style>' }] })
@@ -50,7 +49,7 @@ useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!impo
         </div>
       </div>
     </div>
-    <!-- Vue cannot hydrate <noscript> children, so it is emitted as static HTML. -->
+    <!-- Vue cannot hydrate <noscript> children, so this is emitted as static HTML. -->
     <div v-html="noscriptMenu" />
   </header>
 </template>

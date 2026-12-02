@@ -5,7 +5,7 @@ import {
 } from 'reka-ui'
 import type { MenuNode } from '~/types/menu'
 
-// Below the lg breakpoint: a dialog containing an accordion of the same menu tree. Links only.
+// Below lg, a dialog containing an accordion of the menu tree. Links only.
 defineProps<{ menu: MenuNode[] }>()
 const open = ref(false)
 const route = useRoute()

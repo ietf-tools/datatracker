@@ -1,11 +1,11 @@
 import process from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
 
-// Same theme logic as Datatracker's theme.js (localStorage key "theme": auto | light | dark),
-// run in <head> before first paint so there is no flash of the wrong theme.
+// Same logic as Datatracker's theme.js (localStorage "theme": auto | light | dark). Runs in <head>
+// before first paint to avoid a theme flash.
 const themeScript = `(()=>{try{var t=localStorage.getItem('theme')||'auto';if(t==='auto'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})()`
 
-// Where the dev server proxies Django requests (override with DJANGO_ORIGIN).
+// Dev proxy target for Django (override with DJANGO_ORIGIN).
 const django = process.env.DJANGO_ORIGIN ?? 'http://localhost:8000'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
@@ -20,7 +20,7 @@ export default defineNuxtConfig({
   typescript: { strict: true },
   devServer: { port: 8001 },
   nitro: {
-    // Dev only: mirror the Cloudflare Worker by sending /api/ to Django.
+    // Dev only. Proxies /api/ to Django, as the Cloudflare Worker does in production.
     devProxy: {
       '/api/': { target: `${django}/api/`, changeOrigin: true },
       '/doc/select2search/': { target: `${django}/doc/select2search/`, changeOrigin: true },
@@ -28,7 +28,7 @@ export default defineNuxtConfig({
     }
   },
   runtimeConfig: {
-    // Server-side base URL of Django, for anonymous server-rendered data (no cookies are forwarded).
+    // Django base URL for anonymous SSR data. Cookies are not forwarded.
     apiBase: django
   },
   app: {

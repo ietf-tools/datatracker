@@ -19,7 +19,7 @@
     color: var(--link);
   }
 
-  /* Visible focus indicator on every focusable element (WCAG 2.4.7, 2.4.13). */
+  /* Focus indicator for all focusable elements (WCAG 2.4.7, 2.4.13). */
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
@@ -37,7 +37,7 @@
   }
 }
 
-/* Keep focus rings visible when Windows high-contrast / forced colors is on. */
+/* In forced colors mode, use the system Highlight color. */
 @media (forced-colors: active) {
   :focus-visible {
     outline-color: Highlight;

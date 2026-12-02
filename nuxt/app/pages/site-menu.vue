@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Rendered inside a <noscript> iframe by the header, so visitors without JavaScript can reach
-// every menu link. Anonymous links only.
+// Loaded in the header <noscript> iframe. Lists every anonymous menu link for visitors without
+// JavaScript.
 definePageMeta({ layout: 'blank' })
 const { data: site } = await useSite()
 useHead({ title: 'Site menu', meta: [{ name: 'robots', content: 'noindex' }] })

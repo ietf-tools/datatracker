@@ -42,7 +42,7 @@
   --focus: #6ea8fe;
 }
 
-/* Without JavaScript there is no data-theme attribute: follow the system preference. */
+/* Without JavaScript there is no data-theme attribute. Follow the system preference. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;

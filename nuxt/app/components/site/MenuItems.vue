@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { MenuNode } from '~/types/menu'
 
-// Renders a list of menu nodes: links, and labelled groups (a label plus a nested list).
-// Recursive, but real menus are only one or two levels deep. `activate` and `onLinkKeydown` let a
-// parent panel (GroupsPanel) react to a link being focused or hovered.
+// Renders links and labelled groups recursively. `activate` and `onLinkKeydown` let GroupsPanel
+// observe link focus and hover.
 const props = withDefaults(
   defineProps<{
     nodes: MenuNode[]

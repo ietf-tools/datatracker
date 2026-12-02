@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxViewport } from 'reka-ui'
 
-// Document search: a combobox (WAI-ARIA combobox pattern). Typing fetches suggestions from Django;
-// Enter with no suggestion highlighted runs the full search.
+// WAI-ARIA combobox. Fetches suggestions from Django as the user types. Enter with no option
+// highlighted runs the full search.
 type Result = { id: number; url: string; text: string }
 
 const query = ref('')

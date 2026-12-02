@@ -1,6 +1,7 @@
-// Reads the --bs-* custom properties from Datatracker's compiled Bootstrap CSS and writes
-// design/bootstrap.json. The result is committed, so the Nuxt build never depends on Django's
-// build output; re-run this only when Datatracker's Bootstrap theme changes:
+// Writes design/bootstrap.json from the --bs-* custom properties in Datatracker's compiled
+// Bootstrap CSS. The output is committed, so the Nuxt build does not depend on Django build
+// output. Re-run it when the Bootstrap theme changes:
+//   node scripts/derive-bootstrap.mjs [path/to/ietf.css]
 //   node scripts/derive-bootstrap.mjs [path/to/ietf.css]
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'

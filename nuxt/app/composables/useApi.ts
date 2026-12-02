@@ -2,9 +2,9 @@ import { zGroupMenuResponse, zMyHeaderResponse, zSiteResponse } from '~/api/gene
 import { validateContract } from '~/api/validate'
 import type { GroupMenuResponse, MyHeaderResponse, SiteResponse } from '~/types/api'
 
-// Anonymous data is fetched on the server directly from Django with no cookies forwarded, so the
-// render is identical for every user. Per-user data is fetched in the browser only. Responses are
-// checked against the OpenAPI contract and mismatches are logged, never thrown.
+// The server fetches anonymous data directly from Django with no cookies forwarded, so the render
+// is identical for all users. Per-user data is fetched client-side only. Responses are validated
+// against the OpenAPI contract. Mismatches are logged, not thrown.
 export const anonUrl = (path: string): string => (import.meta.server ? `${useRuntimeConfig().apiBase}${path}` : path)
 
 export const useSite = () =>
@@ -13,7 +13,7 @@ export const useSite = () =>
     return validateContract(zSiteResponse, await $fetch<unknown>(anonUrl(path)), path) as SiteResponse
   })
 
-/** Group lists for the Groups menu: fetched in the browser the first time the menu is opened. */
+/** Group lists. Fetched client-side on first menu open. */
 export const useGroupMenu = () => {
   const data = useState<GroupMenuResponse | null>('group-menu', () => null)
   const load = async () => {
@@ -25,7 +25,7 @@ export const useGroupMenu = () => {
   return { data, load }
 }
 
-/** Per-user header data. Client only: `loaded` is false on the server and until the fetch returns. */
+/** Per-user header data. Client-only. `loaded` is false during SSR and until the request settles. */
 export const useMyHeader = () => {
   const data = useState<MyHeaderResponse | null>('my-header', () => null)
   const loaded = useState('my-header-loaded', () => false)
