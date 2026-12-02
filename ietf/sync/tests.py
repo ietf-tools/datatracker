@@ -658,32 +658,6 @@ class TaskTests(TestCase):
         self.assertEqual(rebuild_args, (["rfc12345", "rfc54321"],))
         self.assertEqual(rebuild_kwargs, {})
 
-    @mock.patch("ietf.sync.tasks.load_rfcs_into_blobdb")
-    def test_load_rfcs_into_blobdb_task(
-        self,
-        load_blobs_mock,
-    ):
-        tasks.load_rfcs_into_blobdb_task(5, 3)
-        self.assertFalse(load_blobs_mock.called)
-        load_blobs_mock.reset_mock()
-        tasks.load_rfcs_into_blobdb_task(-1, 1)
-        self.assertTrue(load_blobs_mock.called)
-        mock_args, mock_kwargs = load_blobs_mock.call_args
-        self.assertEqual(mock_args, ([1],))
-        self.assertEqual(mock_kwargs, {})
-        load_blobs_mock.reset_mock()
-        tasks.load_rfcs_into_blobdb_task(10999, 50000)
-        self.assertTrue(load_blobs_mock.called)
-        mock_args, mock_kwargs = load_blobs_mock.call_args
-        self.assertEqual(mock_args, ([10999, 11000],))
-        self.assertEqual(mock_kwargs, {})
-        load_blobs_mock.reset_mock()
-        tasks.load_rfcs_into_blobdb_task(3261, 3263)
-        self.assertTrue(load_blobs_mock.called)
-        mock_args, mock_kwargs = load_blobs_mock.call_args
-        self.assertEqual(mock_args, ([3261, 3262, 3263],))
-        self.assertEqual(mock_kwargs, {})
-
     @mock.patch("ietf.sync.tasks.update_rfc_json_task.delay")
     @mock.patch("ietf.sync.tasks.update_errata_from_rfceditor")
     @mock.patch("ietf.sync.tasks.mark_rfcindex_as_dirty")

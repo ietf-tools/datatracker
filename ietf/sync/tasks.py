@@ -203,25 +203,6 @@ def rsync_rfcs_from_rfceditor_task(rfc_numbers: list[int]):
 
 
 @shared_task
-def load_rfcs_into_blobdb_task(start: int, end: int):
-    """Move file content for rfcs from rfc{start} to rfc{end} inclusive
-
-    As this is expected to be removed once the blobdb is populated, it
-    will truncate its work to a coded max end.
-    This will not overwrite any existing blob content, and will only
-    log a small complaint if asked to load a non-exsiting RFC.
-    """
-    # Protect us from ourselves
-    if end < start:
-        return
-    if start < 1:
-        start = 1
-    if end > 11000:  # Arbitrarily chosen
-        end = 11000
-    load_rfcs_into_blobdb(list(range(start, end + 1)))
-
-
-@shared_task
 def update_errata_from_rfceditor_task():
     if errata_are_dirty():
         # new_processed_time is the *start* of processing so that any changes after
