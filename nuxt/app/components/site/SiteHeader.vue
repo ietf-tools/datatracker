@@ -30,8 +30,8 @@ useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!impo
   <header class="border-b border-edge bg-nav text-fg print:hidden">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
       <a href="/" class="flex items-center gap-2 text-xl text-fg no-underline">
-        <img src="/ietf-logo-nor.svg" alt="" class="h-auto w-[60px] dark:hidden" />
-        <img src="/ietf-logo-nor-white.svg" alt="" class="hidden h-auto w-[60px] dark:block" />
+        <img src="/ietf-logo-nor.svg" alt="" class="h-auto w-15 dark:hidden" />
+        <img src="/ietf-logo-nor-white.svg" alt="" class="hidden h-auto w-15 dark:block" />
         Datatracker
       </a>
       <MainNav :menu="menu" />

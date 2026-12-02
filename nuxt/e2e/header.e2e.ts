@@ -79,7 +79,7 @@ test('Groups menu previews groups for the focused parent and arrows move between
   await page.getByRole('button', { name: 'Groups' }).click()
   const parent = page.getByRole('link', { name: 'Apps & Realtime' })
   await parent.focus()
-  const pane = page.locator('[data-reka-navigation-menu] .overflow-y-auto')
+  const pane = page.getByTestId('group-pane')
   await expect(pane.getByRole('link').first()).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(pane.getByRole('link').first()).toBeFocused()
@@ -202,7 +202,7 @@ test('no API contract warnings are logged in the browser', async ({ page }) => {
   await page.getByRole('button', { name: 'Groups' }).click()
   await expect(page.getByRole('link', { name: 'Apps & Realtime' })).toBeVisible()
   await page.getByRole('link', { name: 'Apps & Realtime' }).focus() // triggers the group lists fetch
-  await expect(page.locator('[data-reka-navigation-menu] .overflow-y-auto').getByRole('link').first()).toBeVisible()
+  await expect(page.getByTestId('group-pane').getByRole('link').first()).toBeVisible()
   expect(contract).toEqual([])
 })
 
@@ -226,5 +226,32 @@ test.describe('signed in as an Area Director (fixture)', () => {
     await ready(page)
     await page.getByRole('button', { name: 'Documents' }).click()
     await expect(page.getByRole('link', { name: 'My tracked docs' })).toBeVisible()
+  })
+})
+
+test.describe('Groups menu sizing', () => {
+  const box = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!
+
+  test('the group pane is the same height as the parent list for every parent', async ({ page }) => {
+    await ready(page)
+    await page.getByRole('button', { name: 'Groups' }).click()
+    const parents = ['Apps & Realtime', 'Internet', 'Security', 'IAB']
+    for (const name of parents) {
+      await page.getByRole('link', { name, exact: true }).first().hover()
+      await expect(page.getByTestId('group-pane')).toBeVisible()
+      const list = await page.locator('[data-reka-navigation-menu] div.min-w-52').boundingBox()
+      expect(Math.abs((await box(page, 'group-pane')).height - list!.height), name).toBeLessThanOrEqual(1)
+    }
+  })
+
+  test('on a short viewport the whole panel can be reached by scrolling the page', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 500 })
+    await ready(page)
+    await page.getByRole('button', { name: 'Groups' }).click()
+    await page.getByRole('link', { name: 'Security', exact: true }).first().hover()
+    await expect(page.getByTestId('group-pane')).toBeVisible()
+    const last = page.getByRole('link', { name: 'Non-WG lists' })
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
   })
 })

@@ -46,17 +46,18 @@ const onPaneKeydown = (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <div class="flex gap-2">
-    <div ref="listRef" class="min-w-52">
+  <!-- The parent list sets the height; the group pane fills exactly that height and scrolls inside
+       it, so the two always match. There is no viewport-based cap: the header is not fixed, so a
+       tall panel is reached by scrolling the page. -->
+  <div class="flex">
+    <div ref="listRef" class="min-w-52 shrink-0">
       <MenuItems :nodes="props.nodes" :activate="activate" :on-link-keydown="onParentKeydown" />
     </div>
-    <div
-      v-if="activeGroups"
-      ref="paneRef"
-      class="max-h-96 min-w-64 overflow-y-auto border-l border-edge"
-      @keydown="onPaneKeydown">
-      <p class="m-0 px-4 pt-1 pb-1 text-sm text-menu-label">{{ active?.label }}</p>
-      <MenuItems :nodes="activeGroups" />
+    <div v-if="activeGroups" class="relative w-72 border-l border-edge">
+      <div ref="paneRef" data-testid="group-pane" class="absolute inset-0 overflow-y-auto" @keydown="onPaneKeydown">
+        <p class="m-0 px-4 pt-1 pb-1 text-sm text-menu-label">{{ active?.label }}</p>
+        <MenuItems :nodes="activeGroups" />
+      </div>
     </div>
   </div>
 </template>
