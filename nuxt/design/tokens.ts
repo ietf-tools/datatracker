@@ -25,7 +25,7 @@ const build = (theme: Theme) => {
     // Override (light). Bootstrap blue #0d6efd is 4.38:1 on the footer background, below 4.5:1.
     link: theme === 'light' ? bs('light', 'link-hover-color') : bs('dark', 'link-color'),
     edge: bs(theme, 'border-color'), // decorative dividers and borders (no contrast requirement)
-    // Override. Bootstrap uses the decorative border color for inputs, but WCAG 1.4.11 needs 3:1.
+    // Override. Bootstrap uses the decorative border color for inputs, but WCAG 1.4.11 requires 3:1.
     'edge-strong': bs('light', 'gray-600'),
     nav: navBg,
     // Bootstrap's navbar links are 65% opacity of the text color.

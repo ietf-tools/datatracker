@@ -106,7 +106,7 @@ def anonymous_api_middleware(get_response):
 
     These views do not read the session. SESSION_SAVE_EVERY_REQUEST still adds ``Vary: Cookie``
     and a refreshed session cookie to any request that carries a session cookie. This middleware
-    removes both. It must precede SessionMiddleware in MIDDLEWARE so that it sees the response
+    removes both. It MUST precede SessionMiddleware in MIDDLEWARE so that it sees the response
     after SessionMiddleware has modified it.
     """
 

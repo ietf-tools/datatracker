@@ -4,10 +4,10 @@
 A menu node is a dict with a ``label`` and optionally ``href``, ``children`` and ``id``. A node
 with children and no ``href`` is a labelled group.
 
-The anonymous builders (``site_menu``, ``anon_user_menu``, ``footer_links``, ``group_menu``) must
-not depend on the user. ``user_items`` and ``authenticated_user_menu`` hold all role logic.
-``user_items`` returns nodes keyed by the ``id`` of the node they are appended to, so a node needs
-an ``id`` wherever per-user items attach. ``group_menu`` is keyed by the ``groups.<acronym>`` ids
+The anonymous builders (``site_menu``, ``anon_user_menu``, ``footer_links``, ``group_menu``) MUST
+NOT depend on the user. ``user_items`` and ``authenticated_user_menu`` hold all role logic.
+``user_items`` returns nodes keyed by the ``id`` of the node they are appended to, so a node MUST
+have an ``id`` wherever per-user items attach. ``group_menu`` is keyed by the ``groups.<acronym>`` ids
 of the Groups menu parents.
 """
 

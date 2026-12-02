@@ -2,7 +2,7 @@
 import { ToastAction, ToastClose, ToastDescription, ToastProvider, ToastRoot, ToastTitle, ToastViewport } from 'reka-ui'
 
 // Site status notice. It uses the same endpoint and dismissal storage as Datatracker, so dismissals
-// carry over. It never auto-dismisses (WCAG 2.2.1).
+// carry over. It MUST NOT auto-dismiss (WCAG 2.2.1).
 type Status = { hasMessage: boolean; id?: number; title?: string; body?: string; url?: string; date?: string }
 
 const STORAGE_KEY = 'status-dismissed'

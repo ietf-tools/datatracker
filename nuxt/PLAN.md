@@ -7,19 +7,19 @@ Django keeps the data model and the APIs. Nuxt renders the pages. Routes move fr
 ## Principles
 
 - **Per-route rendering.** Django pages are not a single-page app, so the Cloudflare Worker can select the renderer (Django or Nuxt) per route.
-- **Anonymous server render.** The HTML that Nuxt renders on the server is identical for every user, so shared caches can store it. User-specific data is fetched by the browser after load.
-- **No runtime fallback.** A failing Nuxt route is fixed. It does not fall back to Django. To revert a route, remove it from the allowlist.
-- **Hand-written serializers.** Each Django API response is built from an explicit serializer, so model fields and template context are never exposed by accident. The OpenAPI schema describes the responses. Nuxt generates Zod schemas from it and infers its TypeScript types from those.
-- **WCAG 2.2 AA is the baseline.** Follow the existing Datatracker UX in general, but not where it is poor or fails WCAG. Fix those cases instead of reproducing them, and raise them for discussion.
-- **Use Tailwind's default scales.** Use Tailwind's spacing, sizing, type, color and breakpoint scales. Avoid arbitrary values such as `w-[60px]`. Add a custom token only where no default works, and record the reason next to it. Current exceptions:
+- **Anonymous server render.** The HTML that Nuxt renders on the server MUST be identical for every user, so shared caches can store it. The browser MUST fetch user-specific data after load.
+- **No runtime fallback.** A failing Nuxt route MUST be fixed. It MUST NOT fall back to Django. To revert a route, remove it from the allowlist.
+- **Hand-written serializers.** Each Django API response MUST be built from an explicit serializer, so model fields and template context are never exposed by accident. The OpenAPI schema describes the responses. Nuxt generates Zod schemas from it and infers its TypeScript types from those.
+- **WCAG 2.2 AA is the baseline.** The site MUST meet WCAG 2.2 AA. It SHOULD follow the existing Datatracker UX, except where that UX is poor or fails WCAG. Fix those cases instead of reproducing them, and raise them for discussion.
+- **Use Tailwind's default scales.** Styles SHOULD use Tailwind's spacing, sizing, type, color and breakpoint scales. Arbitrary values such as `w-[60px]` SHOULD NOT be used. A custom token MAY be added where no default works, and its reason MUST be recorded next to it. Current exceptions:
   - Breakpoints match Bootstrap's. A different header height or wrapping would shift the page when a user moves between Django and Nuxt pages.
   - Colors are a custom theme.
-- **Code is the source of truth.** Do not copy code, constants, endpoint paths or response shapes into Markdown. Link to the file that defines them. Markdown records decisions, reasons and open questions.
-- **Write plainly, for senior developers.** The readers know this subject well. Give them the information. Do not introduce or explain concepts they know, only ones that are abstract beyond senior level. Use short, direct, active sentences with one idea each. Name the file, function, standard or number. Use the accurate technical term. Do not use analogies, figurative or vague wording, or filler and intensifiers (*simply, just, essentially, ensure, robust, properly, leverage, note that*). Say why, and do not narrate what the code does or how it changed. Do not join two thoughts with a colon, semicolon or em dash. Use a colon only to introduce a list or a value. Do not hedge. If something is uncertain, say exactly what. Use one term per concept. Where a statement is a requirement, use the capitalized keywords of RFC 2119 as clarified by RFC 8174 (MUST, SHOULD, MAY and their negations). This applies to comments, docs and commit messages.
+- **Code is the source of truth.** Markdown MUST NOT copy code, constants, endpoint paths or response shapes. It MUST link to the file that defines them. Markdown records decisions, reasons and open questions.
+- **Write plainly, for senior developers.** The readers know this subject well. Give them the information. Do not introduce or explain concepts they know, only ones that are abstract beyond senior level. Use short, direct, active sentences with one idea each. Name the file, function, standard or number. Use the accurate technical term. Text MUST NOT use analogies, figurative or vague wording, or filler and intensifiers (*simply, just, essentially, ensure, robust, properly, leverage, note that*). Say why, and do not narrate what the code does or how it changed. Text MUST NOT join two thoughts with a colon, semicolon or em dash. Use a colon only to introduce a list or a value. Do not hedge. If something is uncertain, say exactly what. Use one term per concept. Where a statement is a requirement, use the capitalized keywords of RFC 2119 as clarified by RFC 8174 (MUST, SHOULD, MAY and their negations). This applies to comments, docs and commit messages.
 
 ## Architecture
 
-**Routing.** A Cloudflare Worker in front of Django sends a request to Nuxt only if its route is on the allowlist. All other requests go to Django. Adding or removing a route from the allowlist moves it between renderers. Nuxt serves its build assets from a path that does not overlap Django's static URLs. Within Nuxt, links to Django-owned routes are plain anchors, not client-side navigation.
+**Routing.** A Cloudflare Worker in front of Django sends a request to Nuxt only if its route is on the allowlist. All other requests go to Django. Adding or removing a route from the allowlist moves it between renderers. Nuxt's build assets MUST NOT be served from a path that overlaps Django's static URLs. Within Nuxt, links to Django-owned routes MUST be plain anchors, not client-side navigation.
 
 **Deployment.** Nuxt and Django deploy separately. They depend on each other only through the OpenAPI contract and the route allowlist.
 
@@ -33,15 +33,15 @@ Django keeps the data model and the APIs. Nuxt renders the pages. Routes move fr
 | Route anonymous | The data for one route, in a single response | Shared cache, long TTL, purged on data change |
 | Per-user | Data that depends on the signed-in user | Not stored by shared caches. Fetched by the browser |
 
-Anonymous endpoints live under `/api/anon/v1/` and per-user endpoints under `/api/my/v1/`. The `/api/v1/` prefix belongs to Django's tastypie API and is not used for new endpoints. Where a per-user API already exists, use it instead of adding one.
+New anonymous endpoints MUST live under `/api/anon/v1/` and new per-user endpoints under `/api/my/v1/`. The `/api/v1/` prefix belongs to Django's tastypie API and MUST NOT be used for new endpoints. Where a per-user API already exists, it SHOULD be used instead of adding one.
 
-The Nuxt server makes at most one request per route, plus the global anonymous request, and never forwards user cookies to Django. The browser calls Django on the same origin, so session cookies apply. The route-anonymous responses can later be served from a blob store.
+The Nuxt server SHOULD make at most one request per route, plus the global anonymous request, and MUST NOT forward user cookies to Django. The browser calls Django on the same origin, so session cookies apply. The route-anonymous responses can later be served from a blob store.
 
-**Route audit.** Each migrated route is audited for user-conditional template logic: role-gated sections, edit controls, CSRF tokens and flash messages.
+**Route audit.** Each migrated route MUST be audited for user-conditional template logic: role-gated sections, edit controls, CSRF tokens and flash messages.
 
 ## Visual parity
 
-Django and Nuxt pages must have the same header height and wrapping, and a similar appearance. The Tailwind theme reproduces Bootstrap's breakpoints and colors. Playwright screenshot comparisons of the same URL rendered by each stack verify this, within a tolerance that is still to be set.
+Django and Nuxt pages MUST have the same header height and wrapping, and SHOULD look similar. The Tailwind theme reproduces Bootstrap's breakpoints and colors. Playwright screenshot comparisons of the same URL rendered by each stack verify this, within a tolerance that is still to be set.
 
 ## Phases
 

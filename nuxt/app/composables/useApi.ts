@@ -2,9 +2,9 @@ import { zGroupMenuResponse, zMyHeaderResponse, zSiteResponse } from '~/api/gene
 import { validateContract } from '~/api/validate'
 import type { GroupMenuResponse, MyHeaderResponse, SiteResponse } from '~/types/api'
 
-// The server fetches anonymous data directly from Django with no cookies forwarded, so the render
-// is identical for all users. Per-user data is fetched client-side only. Responses are validated
-// against the OpenAPI contract. Mismatches are logged, not thrown.
+// The server fetches anonymous data directly from Django and MUST NOT forward cookies, so the
+// render is identical for all users. Per-user data is fetched client-side only. Responses are
+// validated against the OpenAPI contract. Mismatches are logged, not thrown.
 export const anonUrl = (path: string): string => (import.meta.server ? `${useRuntimeConfig().apiBase}${path}` : path)
 
 export const useSite = () =>

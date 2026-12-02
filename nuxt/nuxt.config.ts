@@ -28,7 +28,7 @@ export default defineNuxtConfig({
     }
   },
   runtimeConfig: {
-    // Django base URL for anonymous SSR data. Cookies are not forwarded.
+    // Django base URL for anonymous SSR data. Cookies MUST NOT be forwarded.
     apiBase: django
   },
   app: {

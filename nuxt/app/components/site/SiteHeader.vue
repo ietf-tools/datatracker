@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { MenuNode } from '~/types/menu'
 
-// The header is not fixed or sticky. A fixed header can obscure focused content (WCAG 2.4.11)
-// and reduces viewport height at high zoom.
+// The header MUST NOT be fixed or sticky. A fixed header can obscure focused content (WCAG
+// 2.4.11) and reduces viewport height at high zoom.
 const { data: site } = await useSite()
 const { data: mine, loaded, load } = useMyHeader()
 const route = useRoute()
