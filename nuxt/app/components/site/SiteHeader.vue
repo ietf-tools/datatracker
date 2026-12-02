@@ -27,28 +27,37 @@ useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!impo
 </script>
 
 <template>
-  <header class="border-b border-edge bg-nav text-fg print:hidden">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
-      <a href="/" class="flex items-center gap-2 text-xl text-fg no-underline">
-        <img src="/ietf-logo-nor.svg" alt="" class="h-auto w-15 dark:hidden" />
-        <img src="/ietf-logo-nor-white.svg" alt="" class="hidden h-auto w-15 dark:block" />
+  <!-- Mirrors Bootstrap's navbar (flex, wrap, space-between) so the header has the same size and
+       wrapping as the Django header at every width. -->
+  <header class="bg-nav py-2 text-fg print:hidden">
+    <div class="flex w-full flex-wrap items-center justify-between px-3 lg:flex-nowrap">
+      <a href="/" class="mr-4 shrink-0 py-1.25 text-xl leading-normal whitespace-nowrap text-fg no-underline">
+        <img src="/ietf-logo-nor.svg" alt="" class="mr-2 inline h-auto w-15 align-middle dark:hidden" />
+        <img src="/ietf-logo-nor-white.svg" alt="" class="mr-2 hidden h-auto w-15 align-middle dark:inline" />
         Datatracker
       </a>
-      <MainNav :menu="menu" />
-      <MobileNav :menu="menu" />
-      <div class="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+      <MainNav
+        :menu="menu"
+        :user="userNode"
+        :label="userLabel"
+        :sign-out="mine?.sign_out"
+        :pending="pending" />
+      <div class="flex items-center">
+        <a href="https://github.com/ietf-tools/datatracker/issues/new/choose" target="_blank" rel="noopener" class="mr-6 hidden text-danger no-underline xl:inline">
+          Report a bug<span class="sr-only"> (opens in a new tab)</span> <BugIcon />
+        </a>
+        <a
+          v-if="!mine?.authenticated"
+          :href="signInHref"
+          rel="nofollow"
+          :data-pending="pending ? '' : undefined"
+          :class="['mr-1 hidden rounded-md border border-transparent bg-accent px-3 py-1.5 text-center leading-normal text-accent-fg no-underline sm:block', pending ? 'invisible' : '']"
+          :inert="pending || undefined">
+          Sign in
+        </a>
         <DocSearch />
-        <div :data-pending="pending ? '' : undefined" :class="['flex items-center gap-2', pending ? 'invisible' : '']" :inert="pending || undefined">
-          <a
-            v-if="!mine?.authenticated"
-            :href="signInHref"
-            rel="nofollow"
-            class="hidden rounded-md bg-accent px-3 py-1.5 text-accent-fg no-underline sm:block">
-            Sign in
-          </a>
-          <UserMenu :node="userNode" :label="userLabel" :sign-out="mine?.sign_out" />
-        </div>
       </div>
+      <MobileNav :menu="menu" :user="userNode" :sign-out="mine?.sign_out" />
     </div>
     <!-- Vue cannot hydrate <noscript> children, so this is emitted as static HTML. -->
     <div v-html="noscriptMenu" />

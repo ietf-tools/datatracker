@@ -125,9 +125,12 @@ test.describe('small screens', () => {
     await expect(menu).toBeFocused()
   })
 
-  test('document search is available', async ({ page }) => {
+  test('document search is hidden below 768px, as in Django, and shown from 768px', async ({ page }) => {
     await ready(page)
-    await expect(page.getByRole('combobox', { name: 'Document search' })).toBeVisible()
+    const search = page.getByRole('combobox', { name: 'Document search' })
+    await expect(search).toBeHidden()
+    await page.setViewportSize({ width: 768, height: 640 })
+    await expect(search).toBeVisible()
   })
 })
 
@@ -254,4 +257,18 @@ test.describe('Groups menu sizing', () => {
     await last.scrollIntoViewIfNeeded()
     await expect(last).toBeInViewport()
   })
+})
+
+test('header controls meet the WCAG 2.5.8 minimum target size (24 x 24 CSS px) at every width', async ({ page }) => {
+  for (const width of [320, 576, 768, 992, 1200, 1400]) {
+    await page.setViewportSize({ width, height: 800 })
+    await ready(page)
+    const small = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>('header a[href], header button, header input'))
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && (r.width < 24 || r.height < 24))
+        .map(({ el, r }) => `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)}" ${r.width.toFixed(1)}x${r.height.toFixed(1)}`)
+    )
+    expect(small, `${width}px`).toEqual([])
+  }
 })

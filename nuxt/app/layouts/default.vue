@@ -3,7 +3,7 @@
     <SkipLink />
     <SiteStatus />
     <SiteHeader />
-    <main id="main" class="mx-auto w-full flex-1 px-3 pt-3">
+    <main id="main" class="mx-auto mt-px w-full flex-1 px-3 pt-3">
       <slot />
     </main>
     <SiteFooter />

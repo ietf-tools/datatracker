@@ -42,14 +42,14 @@ const submit = () => {
 </script>
 
 <template>
-  <ComboboxRoot v-model:open="open" :ignore-filter="true" :open-on-focus="false" class="relative w-full sm:w-64" @update:model-value="(item) => choose((item as Result | undefined)?.url)">
+  <ComboboxRoot v-model:open="open" :ignore-filter="true" :open-on-focus="false" class="relative hidden md:block" @update:model-value="(item) => choose((item as Result | undefined)?.url)">
     <ComboboxAnchor>
       <ComboboxInput
         v-model="query"
         aria-label="Document search"
         placeholder="Document search"
         autocomplete="off"
-        class="w-full rounded-md border border-edge-strong bg-surface px-3 py-1.5 text-fg"
+        class="block w-full rounded-md border border-edge-strong bg-surface px-3 py-1.5 leading-normal text-fg"
         @keydown.enter="(event: KeyboardEvent) => { if (!(event.target as HTMLElement).getAttribute('aria-activedescendant')) { event.preventDefault(); submit() } }" />
     </ComboboxAnchor>
     <ComboboxPortal>

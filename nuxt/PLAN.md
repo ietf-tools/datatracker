@@ -41,7 +41,9 @@ The Nuxt server SHOULD make at most one request per route, plus the global anony
 
 ## Visual parity
 
-Django and Nuxt pages MUST have the same header height and wrapping, and SHOULD look similar. The Tailwind theme reproduces Bootstrap's breakpoints and colors. Playwright screenshot comparisons of the same URL rendered by each stack verify this, within a tolerance that is still to be set.
+The header is shared by Django and Nuxt pages, so it MUST NOT shift when a user moves between them. The Nuxt header MUST have the same size, the same wrapping at every viewport width, and the same controls in the same order and places as the Django header. Deviations are allowed only where WCAG requires them. Users rely on muscle memory, so controls MUST NOT be added, removed or rearranged. Colors MAY differ where WCAG requires.
+
+`nuxt/e2e/parity.e2e.ts` compares the geometry of the two headers at multiple widths. The footer and the page content are not compared. Page content MAY depart from Django to fix UX problems.
 
 ## Phases
 
@@ -49,7 +51,7 @@ Django and Nuxt pages MUST have the same header height and wrapping, and SHOULD 
   - [x] Nuxt project and site layout (header, menu, footer, site status)
   - [x] Global anonymous and per-user APIs
   - [x] OpenAPI toolchain
-  - [ ] Visual-diff harness
+  - [x] Header parity test
 - [ ] **2. Routing.** Build the Worker and its allowlist. Validate it on a non-production test route.
 - [ ] **3. Pilot: homepage.** First production route. Validates the layout, the anonymous and per-user split, and caching.
 - [ ] **4. Cache invalidation.** Purge shared-cache entries when Django data changes, using a Datatracker-specific strategy.
@@ -58,6 +60,5 @@ Django and Nuxt pages MUST have the same header height and wrapping, and SHOULD 
 ## Open items
 
 - Cache TTLs and the purge mechanism (phase 4).
-- Visual-diff tolerance.
 - Versioning policy for the API contract, since Nuxt and Django deploy separately.
 - Whether the Worker allowlist and Nuxt's list of Django-owned routes come from one source.
