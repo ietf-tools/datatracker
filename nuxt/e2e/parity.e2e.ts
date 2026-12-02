@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { HOME_PATH, LOGIN_PATH } from '../app/utils/urls'
 
 // The Nuxt header MUST match the Django header's size, wrapping and control positions, so nothing
 // shifts when a user moves between Django and Nuxt pages. Requires Django on DJANGO_ORIGIN.
@@ -18,7 +19,7 @@ const box = (selector: string) => {
 }
 
 const measureDjango = async (page: Page): Promise<Geometry> => {
-  await page.goto(`${django}/`, { waitUntil: 'networkidle' })
+  await page.goto(`${django}${HOME_PATH}`, { waitUntil: 'networkidle' })
   await page.evaluate(() => {
     // Dev-only content that production Django does not render.
     document.querySelector<HTMLElement>('.navbar-brand .text-danger')?.remove()
@@ -52,9 +53,9 @@ const measureDjango = async (page: Page): Promise<Geometry> => {
 }
 
 const measureNuxt = async (page: Page): Promise<Geometry> => {
-  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.goto(HOME_PATH, { waitUntil: 'networkidle' })
   await page.locator('[data-pending]').waitFor({ state: 'detached' })
-  return page.evaluate(() => {
+  return page.evaluate((loginPath) => {
     const find = (selector: string) => {
       const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((e) => e.getBoundingClientRect().width > 0)
       if (!el) return null
@@ -78,12 +79,12 @@ const measureNuxt = async (page: Page): Promise<Geometry> => {
       Other: rectOf(trigger('Other')),
       User: rectOf(trigger('User')),
       reportBug: find('header a[target="_blank"]'),
-      signIn: find('header a[href^="/accounts/login"]'),
+      signIn: find(`header a[href^="${loginPath}"]`),
       search: find('header input[role="combobox"]'),
       toggler: find('header button[aria-label="Menu"]'),
       main: find('main')
     }
-  })
+  }, LOGIN_PATH)
 }
 
 for (const width of widths) {

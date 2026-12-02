@@ -24,6 +24,7 @@
 
 <script setup lang="ts">
 import { ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxViewport } from 'reka-ui'
+import { DOC_SEARCH_SUGGESTIONS_PATH, docSearchUrl } from '~/utils/urls'
 
 // WAI-ARIA combobox. Fetches suggestions from Django as the user types. Enter with no option
 // highlighted runs the full search.
@@ -44,7 +45,7 @@ watch(query, (value) => {
   }
   timer = setTimeout(async () => {
     try {
-      results.value = await $fetch<Result[]>('/doc/select2search/document/all/', { query: { q: term } })
+      results.value = await $fetch<Result[]>(DOC_SEARCH_SUGGESTIONS_PATH, { query: { q: term } })
       open.value = true
     } catch (error) {
       console.error('Document search failed', error)
@@ -60,7 +61,7 @@ const choose = (url: string | undefined) => {
 const submit = () => {
   const term = query.value.trim()
   if (term) {
-    window.location.href = `/doc/search/?name=${encodeURIComponent(term)}&rfcs=on&activedrafts=on&olddrafts=on`
+    window.location.href = docSearchUrl(term)
   }
 }
 </script>

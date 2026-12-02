@@ -1,0 +1,48 @@
+// Paths and URLs used by the app. Django-owned routes are linked with plain anchors (see routes.ts).
+
+// Nuxt routes
+export const HOME_PATH = '/'
+export const SITE_MENU_PATH = '/site-menu'
+
+// Django routes
+export const ACCOUNTS_PREFIX = '/accounts/'
+export const LOGIN_PATH = `${ACCOUNTS_PREFIX}login/`
+export const ABOUT_PATH = '/release/about'
+export const DOC_SEARCH_PATH = '/doc/search/'
+export const DOC_SEARCH_SUGGESTIONS_PATH = '/doc/select2search/document/all/'
+export const STATUS_LATEST_PATH = '/status/latest.json'
+// Requested by the Django-rendered sign-in page, so the dev server proxies it.
+export const LEGACY_GROUP_MENU_PATH = '/group/groupmenu.json'
+
+// Django assets
+export const STATIC_PREFIX = '/static/'
+export const SHARED_STATIC_PREFIX = '/_static/'
+
+// Django APIs. The OpenAPI schema (openapi/schema.json) describes them.
+export const API_PREFIX = '/api/'
+export const API_SITE_PATH = `${API_PREFIX}anon/v1/_site.json`
+export const API_GROUP_MENU_PATH = `${API_PREFIX}anon/v1/group-menu.json`
+export const API_HOME_PATH = `${API_PREFIX}anon/v1/home.json`
+export const API_MY_HEADER_PATH = `${API_PREFIX}my/v1/header.json`
+
+// Images served from public/
+export const IETF_LOGO_SRC = '/ietf-logo.svg'
+export const IETF_LOGO_WHITE_SRC = '/ietf-logo-white.svg'
+export const IETF_LOGO_NOR_SRC = '/ietf-logo-nor.svg'
+export const IETF_LOGO_NOR_WHITE_SRC = '/ietf-logo-nor-white.svg'
+
+// External sites
+export const IETF_URL = 'https://www.ietf.org/'
+export const IETF_SEARCH_URL = 'https://www.ietf.org/search'
+export const MAIL_ARCHIVE_URL = 'https://mailarchive.ietf.org/arch/'
+export const SYSTEM_STATUS_URL = 'https://status.ietf.org'
+export const BUG_REPORT_URL = 'https://github.com/ietf-tools/datatracker/issues/new/choose'
+export const FONT_STYLESHEET_URLS = [
+  'https://static.ietf.org/fonts/inter/import.css',
+  'https://static.ietf.org/fonts/noto-sans-mono/import.css'
+]
+
+export const loginUrl = (next: string): string => `${LOGIN_PATH}?next=${encodeURIComponent(next)}`
+
+export const docSearchUrl = (name: string): string =>
+  `${DOC_SEARCH_PATH}?name=${encodeURIComponent(name)}&rfcs=on&activedrafts=on&olddrafts=on`

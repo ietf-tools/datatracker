@@ -1,5 +1,6 @@
 import { zGroupMenuResponse, zHomeResponse, zMyHeaderResponse, zSiteResponse } from '~/api/generated/zod.gen'
 import { validateContract } from '~/api/validate'
+import { API_GROUP_MENU_PATH, API_HOME_PATH, API_MY_HEADER_PATH, API_SITE_PATH } from '~/utils/urls'
 import type { GroupMenuResponse, HomeResponse, MyHeaderResponse, SiteResponse } from '~/types/api'
 
 // The server fetches anonymous data directly from Django and MUST NOT forward cookies, so the
@@ -9,14 +10,14 @@ export const anonUrl = (path: string): string => (import.meta.server ? `${useRun
 
 export const useSite = () =>
   useAsyncData('site', async () => {
-    const path = '/api/anon/v1/_site.json'
+    const path = API_SITE_PATH
     return validateContract(zSiteResponse, await $fetch<unknown>(anonUrl(path)), path) as SiteResponse
   })
 
 /** Choices for the home page search form. */
 export const useHome = () =>
   useAsyncData('home', async () => {
-    const path = '/api/anon/v1/home.json'
+    const path = API_HOME_PATH
     return validateContract(zHomeResponse, await $fetch<unknown>(anonUrl(path)), path) as HomeResponse
   })
 
@@ -25,7 +26,7 @@ export const useGroupMenu = () => {
   const data = useState<GroupMenuResponse | null>('group-menu', () => null)
   const load = async () => {
     if (!data.value) {
-      const path = '/api/anon/v1/group-menu.json'
+      const path = API_GROUP_MENU_PATH
       data.value = validateContract(zGroupMenuResponse, await $fetch<unknown>(path), path) as GroupMenuResponse
     }
   }
@@ -38,7 +39,7 @@ export const useMyHeader = () => {
   const loaded = useState('my-header-loaded', () => false)
   const load = async () => {
     try {
-      const path = '/api/my/v1/header.json'
+      const path = API_MY_HEADER_PATH
       data.value = validateContract(zMyHeaderResponse, await $fetch<unknown>(path), path) as MyHeaderResponse
     } catch (error) {
       console.error('Could not load per-user header data', error)

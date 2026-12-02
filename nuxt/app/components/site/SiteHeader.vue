@@ -3,9 +3,9 @@
        wrapping as the Django header at every width. -->
   <header class="bg-nav py-2 text-fg print:hidden">
     <div class="flex w-full flex-wrap items-center justify-between px-3 lg:flex-nowrap">
-      <a href="/" class="mr-4 shrink-0 py-1.25 text-xl leading-normal whitespace-nowrap text-fg no-underline">
-        <img src="/ietf-logo-nor.svg" alt="" class="mr-2 inline h-auto w-15 align-middle dark:hidden" />
-        <img src="/ietf-logo-nor-white.svg" alt="" class="mr-2 hidden h-auto w-15 align-middle dark:inline" />
+      <a :href="HOME_PATH" class="mr-4 shrink-0 py-1.25 text-xl leading-normal whitespace-nowrap text-fg no-underline">
+        <img :src="IETF_LOGO_NOR_SRC" alt="" class="mr-2 inline h-auto w-15 align-middle dark:hidden" />
+        <img :src="IETF_LOGO_NOR_WHITE_SRC" alt="" class="mr-2 hidden h-auto w-15 align-middle dark:inline" />
         Datatracker
       </a>
       <MainNav
@@ -15,7 +15,7 @@
         :sign-out="mine?.sign_out"
         :pending="pending" />
       <div class="flex items-center">
-        <a href="https://github.com/ietf-tools/datatracker/issues/new/choose" target="_blank" rel="noopener" class="mr-6 hidden text-danger no-underline xl:inline">
+        <a :href="BUG_REPORT_URL" target="_blank" rel="noopener" class="mr-6 hidden text-danger no-underline xl:inline">
           Report a bug<span class="sr-only"> (opens in a new tab)</span> <BugIcon />
         </a>
         <a
@@ -38,6 +38,7 @@
 
 <script setup lang="ts">
 import type { MenuNode } from '~/types/menu'
+import { HOME_PATH, IETF_LOGO_NOR_SRC, IETF_LOGO_NOR_WHITE_SRC, BUG_REPORT_URL, loginUrl, SITE_MENU_PATH } from '~/utils/urls'
 
 // The header MUST NOT be fixed or sticky. A fixed header can obscure focused content (WCAG
 // 2.4.11) and reduces viewport height at high zoom.
@@ -55,11 +56,11 @@ const userNode = computed<MenuNode>(
 )
 const userLabel = computed(() => userNode.value.label)
 // The server-rendered route is safe to use here, because shared caches key responses by URL.
-const signInHref = computed(() => `/accounts/login/?next=${encodeURIComponent(route.fullPath)}`)
+const signInHref = computed(() => loginUrl(route.fullPath))
 
 // User-specific controls are hidden until per-user data loads. This prevents layout shift and a
 // Sign in flash. The noscript style shows them without JavaScript.
 const pending = computed(() => !loaded.value)
-const noscriptMenu = '<noscript><iframe title="Site menu" src="/site-menu" class="h-64 w-full border-0"></iframe></noscript>'
+const noscriptMenu = `<noscript><iframe title="Site menu" src="${SITE_MENU_PATH}" class="h-64 w-full border-0"></iframe></noscript>`
 useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!important}</style>' }] })
 </script>

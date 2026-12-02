@@ -1,10 +1,11 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { API_MY_HEADER_PATH, HOME_PATH, STATUS_LATEST_PATH } from '../app/utils/urls'
 
 // The Nuxt DevTools overlay is not part of the site and fails some axe rules.
 const axe = (page: Page) => new AxeBuilder({ page }).exclude('devframes-onboard').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
 
-const ready = async (page: Page, path = '/') => {
+const ready = async (page: Page, path = HOME_PATH) => {
   await page.goto(path)
   await page.waitForLoadState('networkidle')
   // Per-user data has arrived once the user-specific controls are no longer pending.
@@ -135,8 +136,8 @@ test.describe('small screens', () => {
 })
 
 test('the server render is identical with and without a session cookie', async ({ request }) => {
-  const anonymous = await (await request.get('/')).text()
-  const withCookie = await (await request.get('/', { headers: { cookie: 'sessionid=not-a-real-session; csrftoken=x' } })).text()
+  const anonymous = await (await request.get(HOME_PATH)).text()
+  const withCookie = await (await request.get(HOME_PATH, { headers: { cookie: 'sessionid=not-a-real-session; csrftoken=x' } })).text()
   // Ignore the per-request id the dev server embeds for its error overlay.
   const normalise = (html: string) => html.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')
   expect(normalise(withCookie)).toBe(normalise(anonymous))
@@ -174,7 +175,7 @@ test.describe('site status notice', () => {
   const notice = { hasMessage: true, id: 7, title: 'Maintenance tonight', body: 'Brief downtime.', url: '/status/maintenance', date: '2026-12-02' }
 
   test('shows an active notice, does not time out, and stays dismissed', async ({ page }) => {
-    await page.route('**/status/latest.json', (route) => route.fulfill({ json: notice }))
+    await page.route(`**${STATUS_LATEST_PATH}`, (route) => route.fulfill({ json: notice }))
     await ready(page)
     const toast = page.getByTestId('status-7')
     await expect(toast).toBeVisible()
@@ -190,7 +191,7 @@ test.describe('site status notice', () => {
   })
 
   test('shows nothing when there is no notice', async ({ page }) => {
-    await page.route('**/status/latest.json', (route) => route.fulfill({ json: { hasMessage: false } }))
+    await page.route(`**${STATUS_LATEST_PATH}`, (route) => route.fulfill({ json: { hasMessage: false } }))
     await ready(page)
     await expect(page.getByTestId('status-7')).toHaveCount(0)
   })
@@ -211,7 +212,7 @@ test('no API contract warnings are logged in the browser', async ({ page }) => {
 
 test.describe('signed in as an Area Director (fixture)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.route('**/api/my/v1/header.json', (route) => route.fulfill({ path: 'fixtures/my-header.ad.json' }))
+    await page.route(`**${API_MY_HEADER_PATH}`, (route) => route.fulfill({ path: 'fixtures/my-header.ad.json' }))
   })
 
   test('shows the username, no Sign in button, role items, and a Sign out form with the CSRF token', async ({ page }) => {

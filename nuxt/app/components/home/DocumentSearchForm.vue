@@ -1,5 +1,5 @@
 <template>
-  <form method="get" action="/doc/search/" role="search" :aria-labelledby="headingId" @reset="by = DEFAULT_BY">
+  <form method="get" :action="DOC_SEARCH_PATH" role="search" :aria-labelledby="headingId" @reset="by = DEFAULT_BY">
     <h2 :id="headingId" class="mb-4 text-3xl">IETF Document Search</h2>
 
     <label for="doc-name" class="mb-1 block font-bold">Document name, title or RFC number</label>
@@ -88,14 +88,15 @@
     </details>
 
     <p class="mt-12 mb-0 flex flex-wrap justify-center gap-2">
-      <a href="https://www.ietf.org/search" :class="[button, 'border-link no-underline']">Search page for www.ietf.org website</a>
-      <a href="https://mailarchive.ietf.org/arch/" :class="[button, 'border-link no-underline']">Search page for IETF mail list archives</a>
+      <a :href="IETF_SEARCH_URL" :class="[button, 'border-link no-underline']">Search page for www.ietf.org website</a>
+      <a :href="MAIL_ARCHIVE_URL" :class="[button, 'border-link no-underline']">Search page for IETF mail list archives</a>
     </p>
   </form>
 </template>
 
 <script setup lang="ts">
 import type { HomeResponse } from '~/types/api'
+import { DOC_SEARCH_PATH, IETF_SEARCH_URL, MAIL_ARCHIVE_URL } from '~/utils/urls'
 
 // A plain GET form to /doc/search/ that works without JavaScript. The server ignores the fields
 // of any "search by" choice other than the selected one. With JavaScript, editing a field also

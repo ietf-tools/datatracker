@@ -22,6 +22,7 @@
 
 <script setup lang="ts">
 import { ToastAction, ToastClose, ToastDescription, ToastProvider, ToastRoot, ToastTitle, ToastViewport } from 'reka-ui'
+import { STATUS_LATEST_PATH } from '~/utils/urls'
 
 // Site status notice. It uses the same endpoint and dismissal storage as Datatracker, so dismissals
 // carry over. It MUST NOT auto-dismiss (WCAG 2.2.1).
@@ -53,7 +54,7 @@ const onOpenChange = (value: boolean) => {
 
 onMounted(async () => {
   try {
-    const latest = await $fetch<Status>('/status/latest.json')
+    const latest = await $fetch<Status>(STATUS_LATEST_PATH)
     if (latest.hasMessage && latest.id !== undefined && !dismissedIds().includes(latest.id)) {
       status.value = latest
       open.value = true

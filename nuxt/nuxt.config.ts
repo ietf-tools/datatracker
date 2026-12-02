@@ -1,5 +1,15 @@
 import process from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
+import {
+  ACCOUNTS_PREFIX,
+  API_PREFIX,
+  DOC_SEARCH_SUGGESTIONS_PATH,
+  FONT_STYLESHEET_URLS,
+  LEGACY_GROUP_MENU_PATH,
+  SHARED_STATIC_PREFIX,
+  STATIC_PREFIX,
+  STATUS_LATEST_PATH
+} from './app/utils/urls'
 
 // Same logic as Datatracker's theme.js (localStorage "theme": auto | light | dark). Runs in <head>
 // before first paint to avoid a theme flash.
@@ -22,16 +32,16 @@ export default defineNuxtConfig({
   nitro: {
     // Dev only. Proxies /api/ to Django, as the Cloudflare Worker does in production.
     devProxy: {
-      '/api/': { target: `${django}/api/`, changeOrigin: true },
-      '/doc/select2search/': { target: `${django}/doc/select2search/`, changeOrigin: true },
-      '/status/latest.json': { target: `${django}/status/latest.json`, changeOrigin: true },
+      [API_PREFIX]: { target: `${django}${API_PREFIX}`, changeOrigin: true },
+      [DOC_SEARCH_SUGGESTIONS_PATH]: { target: `${django}${DOC_SEARCH_SUGGESTIONS_PATH}`, changeOrigin: true },
+      [STATUS_LATEST_PATH]: { target: `${django}${STATUS_LATEST_PATH}`, changeOrigin: true },
       // Django-rendered sign-in pages and their assets. Django rejects a POST whose Origin differs
       // from its Host (CSRF), so the Origin is rewritten to Django's. autoRewrite points redirects
       // back at the Nuxt origin.
-      '/accounts/': { target: `${django}/accounts/`, changeOrigin: true, autoRewrite: true, headers: { Origin: django } },
-      '/group/groupmenu.json': { target: `${django}/group/groupmenu.json`, changeOrigin: true },
-      '/static/': { target: `${django}/static/`, changeOrigin: true },
-      '/_static/': { target: `${django}/_static/`, changeOrigin: true }
+      [ACCOUNTS_PREFIX]: { target: `${django}${ACCOUNTS_PREFIX}`, changeOrigin: true, autoRewrite: true, headers: { Origin: django } },
+      [LEGACY_GROUP_MENU_PATH]: { target: `${django}${LEGACY_GROUP_MENU_PATH}`, changeOrigin: true },
+      [STATIC_PREFIX]: { target: `${django}${STATIC_PREFIX}`, changeOrigin: true },
+      [SHARED_STATIC_PREFIX]: { target: `${django}${SHARED_STATIC_PREFIX}`, changeOrigin: true }
     }
   },
   runtimeConfig: {
@@ -42,10 +52,7 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'en' },
       meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }],
-      link: [
-        { rel: 'stylesheet', href: 'https://static.ietf.org/fonts/inter/import.css' },
-        { rel: 'stylesheet', href: 'https://static.ietf.org/fonts/noto-sans-mono/import.css' }
-      ],
+      link: FONT_STYLESHEET_URLS.map((href) => ({ rel: 'stylesheet', href })),
       script: [{ key: 'theme', innerHTML: themeScript, tagPosition: 'head' }]
     }
   }
