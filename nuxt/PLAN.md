@@ -9,7 +9,8 @@ Django continues to own data and APIs. Nuxt/Vue progressively replaces Django te
 - **Per-route migration.** Django pages are not an SPA, so each route can move independently.
 - **Anonymous server render, personalised client.** SSR output is identical for every user and therefore cacheable. User-specific content loads client-side.
 - **No runtime fallback.** Errors in Nuxt routes are fixed, not masked by falling back to Django. Reverting a route means removing it from the allowlist.
-- **Explicit contracts.** Django exposes hand-written, per-route serializers described by an OpenAPI schema. This prevents accidental data leaks and lets Nuxt generate TypeScript types.
+- **Explicit contracts.** Django exposes hand-written, per-route serializers described by an OpenAPI schema. This prevents accidental data leaks and lets Nuxt generate Zod schemas, from which its TypeScript types are inferred.
+- **Accessible by default; improve on Datatracker where it falls short.** Follow the existing Datatracker UX in general, but not dogmatically: many people find it poor, and it fails WCAG. The new site, including the header, must comply with WCAG, which is the baseline requirement. Where the existing UX is odd or wrong (for example, something marked up as a heading that is not one), fix it rather than reproduce it, and raise it for discussion.
 
 ## Architecture
 
@@ -31,7 +32,7 @@ New endpoints live under `/api/anon/` and `/api/my/`. The `/api/v1/` prefix is r
 
 Nuxt's server render makes at most one data request per route (plus the cached global one) and never forwards user cookies to Django. Client requests are same-origin, so session cookies work. The route-anonymous tier can later move to a blobstore.
 
-**Personalisation.** A non-HttpOnly hint cookie lets the client reserve space for the user menu and show a skeleton instead of a logged-out flash. Each route is audited for user-conditional template logic: role-gated sections, edit controls, CSRF tokens and flash messages.
+**Personalisation.** The client reserves space for the user-specific part of the header and keeps it hidden until per-user data arrives, so there is no layout shift and no logged-out flash. Each route is audited for user-conditional template logic: role-gated sections, edit controls, CSRF tokens and flash messages.
 
 ## Visual parity
 
