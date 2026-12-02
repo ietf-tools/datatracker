@@ -192,3 +192,39 @@ test.describe('site status notice', () => {
     await expect(page.getByTestId('status-7')).toHaveCount(0)
   })
 })
+
+test('no API contract warnings are logged in the browser', async ({ page }) => {
+  const contract: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('[api contract]')) contract.push(message.text())
+  })
+  await ready(page)
+  await page.getByRole('button', { name: 'Groups' }).click()
+  await expect(page.getByRole('link', { name: 'Apps & Realtime' })).toBeVisible()
+  await page.getByRole('link', { name: 'Apps & Realtime' }).focus() // triggers the group lists fetch
+  await expect(page.locator('[data-reka-navigation-menu] .overflow-y-auto').getByRole('link').first()).toBeVisible()
+  expect(contract).toEqual([])
+})
+
+test.describe('signed in as an Area Director (fixture)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/my/header.json', (route) => route.fulfill({ path: 'fixtures/my-header.ad.json' }))
+  })
+
+  test('shows the username, no Sign in button, role items, and a Sign out form with the CSRF token', async ({ page }) => {
+    await ready(page)
+    await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0)
+    const user = page.getByRole('button', { name: 'area.director' })
+    await user.click()
+    await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'AD dashboard' })).toBeVisible()
+    await expect(page.locator('form[action="/accounts/logout/"] input[name=csrfmiddlewaretoken]')).toHaveValue('fixture-csrf-token')
+    expect((await axe(page).analyze()).violations).toEqual([])
+  })
+
+  test('appends per-user items to the Documents menu', async ({ page }) => {
+    await ready(page)
+    await page.getByRole('button', { name: 'Documents' }).click()
+    await expect(page.getByRole('link', { name: 'My tracked docs' })).toBeVisible()
+  })
+})

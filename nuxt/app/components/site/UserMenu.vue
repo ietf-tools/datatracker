@@ -24,6 +24,12 @@ const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu p
     </DropdownMenuTrigger>
     <DropdownMenuPortal>
       <DropdownMenuContent align="end" :side-offset="4" :class="contentClass">
+        <DropdownMenuGroup v-if="signOut">
+          <form ref="formRef" method="post" :action="signOut.action">
+            <input type="hidden" name="csrfmiddlewaretoken" :value="signOut.csrf_token" />
+            <DropdownMenuItem :class="`${itemClass} w-full`" @select="formRef?.submit()">Sign out</DropdownMenuItem>
+          </form>
+        </DropdownMenuGroup>
         <template v-for="child in node.children" :key="child.label">
           <DropdownMenuItem v-if="child.href" as-child>
             <a :href="child.href" :class="itemClass">{{ child.label }}</a>
@@ -42,12 +48,6 @@ const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu p
             </DropdownMenuPortal>
           </DropdownMenuSub>
         </template>
-        <DropdownMenuGroup v-if="signOut">
-          <form ref="formRef" method="post" :action="signOut.action">
-            <input type="hidden" name="csrfmiddlewaretoken" :value="signOut.csrf_token" />
-            <DropdownMenuItem :class="`${itemClass} w-full`" @select="formRef?.submit()">Sign out</DropdownMenuItem>
-          </form>
-        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenuPortal>
   </DropdownMenuRoot>

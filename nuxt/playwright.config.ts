@@ -6,8 +6,8 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   use: {
-    baseURL: 'http://localhost:8001',
+    baseURL: process.env.BASE_URL ?? 'http://localhost:8001',
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined }
   },
-  webServer: { command: 'npm run dev', url: 'http://localhost:8001', reuseExistingServer: true, timeout: 120_000 }
+  webServer: process.env.BASE_URL ? undefined : { command: 'npm run dev', url: 'http://localhost:8001', reuseExistingServer: true, timeout: 120_000 }
 })

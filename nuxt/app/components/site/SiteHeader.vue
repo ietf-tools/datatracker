@@ -10,10 +10,12 @@ const route = useRoute()
 onMounted(load)
 
 const menu = computed<MenuNode[]>(() => mergeMenuItems(site.value?.menu ?? [], mine.value?.items ?? {}))
-const userNode = computed<MenuNode>(() =>
-  mergeMenuItems(site.value ? [site.value.user_menu] : [], mine.value?.items ?? {})[0] ?? { label: 'User' }
+// A signed-in user gets a full replacement User menu (labelled with their username); an anonymous
+// visitor gets the anonymous one from the site data.
+const userNode = computed<MenuNode>(
+  () => mine.value?.user_menu ?? mergeMenuItems(site.value ? [site.value.user_menu] : [], mine.value?.items ?? {})[0] ?? { label: 'User' }
 )
-const userLabel = computed(() => (mine.value?.authenticated && mine.value.username ? mine.value.username : 'User'))
+const userLabel = computed(() => userNode.value.label)
 const signInHref = computed(() => `/accounts/login/?next=${encodeURIComponent(route.fullPath)}`)
 
 // Until the per-user data arrives the user-specific controls keep their space but are hidden, so
