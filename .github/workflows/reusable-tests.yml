@@ -45,6 +45,9 @@ jobs:
         
     - name: Check that the Nuxt API schema is current
       run: |
+        # Only `manage.py check` applies the library patches without reporting an error. The first
+        # manage.py command in the job MUST be this one.
+        ./ietf/manage.py check
         ./ietf/manage.py spectacular --urlconf ietf.api.urls_nuxt --format openapi-json --file nuxt/openapi/schema.json
         git diff --exit-code -- nuxt/openapi/schema.json
 
