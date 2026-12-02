@@ -1,74 +1,26 @@
 import { expect, test, type Page } from '@playwright/test'
-import { DJANGO_ORIGIN_DEFAULT, HOME_PATH, LOGIN_PATH } from '../app/utils/urls'
+import { HOME_PATH, LOGIN_PATH } from '../app/utils/urls'
+import baseline from '../fixtures/django-header.json' with { type: 'json' }
+import { WIDTHS, type Geometry } from './support/header-geometry'
 
 // The Nuxt header MUST match the Django header's size, wrapping and control positions, so nothing
-// shifts when a user moves between Django and Nuxt pages. Requires Django on DJANGO_ORIGIN.
-// Colors are not compared: they may differ where WCAG requires. The footer is not compared.
-const django = process.env.DJANGO_ORIGIN ?? DJANGO_ORIGIN_DEFAULT
-const widths = [320, 400, 576, 768, 800, 960, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1048, 1100, 1200, 1400]
+// shifts when a user moves between Django and Nuxt pages. The Django header is the recorded
+// baseline in fixtures/django-header.json, which `npm run parity:record` regenerates from a running
+// Datatracker. Colors and the footer are not compared.
 const POSITION_TOLERANCE_PX = 1
-
-type Box = { x: number; y: number; w: number; h: number }
-type Geometry = Record<string, Box | null>
-
-const box = (selector: string) => {
-  const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((e) => e.getBoundingClientRect().width > 0)
-  if (!el) return null
-  const r = el.getBoundingClientRect()
-  return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }
-}
-
-const measureDjango = async (page: Page): Promise<Geometry> => {
-  await page.goto(`${django}${HOME_PATH}`, { waitUntil: 'networkidle' })
-  await page.evaluate(() => {
-    // Dev-only content that production Django does not render.
-    document.querySelector<HTMLElement>('.navbar-brand .text-danger')?.remove()
-  })
-  return page.evaluate(() => {
-    const labels = ['Groups', 'Documents', 'Meetings', 'Other', 'User']
-    const links = Object.fromEntries(
-      Array.from(document.querySelectorAll<HTMLElement>('.navbar-nav > .nav-item > .nav-link')).map((a, i) => {
-        const r = a.getBoundingClientRect()
-        return [labels[i]!, r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null]
-      })
-    )
-    const find = (selector: string) => {
-      const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((e) => e.getBoundingClientRect().width > 0)
-      if (!el) return null
-      const r = el.getBoundingClientRect()
-      return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }
-    }
-    return {
-      header: find('nav.navbar'),
-      brand: find('.navbar-brand'),
-      logo: find('.navbar-brand img'),
-      ...links,
-      reportBug: find('nav .d-xl-inline'),
-      signIn: find('nav .btn'),
-      search: find('#navbar-doc-search'),
-      toggler: find('.navbar-toggler'),
-      main: find('main')
-    }
-  })
-}
 
 const measureNuxt = async (page: Page): Promise<Geometry> => {
   await page.goto(HOME_PATH, { waitUntil: 'networkidle' })
   await page.locator('[data-pending]').waitFor({ state: 'detached' })
   return page.evaluate((loginPath) => {
-    const find = (selector: string) => {
-      const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((e) => e.getBoundingClientRect().width > 0)
+    const rectOf = (el?: Element | null) => {
       if (!el) return null
       const r = el.getBoundingClientRect()
-      return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }
+      return r.width ? { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } : null
     }
+    const find = (selector: string) => rectOf(Array.from(document.querySelectorAll(selector)).find((e) => e.getBoundingClientRect().width > 0))
     const trigger = (label: string) =>
-      Array.from(document.querySelectorAll<HTMLElement>('header nav button')).find((b) => b.textContent?.trim() === label && b.getBoundingClientRect().width > 0)
-    const rectOf = (el?: HTMLElement) => {
-      if (!el) return null
-      const r = el.getBoundingClientRect()
-      return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }
-    }
+      Array.from(document.querySelectorAll('header nav button')).find((b) => b.textContent?.trim() === label && b.getBoundingClientRect().width > 0)
     return {
       header: find('header'),
       brand: find('header a[href="/"]'),
@@ -87,13 +39,11 @@ const measureNuxt = async (page: Page): Promise<Geometry> => {
   }, LOGIN_PATH)
 }
 
-for (const width of widths) {
-  test(`header geometry matches Django at ${width}px`, async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width, height: 900 } })
-    const [djangoPage, nuxtPage] = [await context.newPage(), await context.newPage()]
-    const expected = await measureDjango(djangoPage)
-    const actual = await measureNuxt(nuxtPage)
-    await context.close()
+for (const width of WIDTHS) {
+  test(`header geometry matches Django at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const expected = (baseline as unknown as Record<number, Geometry>)[width]!
+    const actual = await measureNuxt(page)
 
     // Same size is the requirement. Compare it exactly.
     expect.soft(actual.header?.h, 'header height').toBeCloseTo(expected.header!.h, 1)
@@ -104,7 +54,7 @@ for (const width of widths) {
     }
 
     // Same controls in the same places.
-    for (const name of ['brand', 'logo', 'Groups', 'Documents', 'Meetings', 'Other', 'User', 'reportBug', 'signIn', 'search', 'toggler'] as const) {
+    for (const name of ['brand', 'logo', 'Groups', 'Documents', 'Meetings', 'Other', 'User', 'reportBug', 'signIn', 'search', 'toggler']) {
       const want = expected[name]
       const got = actual[name]
       expect.soft(Boolean(got), `${name} presence`).toBe(Boolean(want))

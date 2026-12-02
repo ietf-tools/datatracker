@@ -7,13 +7,13 @@
         placeholder="Document search"
         autocomplete="off"
         class="block w-full rounded-md border border-edge-strong bg-surface px-3 py-1.5 leading-normal text-fg"
-        @keydown.enter="(event: KeyboardEvent) => { if (!(event.target as HTMLElement).getAttribute('aria-activedescendant')) { event.preventDefault(); submit() } }" />
+        @keydown.capture="onKeydown" />
     </ComboboxAnchor>
     <ComboboxPortal>
-      <ComboboxContent class="z-30 mt-1 w-(--reka-combobox-trigger-width) rounded-md border border-menu-edge bg-menu py-1 shadow-lg">
+      <ComboboxContent position="popper" side="bottom" align="start" :side-offset="4" class="z-30 w-(--reka-combobox-trigger-width) rounded-md border border-menu-edge bg-menu py-1 shadow-lg">
         <ComboboxViewport class="max-h-96 overflow-y-auto">
           <ComboboxEmpty class="px-3 py-1 text-fg-muted">No results found</ComboboxEmpty>
-          <ComboboxItem v-for="result in results" :key="result.id" :value="result" class="px-3 py-1 text-fg data-[highlighted]:bg-surface-alt">
+          <ComboboxItem v-for="result in results" :key="result.id" :value="result" class="px-3 py-1 text-fg" :class="arrowed ? 'data-[highlighted]:bg-surface-alt' : 'hover:bg-surface-alt'">
             {{ result.text }}
           </ComboboxItem>
         </ComboboxViewport>
@@ -26,16 +26,19 @@
 import { ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxViewport } from 'reka-ui'
 import { DOC_SEARCH_SUGGESTIONS_PATH, docSearchUrl } from '~/utils/urls'
 
-// WAI-ARIA combobox. Fetches suggestions from Django as the user types. Enter with no option
-// highlighted runs the full search.
+// WAI-ARIA combobox. Fetches suggestions from Django as the user types. Reka highlights the first
+// suggestion when the list opens, so Enter selects a suggestion only after an arrow key has moved
+// the highlight. Otherwise Enter runs the full search, as in Django.
 type Result = { id: number; url: string; text: string }
 
 const query = ref('')
 const results = ref<Result[]>([])
 const open = ref(false)
+const arrowed = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 watch(query, (value) => {
+  arrowed.value = false
   clearTimeout(timer)
   const term = value.trim()
   if (term.length < 2) {
@@ -52,6 +55,22 @@ watch(query, (value) => {
     }
   }, 250)
 })
+
+// Runs in the capture phase, so it precedes Reka's own key handling. The first arrow key only
+// reveals the highlight, which Reka has already placed on the first suggestion.
+const onKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!arrowed.value) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    arrowed.value = true
+  } else if (event.key === 'Enter' && !arrowed.value) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    submit()
+  }
+}
 
 const choose = (url: string | undefined) => {
   if (url) {

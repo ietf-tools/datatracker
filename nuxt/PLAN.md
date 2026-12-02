@@ -15,6 +15,7 @@ Django keeps the data model and the APIs. Nuxt renders the pages. Routes move fr
   - Breakpoints match Bootstrap's. A different header height or wrapping would shift the page when a user moves between Django and Nuxt pages.
   - Colors are a custom theme.
 - **Vue single-file components order their blocks `<template>`, `<script setup>`, `<style>`.** The order MUST be the same in every component.
+- **Tests run without Datatracker.** Tests MUST NOT need a running Django. They use mocks and recorded fixtures of Django's responses.
 - **Code is the source of truth.** Markdown, code comments, docstrings and commit messages MUST NOT copy code, constants, values, endpoint paths or response shapes. They MUST refer to the file that defines them. Prose records decisions, reasons and open questions.
 - **Write plainly, for senior developers.** The readers know this subject well. Give them the information. Do not introduce or explain concepts they know, only ones that are abstract beyond senior level. Use short, direct, active sentences with one idea each. Name the file, function, standard or number. Use the accurate technical term. Text MUST NOT use analogies, figurative or vague wording, or filler and intensifiers (*simply, just, essentially, ensure, robust, properly, leverage, note that*). Say why, and do not narrate what the code does or how it changed. Text MUST NOT join two thoughts with a colon, semicolon or em dash. Use a colon only to introduce a list or a value. Do not hedge. If something is uncertain, say exactly what. Use one term per concept. Where a statement is a requirement, use the capitalized keywords of RFC 2119 as clarified by RFC 8174 (MUST, SHOULD, MAY and their negations). This applies to comments, docs and commit messages.
 
@@ -44,7 +45,7 @@ The Nuxt server SHOULD make at most one request per route, plus the global anony
 
 Django and Nuxt pages each render their own header. The header MUST NOT shift when a user moves between them. The Nuxt header MUST have the same size, the same wrapping at every viewport width, and the same controls in the same order and places as the Django header. It MAY deviate only where WCAG requires. Users learn where the controls are, so controls MUST NOT be added, removed or rearranged. Colors MAY differ where WCAG requires.
 
-`nuxt/e2e/parity.e2e.ts` compares the geometry of the two headers at multiple widths. The footer and the page content are not compared. Page content MAY depart from Django to fix UX problems.
+`nuxt/e2e/parity.e2e.ts` compares the geometry of the Nuxt header at multiple widths with a recording of the Django header. The footer and the page content are not compared. Page content MAY depart from Django to fix UX problems.
 
 ## Phases
 

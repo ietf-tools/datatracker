@@ -1,12 +1,30 @@
 import { defineConfig } from '@playwright/test'
 
-// Requires Django on DJANGO_ORIGIN. PLAYWRIGHT_CHROMIUM_EXECUTABLE overrides the Chromium binary.
+// The tests run without a Datatracker. A mock Django serves the fixtures, and a separate Nuxt dev
+// server uses it. PLAYWRIGHT_CHROMIUM_EXECUTABLE overrides the Chromium binary.
+const MOCK_DJANGO_PORT = 8101
+const NUXT_PORT = 8102
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   use: {
-    baseURL: process.env.BASE_URL ?? 'http://localhost:8001',
+    baseURL: `http://localhost:${NUXT_PORT}`,
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined }
   },
-  webServer: process.env.BASE_URL ? undefined : { command: 'npm run dev', url: 'http://localhost:8001', reuseExistingServer: true, timeout: 120_000 }
+  webServer: [
+    {
+      command: 'node e2e/support/mock-django.ts',
+      env: { MOCK_DJANGO_PORT: String(MOCK_DJANGO_PORT) },
+      url: `http://localhost:${MOCK_DJANGO_PORT}/api/anon/v1/_site.json`,
+      reuseExistingServer: true
+    },
+    {
+      command: `npx nuxt dev --port ${NUXT_PORT}`,
+      env: { DJANGO_ORIGIN: `http://localhost:${MOCK_DJANGO_PORT}`, NUXT_IGNORE_LOCK: '1' },
+      url: `http://localhost:${NUXT_PORT}`,
+      reuseExistingServer: true,
+      timeout: 120_000
+    }
+  ]
 })

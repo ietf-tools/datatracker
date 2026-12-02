@@ -13,7 +13,8 @@
     "tokens": "node scripts/build-tokens.ts",
     "tokens:derive": "node scripts/derive-bootstrap.mjs",
     "test:e2e": "playwright test",
-    "api:generate": "openapi-ts"
+    "api:generate": "openapi-ts",
+    "parity:record": "node e2e/support/record-django-geometry.ts"
   },
   "dependencies": {
     "@hey-api/openapi-ts": "0.99.0",

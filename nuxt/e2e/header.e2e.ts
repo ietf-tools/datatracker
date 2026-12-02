@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { API_MY_HEADER_PATH, HOME_PATH, STATUS_LATEST_PATH } from '../app/utils/urls'
+import { API_MY_HEADER_PATH, DOC_SEARCH_PATH, DOC_SEARCH_SUGGESTIONS_PATH, HOME_PATH, STATUS_LATEST_PATH } from '../app/utils/urls'
 
 // The Nuxt DevTools overlay is not part of the site and fails some axe rules.
 const axe = (page: Page) => new AxeBuilder({ page }).exclude('devframes-onboard').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -334,3 +334,51 @@ for (const colorScheme of ['light', 'dark'] as const) {
     for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5)
   })
 }
+
+test.describe('document search suggestions', () => {
+  const suggestions = Array.from({ length: 20 }, (_, i) => ({ id: i, url: `/doc/draft-example-${i}/`, text: `draft-example-${i}` }))
+
+  test.beforeEach(async ({ page }) => {
+    await page.route(`**${DOC_SEARCH_SUGGESTIONS_PATH}**`, (route) => route.fulfill({ json: suggestions }))
+  })
+
+  test('open directly under the search box without scrolling or growing the page', async ({ page }) => {
+    await ready(page)
+    const search = page.getByRole('combobox', { name: 'Document search' })
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight)
+    await search.fill('example')
+    const listbox = page.getByRole('listbox')
+    await expect(listbox).toBeVisible()
+    const input = (await search.boundingBox())!
+    const list = (await listbox.boundingBox())!
+    expect(list.y).toBeGreaterThanOrEqual(input.y + input.height)
+    expect(list.y - (input.y + input.height)).toBeLessThan(16)
+    expect(list.x).toBeCloseTo(input.x, 0)
+    expect(list.width).toBeCloseTo(input.width, 0)
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(pageHeight)
+    await expect(listbox.getByRole('option').first()).toBeInViewport()
+  })
+
+  test('Enter without arrow keys runs the full search, as in Django', async ({ page }) => {
+    await page.route(`**${DOC_SEARCH_PATH}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<title>results</title>' }))
+    await ready(page)
+    const search = page.getByRole('combobox', { name: 'Document search' })
+    await search.fill('example')
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(20)
+    await page.keyboard.press('Enter')
+    await page.waitForURL(`**${DOC_SEARCH_PATH}?name=example*`)
+  })
+
+  test('can be chosen from the keyboard', async ({ page }) => {
+    await page.route('**/doc/draft-example-0/', (route) => route.fulfill({ contentType: 'text/html', body: '<title>draft</title>' }))
+    await ready(page)
+    const search = page.getByRole('combobox', { name: 'Document search' })
+    await search.fill('example')
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(20)
+    await page.keyboard.press('ArrowDown')
+    await expect(search).toHaveAttribute('aria-activedescendant', /.+/)
+    await page.keyboard.press('Enter')
+    await page.waitForURL('**/doc/draft-example-0/')
+  })
+})
