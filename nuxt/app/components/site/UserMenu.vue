@@ -17,7 +17,7 @@ const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu p
 </script>
 
 <template>
-  <DropdownMenuRoot>
+  <DropdownMenuRoot :modal="false">
     <DropdownMenuTrigger class="group flex items-center gap-1 rounded-md p-2 text-nav-fg hover:text-fg">
       {{ label }}
       <svg class="size-3 transition-transform group-data-[state=open]:rotate-180" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4l4 4 4-4" /></svg>

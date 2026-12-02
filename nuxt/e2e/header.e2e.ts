@@ -1,0 +1,149 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+// The Nuxt DevTools overlay is not part of the site and fails some axe rules.
+const axe = (page: Page) => new AxeBuilder({ page }).exclude('devframes-onboard').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+
+const ready = async (page: Page, path = '/') => {
+  await page.goto(path)
+  await page.waitForLoadState('networkidle')
+  // Per-user data has arrived once the user-specific controls are no longer pending.
+  await page.locator('[data-pending]').waitFor({ state: 'detached' })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`${colorScheme} theme`, () => {
+    test.use({ colorScheme })
+
+    test('has no WCAG A/AA violations (menus closed)', async ({ page }) => {
+      await ready(page)
+      expect((await axe(page).analyze()).violations).toEqual([])
+    })
+
+    test('has no WCAG A/AA violations (Groups menu open)', async ({ page }) => {
+      await ready(page)
+      await page.getByRole('button', { name: 'Groups' }).click()
+      await expect(page.getByRole('link', { name: 'Apps & Realtime' })).toBeVisible()
+      expect((await axe(page).analyze()).violations).toEqual([])
+    })
+
+    test('has no WCAG A/AA violations (User menu open)', async ({ page }) => {
+      await ready(page)
+      await page.getByRole('button', { name: 'User' }).click()
+      await expect(page.getByRole('menuitem').first()).toBeVisible()
+      expect((await axe(page).analyze()).violations).toEqual([])
+    })
+  })
+}
+
+test('skip link is the first tab stop, becomes visible, and moves focus to the heading', async ({ page }) => {
+  await ready(page)
+  await page.keyboard.press('Tab')
+  const skip = page.getByRole('link', { name: 'Skip to main content' })
+  await expect(skip).toBeFocused()
+  await expect(skip).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('main h1')).toBeFocused()
+  expect(new URL(page.url()).hash).toBe('')
+})
+
+test('landmarks: one banner, one labelled main nav, main, contentinfo', async ({ page }) => {
+  await ready(page)
+  await expect(page.getByRole('banner')).toHaveCount(1)
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(1)
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page.getByRole('contentinfo')).toHaveCount(1)
+})
+
+test('the header scrolls with the page (not fixed or sticky)', async ({ page }) => {
+  await ready(page)
+  const position = await page.getByRole('banner').evaluate((el) => getComputedStyle(el).position)
+  expect(position).toBe('static')
+})
+
+test('main nav is a disclosure: Enter opens, Tab reaches links, Escape closes and returns focus', async ({ page }) => {
+  await ready(page)
+  const groups = page.getByRole('button', { name: 'Groups' })
+  await groups.focus()
+  await page.keyboard.press('Enter')
+  await expect(groups).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Apps & Realtime' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(groups).toHaveAttribute('aria-expanded', 'false')
+  await expect(groups).toBeFocused()
+})
+
+test('Groups menu previews groups for the focused parent and arrows move between the panes', async ({ page }) => {
+  await ready(page)
+  await page.getByRole('button', { name: 'Groups' }).click()
+  const parent = page.getByRole('link', { name: 'Apps & Realtime' })
+  await parent.focus()
+  const pane = page.locator('[data-reka-navigation-menu] .overflow-y-auto')
+  await expect(pane.getByRole('link').first()).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(pane.getByRole('link').first()).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(parent).toBeFocused()
+})
+
+test('user menu is an ARIA menu opened from a button and closed with Escape', async ({ page }) => {
+  await ready(page)
+  const user = page.getByRole('button', { name: 'User' })
+  await user.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(user).toBeFocused()
+})
+
+test('document search is a combobox that announces suggestions', async ({ page }) => {
+  await ready(page)
+  const search = page.getByRole('combobox', { name: 'Document search' })
+  await search.fill('rfc9000')
+  await expect(search).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('option', { name: 'RFC9000' })).toBeVisible()
+})
+
+test.describe('small screens', () => {
+  test.use({ viewport: { width: 320, height: 640 } })
+
+  test('reflows at 320px with no horizontal scrolling (WCAG 1.4.10)', async ({ page }) => {
+    await ready(page)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+
+  test('menu dialog opens, is labelled, and Escape returns focus to the Menu button', async ({ page }) => {
+    await ready(page)
+    const menu = page.getByRole('button', { name: 'Menu' })
+    await menu.click()
+    await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Documents' }).click()
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Search' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeFocused()
+  })
+
+  test('document search is available', async ({ page }) => {
+    await ready(page)
+    await expect(page.getByRole('combobox', { name: 'Document search' })).toBeVisible()
+  })
+})
+
+test('the server render is identical with and without a session cookie', async ({ request }) => {
+  const anonymous = await (await request.get('/')).text()
+  const withCookie = await (await request.get('/', { headers: { cookie: 'sessionid=not-a-real-session; csrftoken=x' } })).text()
+  // Ignore the per-request id the dev server embeds for its error overlay.
+  const normalise = (html: string) => html.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')
+  expect(normalise(withCookie)).toBe(normalise(anonymous))
+})
+
+test('renders without hydration warnings', async ({ page }) => {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'warning' || message.type() === 'error') problems.push(message.text())
+  })
+  await ready(page)
+  expect(problems.filter((text) => /hydrat/i.test(text))).toEqual([])
+})

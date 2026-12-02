@@ -20,6 +20,7 @@ const signInHref = computed(() => `/accounts/login/?next=${encodeURIComponent(ro
 // nothing shifts and a signed-in user never sees a "Sign in" flash. Without JavaScript they stay
 // visible (see the noscript style below).
 const pending = computed(() => !loaded.value)
+const noscriptMenu = '<noscript><iframe title="Site menu" src="/site-menu" class="h-64 w-full border-0"></iframe></noscript>'
 useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!important}</style>' }] })
 </script>
 
@@ -47,8 +48,7 @@ useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!impo
         </div>
       </div>
     </div>
-    <noscript>
-      <iframe title="Site menu" src="/site-menu" class="h-64 w-full border-0" />
-    </noscript>
+    <!-- Vue cannot hydrate <noscript> children, so it is emitted as static HTML. -->
+    <div v-html="noscriptMenu" />
   </header>
 </template>
