@@ -3,12 +3,17 @@ import tailwindcss from '@tailwindcss/vite'
 import {
   ACCOUNTS_PREFIX,
   API_PREFIX,
+  APPLE_TOUCH_ICON_SRC,
   DOC_SEARCH_SUGGESTIONS_PATH,
+  FAVICON_16_SRC,
+  FAVICON_32_SRC,
   FONT_STYLESHEET_URLS,
   LEGACY_GROUP_MENU_PATH,
+  MASK_ICON_SRC,
   SHARED_STATIC_PREFIX,
   STATIC_PREFIX,
-  STATUS_LATEST_PATH
+  STATUS_LATEST_PATH,
+  WEB_MANIFEST_PATH
 } from './app/utils/urls'
 
 // Same logic as Datatracker's theme.js (localStorage "theme": auto | light | dark). Runs in <head>
@@ -51,8 +56,19 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }],
-      link: FONT_STYLESHEET_URLS.map((href) => ({ rel: 'stylesheet', href })),
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { name: 'theme-color', content: '#ffffff' },
+        { name: 'msapplication-TileColor', content: '#ffffff' }
+      ],
+      link: [
+        ...FONT_STYLESHEET_URLS.map((href) => ({ rel: 'stylesheet' as const, href })),
+        { rel: 'apple-touch-icon', sizes: '180x180', href: APPLE_TOUCH_ICON_SRC },
+        { rel: 'icon', sizes: '32x32', href: FAVICON_32_SRC },
+        { rel: 'icon', sizes: '16x16', href: FAVICON_16_SRC },
+        { rel: 'manifest', href: WEB_MANIFEST_PATH },
+        { rel: 'mask-icon', href: MASK_ICON_SRC, color: '#ffffff' }
+      ],
       script: [{ key: 'theme', innerHTML: themeScript, tagPosition: 'head' }]
     }
   }

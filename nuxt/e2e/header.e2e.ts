@@ -273,3 +273,23 @@ test('header controls meet the WCAG 2.5.8 minimum target size (24 x 24 CSS px) a
     expect(small, `${width}px`).toEqual([])
   }
 })
+
+test('buttons, dropdown controls and menu items show a pointer cursor, as in Django', async ({ page }) => {
+  await ready(page)
+  const cursor = (locator: ReturnType<Page['locator']>) => locator.evaluate((el) => getComputedStyle(el).cursor)
+  expect(await cursor(page.getByRole('button', { name: 'Documents' }))).toBe('pointer')
+  await page.getByRole('button', { name: 'User' }).click()
+  expect(await cursor(page.getByRole('menuitem').first())).toBe('pointer')
+  await page.keyboard.press('Escape')
+  await page.getByRole('combobox', { name: 'Document search' }).fill('rfc9000')
+  expect(await cursor(page.getByRole('option', { name: 'RFC9000' }))).toBe('pointer')
+})
+
+test('declares icons that load', async ({ page, request }) => {
+  await ready(page)
+  const hrefs = await page.locator('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="mask-icon"], link[rel="manifest"]').evaluateAll((links) => links.map((l) => (l as HTMLLinkElement).href))
+  expect(hrefs.length).toBeGreaterThanOrEqual(5)
+  for (const href of hrefs) {
+    expect((await request.get(href)).status(), href).toBe(200)
+  }
+})

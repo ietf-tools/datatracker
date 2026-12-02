@@ -103,3 +103,10 @@ test('reflows at 320px with no horizontal scrolling', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 })
+
+test('the criteria disclosure and selects show a pointer cursor', async ({ page }) => {
+  await open(page)
+  for (const locator of [page.getByText('Additional search criteria'), page.getByRole('combobox', { name: 'Area' }), page.getByRole('button', { name: 'Clear' })]) {
+    expect(await locator.evaluate((el) => getComputedStyle(el).cursor)).toBe('pointer')
+  }
+})

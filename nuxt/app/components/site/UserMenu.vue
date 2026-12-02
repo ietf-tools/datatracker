@@ -49,6 +49,6 @@ const props = defineProps<{
   signOut?: { action: string; csrf_token: string } | null
 }>()
 const formRef = ref<HTMLFormElement | null>(null)
-const itemClass = 'block cursor-default rounded-sm px-4 py-1 text-fg no-underline outline-none data-[highlighted]:bg-surface-alt'
+const itemClass = 'block rounded-sm px-4 py-1 text-fg no-underline outline-none data-[highlighted]:bg-surface-alt'
 const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu py-2 shadow-lg'
 </script>

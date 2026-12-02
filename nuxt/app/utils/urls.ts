@@ -31,6 +31,13 @@ export const IETF_LOGO_WHITE_SRC = '/ietf-logo-white.svg'
 export const IETF_LOGO_NOR_SRC = '/ietf-logo-nor.svg'
 export const IETF_LOGO_NOR_WHITE_SRC = '/ietf-logo-nor-white.svg'
 
+// Icons and manifest served from public/
+export const APPLE_TOUCH_ICON_SRC = '/ietf-logo-nor-180.png'
+export const FAVICON_32_SRC = '/ietf-logo-nor-32.png'
+export const FAVICON_16_SRC = '/ietf-logo-nor-16.png'
+export const MASK_ICON_SRC = '/ietf-logo-nor-mask.svg'
+export const WEB_MANIFEST_PATH = '/site.webmanifest'
+
 // External sites
 export const IETF_URL = 'https://www.ietf.org/'
 export const IETF_SEARCH_URL = 'https://www.ietf.org/search'
