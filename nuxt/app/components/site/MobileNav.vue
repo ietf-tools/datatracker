@@ -1,22 +1,3 @@
-<script setup lang="ts">
-import {
-  AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger,
-  DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DialogTrigger
-} from 'reka-ui'
-import type { MenuNode } from '~/types/menu'
-
-// Below lg, a dialog containing an accordion of the menu tree, including the User menu. Links only.
-const props = defineProps<{
-  menu: MenuNode[]
-  user: MenuNode
-  signOut?: { action: string; csrf_token: string } | null
-}>()
-const open = ref(false)
-const route = useRoute()
-watch(() => route.fullPath, () => (open.value = false))
-const nodes = computed(() => [...props.menu, props.user])
-</script>
-
 <template>
   <DialogRoot v-model:open="open">
     <!-- Same box as Bootstrap's navbar toggler: 56 x 40 px. -->
@@ -55,3 +36,22 @@ const nodes = computed(() => [...props.menu, props.user])
     </DialogPortal>
   </DialogRoot>
 </template>
+
+<script setup lang="ts">
+import {
+  AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger,
+  DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DialogTrigger
+} from 'reka-ui'
+import type { MenuNode } from '~/types/menu'
+
+// Below lg, a dialog containing an accordion of the menu tree, including the User menu. Links only.
+const props = defineProps<{
+  menu: MenuNode[]
+  user: MenuNode
+  signOut?: { action: string; csrf_token: string } | null
+}>()
+const open = ref(false)
+const route = useRoute()
+watch(() => route.fullPath, () => (open.value = false))
+const nodes = computed(() => [...props.menu, props.user])
+</script>

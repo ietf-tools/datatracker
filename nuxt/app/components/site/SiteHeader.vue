@@ -1,31 +1,3 @@
-<script setup lang="ts">
-import type { MenuNode } from '~/types/menu'
-
-// The header MUST NOT be fixed or sticky. A fixed header can obscure focused content (WCAG
-// 2.4.11) and reduces viewport height at high zoom.
-const { data: site } = await useSite()
-const { data: mine, loaded, load } = useMyHeader()
-const route = useRoute()
-
-onMounted(load)
-
-const menu = computed<MenuNode[]>(() => mergeMenuItems(site.value?.menu ?? [], mine.value?.items ?? {}))
-// Signed-in users get a full replacement User menu, labelled with the username. Anonymous
-// visitors get the anonymous menu.
-const userNode = computed<MenuNode>(
-  () => mine.value?.user_menu ?? mergeMenuItems(site.value ? [site.value.user_menu] : [], mine.value?.items ?? {})[0] ?? { label: 'User' }
-)
-const userLabel = computed(() => userNode.value.label)
-// The server-rendered route is safe to use here, because shared caches key responses by URL.
-const signInHref = computed(() => `/accounts/login/?next=${encodeURIComponent(route.fullPath)}`)
-
-// User-specific controls are hidden until per-user data loads. This prevents layout shift and a
-// Sign in flash. The noscript style shows them without JavaScript.
-const pending = computed(() => !loaded.value)
-const noscriptMenu = '<noscript><iframe title="Site menu" src="/site-menu" class="h-64 w-full border-0"></iframe></noscript>'
-useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!important}</style>' }] })
-</script>
-
 <template>
   <!-- Mirrors Bootstrap's navbar (flex, wrap, space-between) so the header has the same size and
        wrapping as the Django header at every width. -->
@@ -63,3 +35,31 @@ useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!impo
     <div v-html="noscriptMenu" />
   </header>
 </template>
+
+<script setup lang="ts">
+import type { MenuNode } from '~/types/menu'
+
+// The header MUST NOT be fixed or sticky. A fixed header can obscure focused content (WCAG
+// 2.4.11) and reduces viewport height at high zoom.
+const { data: site } = await useSite()
+const { data: mine, loaded, load } = useMyHeader()
+const route = useRoute()
+
+onMounted(load)
+
+const menu = computed<MenuNode[]>(() => mergeMenuItems(site.value?.menu ?? [], mine.value?.items ?? {}))
+// Signed-in users get a full replacement User menu, labelled with the username. Anonymous
+// visitors get the anonymous menu.
+const userNode = computed<MenuNode>(
+  () => mine.value?.user_menu ?? mergeMenuItems(site.value ? [site.value.user_menu] : [], mine.value?.items ?? {})[0] ?? { label: 'User' }
+)
+const userLabel = computed(() => userNode.value.label)
+// The server-rendered route is safe to use here, because shared caches key responses by URL.
+const signInHref = computed(() => `/accounts/login/?next=${encodeURIComponent(route.fullPath)}`)
+
+// User-specific controls are hidden until per-user data loads. This prevents layout shift and a
+// Sign in flash. The noscript style shows them without JavaScript.
+const pending = computed(() => !loaded.value)
+const noscriptMenu = '<noscript><iframe title="Site menu" src="/site-menu" class="h-64 w-full border-0"></iframe></noscript>'
+useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!important}</style>' }] })
+</script>

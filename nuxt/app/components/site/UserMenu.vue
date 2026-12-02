@@ -1,21 +1,3 @@
-<script setup lang="ts">
-import {
-  DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal,
-  DropdownMenuRoot, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger
-} from 'reka-ui'
-import type { MenuNode } from '~/types/menu'
-
-// ARIA menu button for account actions, including Sign out.
-const props = defineProps<{
-  node: MenuNode
-  label: string
-  signOut?: { action: string; csrf_token: string } | null
-}>()
-const formRef = ref<HTMLFormElement | null>(null)
-const itemClass = 'block cursor-default rounded-sm px-4 py-1 text-fg no-underline outline-none data-[highlighted]:bg-surface-alt'
-const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu py-2 shadow-lg'
-</script>
-
 <template>
   <!-- Not modal. Modal mode sets aria-hidden on the focusable rest of the page, which axe reports. -->
   <DropdownMenuRoot :modal="false">
@@ -52,3 +34,21 @@ const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu p
     </DropdownMenuPortal>
   </DropdownMenuRoot>
 </template>
+
+<script setup lang="ts">
+import {
+  DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal,
+  DropdownMenuRoot, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger
+} from 'reka-ui'
+import type { MenuNode } from '~/types/menu'
+
+// ARIA menu button for account actions, including Sign out.
+const props = defineProps<{
+  node: MenuNode
+  label: string
+  signOut?: { action: string; csrf_token: string } | null
+}>()
+const formRef = ref<HTMLFormElement | null>(null)
+const itemClass = 'block cursor-default rounded-sm px-4 py-1 text-fg no-underline outline-none data-[highlighted]:bg-surface-alt'
+const contentClass = 'z-30 min-w-56 rounded-md border border-menu-edge bg-menu py-2 shadow-lg'
+</script>

@@ -1,8 +1,3 @@
-<script setup lang="ts">
-const { data: site } = await useSite()
-const footer = computed(() => site.value?.footer)
-</script>
-
 <template>
   <!-- Inline links separated by spaces, as in the Django footer, so wrapping and height match. -->
   <footer class="mt-12 border-t border-edge bg-surface-alt py-12 text-center print:hidden">
@@ -24,3 +19,8 @@ const footer = computed(() => site.value?.footer)
     </div>
   </footer>
 </template>
+
+<script setup lang="ts">
+const { data: site } = await useSite()
+const footer = computed(() => site.value?.footer)
+</script>

@@ -1,18 +1,3 @@
-<script setup lang="ts">
-const { data: home } = await useHome()
-
-useHead({
-  title: 'IETF Datatracker',
-  titleTemplate: null,
-  meta: [
-    {
-      name: 'description',
-      content: 'The IETF Datatracker is the day-to-day front end to the IETF database for people who work on IETF standards.'
-    }
-  ]
-})
-</script>
-
 <template>
   <div class="mx-auto max-w-4xl">
     <section class="py-12 text-center">
@@ -32,3 +17,18 @@ useHead({
     </section>
   </div>
 </template>
+
+<script setup lang="ts">
+const { data: home } = await useHome()
+
+useHead({
+  title: 'IETF Datatracker',
+  titleTemplate: null,
+  meta: [
+    {
+      name: 'description',
+      content: 'The IETF Datatracker is the day-to-day front end to the IETF database for people who work on IETF standards.'
+    }
+  ]
+})
+</script>

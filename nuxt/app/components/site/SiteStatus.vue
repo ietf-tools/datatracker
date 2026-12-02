@@ -1,3 +1,25 @@
+<template>
+  <ToastProvider :duration="Infinity" label="Site status">
+    <ToastRoot
+      v-if="status"
+      :open="open"
+      :data-testid="`status-${status.id}`"
+      class="rounded-md border border-menu-edge bg-menu p-4 text-fg shadow-lg"
+      @update:open="onOpenChange">
+      <ToastTitle class="m-0 font-semibold">{{ status.title }}</ToastTitle>
+      <ToastDescription class="m-0 mt-1">{{ status.body }}</ToastDescription>
+      <p class="m-0 mt-1 text-sm text-fg-muted">{{ status.date }}</p>
+      <div class="mt-2 flex items-center gap-4">
+        <ToastAction as-child alt-text="Read more about this notice">
+          <a :href="status.url">Read more<span class="sr-only"> about {{ status.title }}</span></a>
+        </ToastAction>
+        <ToastClose class="rounded-md border border-edge-strong px-3 py-1">Dismiss</ToastClose>
+      </div>
+    </ToastRoot>
+    <ToastViewport class="fixed right-3 bottom-3 left-3 z-50 m-0 flex list-none sm:left-auto sm:w-96 flex-col gap-2 p-0 outline-none" />
+  </ToastProvider>
+</template>
+
 <script setup lang="ts">
 import { ToastAction, ToastClose, ToastDescription, ToastProvider, ToastRoot, ToastTitle, ToastViewport } from 'reka-ui'
 
@@ -41,25 +63,3 @@ onMounted(async () => {
   }
 })
 </script>
-
-<template>
-  <ToastProvider :duration="Infinity" label="Site status">
-    <ToastRoot
-      v-if="status"
-      :open="open"
-      :data-testid="`status-${status.id}`"
-      class="rounded-md border border-menu-edge bg-menu p-4 text-fg shadow-lg"
-      @update:open="onOpenChange">
-      <ToastTitle class="m-0 font-semibold">{{ status.title }}</ToastTitle>
-      <ToastDescription class="m-0 mt-1">{{ status.body }}</ToastDescription>
-      <p class="m-0 mt-1 text-sm text-fg-muted">{{ status.date }}</p>
-      <div class="mt-2 flex items-center gap-4">
-        <ToastAction as-child alt-text="Read more about this notice">
-          <a :href="status.url">Read more<span class="sr-only"> about {{ status.title }}</span></a>
-        </ToastAction>
-        <ToastClose class="rounded-md border border-edge-strong px-3 py-1">Dismiss</ToastClose>
-      </div>
-    </ToastRoot>
-    <ToastViewport class="fixed right-3 bottom-3 left-3 z-50 m-0 flex list-none sm:left-auto sm:w-96 flex-col gap-2 p-0 outline-none" />
-  </ToastProvider>
-</template>

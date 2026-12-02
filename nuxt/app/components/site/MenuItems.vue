@@ -1,20 +1,3 @@
-<script setup lang="ts">
-import type { MenuNode } from '~/types/menu'
-
-// Renders links and labelled groups recursively. `activate` and `onLinkKeydown` let GroupsPanel
-// observe link focus and hover.
-const props = withDefaults(
-  defineProps<{
-    nodes: MenuNode[]
-    depth?: number
-    activate?: (node: MenuNode) => void
-    onLinkKeydown?: (event: KeyboardEvent) => void
-  }>(),
-  { depth: 0 }
-)
-const labelId = useId()
-</script>
-
 <template>
   <ul class="m-0 list-none p-0">
     <li v-for="(node, index) in nodes" :key="`${index}-${node.label}`">
@@ -41,3 +24,20 @@ const labelId = useId()
     </li>
   </ul>
 </template>
+
+<script setup lang="ts">
+import type { MenuNode } from '~/types/menu'
+
+// Renders links and labelled groups recursively. `activate` and `onLinkKeydown` let GroupsPanel
+// observe link focus and hover.
+const props = withDefaults(
+  defineProps<{
+    nodes: MenuNode[]
+    depth?: number
+    activate?: (node: MenuNode) => void
+    onLinkKeydown?: (event: KeyboardEvent) => void
+  }>(),
+  { depth: 0 }
+)
+const labelId = useId()
+</script>

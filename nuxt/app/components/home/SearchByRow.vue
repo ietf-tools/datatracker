@@ -1,11 +1,3 @@
-<script setup lang="ts">
-// One "search by" choice: a radio button, its label, and the field or fields it applies to. The
-// slot receives the label id (to name the fields) and a function that selects this radio.
-const by = defineModel<string>({ required: true })
-defineProps<{ value: string; label: string }>()
-const id = useId()
-</script>
-
 <template>
   <div class="grid items-center gap-2 sm:grid-cols-3">
     <div class="flex items-center gap-2">
@@ -17,3 +9,11 @@ const id = useId()
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+// One "search by" choice: a radio button, its label, and the field or fields it applies to. The
+// slot receives the label id (to name the fields) and a function that selects this radio.
+const by = defineModel<string>({ required: true })
+defineProps<{ value: string; label: string }>()
+const id = useId()
+</script>

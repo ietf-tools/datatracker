@@ -1,7 +1,3 @@
-<script setup lang="ts">
-useHead({ titleTemplate: (title) => (title ? `${title} - Datatracker` : 'Datatracker') })
-</script>
-
 <template>
   <NuxtLoadingIndicator />
   <NuxtRouteAnnouncer />
@@ -9,3 +5,7 @@ useHead({ titleTemplate: (title) => (title ? `${title} - Datatracker` : 'Datatra
     <NuxtPage />
   </NuxtLayout>
 </template>
+
+<script setup lang="ts">
+useHead({ titleTemplate: (title) => (title ? `${title} - Datatracker` : 'Datatracker') })
+</script>

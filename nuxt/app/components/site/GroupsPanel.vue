@@ -1,3 +1,19 @@
+<template>
+  <!-- The parent list sets the height. The pane fills it and scrolls. There is no viewport cap,
+       because the header is not fixed and the page scrolls. -->
+  <div class="flex">
+    <div ref="listRef" class="min-w-52 shrink-0">
+      <MenuItems :nodes="props.nodes" :activate="activate" :on-link-keydown="onParentKeydown" />
+    </div>
+    <div v-if="activeGroups" class="relative w-72 border-l border-edge">
+      <div ref="paneRef" data-testid="group-pane" class="absolute inset-0 overflow-y-auto" @keydown="onPaneKeydown">
+        <p class="m-0 px-4 pt-1 pb-1 text-sm text-menu-label">{{ active?.label }}</p>
+        <MenuItems :nodes="activeGroups" />
+      </div>
+    </div>
+  </div>
+</template>
+
 <script setup lang="ts">
 import type { MenuNode } from '~/types/menu'
 
@@ -44,19 +60,3 @@ const onPaneKeydown = (event: KeyboardEvent) => {
   }
 }
 </script>
-
-<template>
-  <!-- The parent list sets the height. The pane fills it and scrolls. There is no viewport cap,
-       because the header is not fixed and the page scrolls. -->
-  <div class="flex">
-    <div ref="listRef" class="min-w-52 shrink-0">
-      <MenuItems :nodes="props.nodes" :activate="activate" :on-link-keydown="onParentKeydown" />
-    </div>
-    <div v-if="activeGroups" class="relative w-72 border-l border-edge">
-      <div ref="paneRef" data-testid="group-pane" class="absolute inset-0 overflow-y-auto" @keydown="onPaneKeydown">
-        <p class="m-0 px-4 pt-1 pb-1 text-sm text-menu-label">{{ active?.label }}</p>
-        <MenuItems :nodes="activeGroups" />
-      </div>
-    </div>
-  </div>
-</template>

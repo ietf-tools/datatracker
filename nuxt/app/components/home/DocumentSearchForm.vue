@@ -1,18 +1,3 @@
-<script setup lang="ts">
-import type { HomeResponse } from '~/types/api'
-
-// A plain GET form to /doc/search/ that works without JavaScript. The server ignores the fields
-// of any "search by" choice other than the selected one. With JavaScript, editing a field also
-// selects its radio button.
-defineProps<{ options: HomeResponse }>()
-
-const DEFAULT_BY = 'group'
-const by = ref(DEFAULT_BY)
-const field = 'block w-full rounded-md border border-edge-strong bg-surface px-3 py-1.5 leading-normal text-fg'
-const button = 'rounded-md border px-3 py-1.5 leading-normal'
-const headingId = useId()
-</script>
-
 <template>
   <form method="get" action="/doc/search/" role="search" :aria-labelledby="headingId" @reset="by = DEFAULT_BY">
     <h2 :id="headingId" class="mb-4 text-3xl">IETF Document Search</h2>
@@ -108,3 +93,18 @@ const headingId = useId()
     </p>
   </form>
 </template>
+
+<script setup lang="ts">
+import type { HomeResponse } from '~/types/api'
+
+// A plain GET form to /doc/search/ that works without JavaScript. The server ignores the fields
+// of any "search by" choice other than the selected one. With JavaScript, editing a field also
+// selects its radio button.
+defineProps<{ options: HomeResponse }>()
+
+const DEFAULT_BY = 'group'
+const by = ref(DEFAULT_BY)
+const field = 'block w-full rounded-md border border-edge-strong bg-surface px-3 py-1.5 leading-normal text-fg'
+const button = 'rounded-md border px-3 py-1.5 leading-normal'
+const headingId = useId()
+</script>
