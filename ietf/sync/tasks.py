@@ -3,8 +3,6 @@
 # Celery task definitions
 #
 import datetime
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 import requests
 
 from celery import shared_task
@@ -22,7 +20,6 @@ from ietf.doc.models import (
     RpcAssignmentDocEvent,
     State,
 )
-from ietf.doc.tasks import rebuild_reference_relations_task
 from ietf.doc.utils import add_state_change_event, new_state_change_event, update_action_holders
 from ietf.person.models import Person
 from ietf.utils.mail import send_mail_text
@@ -40,12 +37,7 @@ from ietf.sync.rfcindex import (
     create_std_txt_index,
     rfcindex_is_dirty, mark_rfcindex_as_processed, mark_rfcindex_as_dirty,
 )
-from ietf.sync.utils import (
-    build_from_file_content,
-    expand_rfc_number_range_list,
-    load_rfcs_into_blobdb,
-    rsync_helper,
-)
+from ietf.sync.utils import expand_rfc_number_range_list
 from ietf.utils import log
 
 
@@ -177,29 +169,6 @@ def fix_subseries_docevents_task():
         DocEvent.objects.filter(type="sync_from_rfc_editor", desc=desc).update(
             time=obsoleting_time
         )
-
-
-@shared_task
-def rsync_rfcs_from_rfceditor_task(rfc_numbers: list[int]):
-    log.log(f"Rsyncing rfcs from rfc-editor: {rfc_numbers}")
-    from_file = None
-    with NamedTemporaryFile(mode="w", delete_on_close=False) as fp:
-        fp.write(build_from_file_content(rfc_numbers))
-        fp.close()
-        from_file = Path(fp.name)
-        rsync_helper(
-            [
-                "-a",
-                "--ignore-existing",
-                f"--include-from={from_file}",
-                "--exclude=*",
-                "rsync.rfc-editor.org::rfcs/",
-                f"{settings.RFC_PATH}",
-            ]
-        )
-    load_rfcs_into_blobdb(rfc_numbers)
-
-    rebuild_reference_relations_task.delay([f"rfc{num}" for num in rfc_numbers])
 
 
 @shared_task
