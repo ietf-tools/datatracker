@@ -11,7 +11,7 @@ Django continues to own data and APIs. Nuxt/Vue progressively replaces Django te
 - **No runtime fallback.** Errors in Nuxt routes are fixed, not masked by falling back to Django. Reverting a route means removing it from the allowlist.
 - **Explicit contracts.** Django exposes hand-written, per-route serializers described by an OpenAPI schema. This prevents accidental data leaks and lets Nuxt generate Zod schemas, from which its TypeScript types are inferred.
 - **Accessible by default; improve on Datatracker where it falls short.** Follow the existing Datatracker UX in general, but not dogmatically: many people find it poor, and it fails WCAG. The new site, including the header, must comply with WCAG, which is the baseline requirement. Where the existing UX is odd or wrong (for example, something marked up as a heading that is not one), fix it rather than reproduce it, and raise it for discussion.
-- **Use Tailwind's scales.** Style with Tailwind's default spacing, sizing, type, color and breakpoint scales; avoid arbitrary values (`w-[60px]`, `max-h-[85dvh]`) and ad hoc constants. Add a custom token only where a default cannot do the job, and say why.
+- **Use Tailwind's scales.** Style with Tailwind's default spacing, sizing, type, color and breakpoint scales; avoid arbitrary values (`w-[60px]`, `max-h-[85dvh]`) and ad hoc constants. Add a custom token only where a default cannot do the job, and say why. Current exceptions: the breakpoints match Bootstrap's (a necessity, so the header height does not change, and the page does not reflow, when moving between Django and Nuxt pages), and the colors are a theme (`design/tokens.ts`).
 
 ## Architecture
 
