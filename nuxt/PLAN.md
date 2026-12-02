@@ -42,7 +42,7 @@ The Nuxt server SHOULD make at most one request per route, plus the global anony
 
 ## Visual parity
 
-The header is shared by Django and Nuxt pages, so it MUST NOT shift when a user moves between them. The Nuxt header MUST have the same size, the same wrapping at every viewport width, and the same controls in the same order and places as the Django header. Deviations are allowed only where WCAG requires them. Users rely on muscle memory, so controls MUST NOT be added, removed or rearranged. Colors MAY differ where WCAG requires.
+Django and Nuxt pages each render their own header. The header MUST NOT shift when a user moves between them. The Nuxt header MUST have the same size, the same wrapping at every viewport width, and the same controls in the same order and places as the Django header. It MAY deviate only where WCAG requires. Users learn where the controls are, so controls MUST NOT be added, removed or rearranged. Colors MAY differ where WCAG requires.
 
 `nuxt/e2e/parity.e2e.ts` compares the geometry of the two headers at multiple widths. The footer and the page content are not compared. Page content MAY depart from Django to fix UX problems.
 
