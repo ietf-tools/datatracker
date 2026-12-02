@@ -56,8 +56,8 @@ watch(query, (value) => {
   }, 250)
 })
 
-// Runs in the capture phase, so it precedes Reka's own key handling. The first arrow key only
-// reveals the highlight, which Reka has already placed on the first suggestion.
+// Runs in the capture phase, so it runs before Reka's own keydown listeners. The first arrow key
+// only reveals the highlight, which Reka has already placed on the first suggestion.
 const onKeydown = (event: KeyboardEvent) => {
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (!arrowed.value) {
