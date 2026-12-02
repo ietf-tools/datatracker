@@ -1,7 +1,8 @@
 <template>
-  <div class="flex min-h-screen flex-col font-sans">
+  <div class="flex min-h-screen flex-col">
+    <SkipLink />
     <SiteHeader />
-    <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+    <main id="main" class="mx-auto w-full flex-1 px-3 pt-3">
       <slot />
     </main>
     <SiteFooter />

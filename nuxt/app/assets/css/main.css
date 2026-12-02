@@ -1,6 +1,51 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
-/* Design tokens: tuned to match the Django/Bootstrap look. */
-@theme {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: 1.5;
+    background-color: var(--surface);
+    color: var(--fg);
+  }
+
+  body {
+    margin: 0;
+    font-feature-settings: "calt" off;
+  }
+
+  a {
+    color: var(--link);
+  }
+
+  /* Visible focus indicator on every focusable element (WCAG 2.4.7, 2.4.13). */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Keep focus rings visible when Windows high-contrast / forced colors is on. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media print {
+  .print\:hidden {
+    display: none !important;
+  }
 }
