@@ -51,13 +51,16 @@ The header MUST be fixed to the top of the viewport, as in Django, and the page 
 
 ## Phases
 
-- [ ] **1. Foundation.**
+- [x] **1. Foundation.**
   - [x] Nuxt project and site layout (header, menu, footer, site status)
   - [x] Global anonymous and per-user APIs
   - [x] OpenAPI toolchain
   - [x] Header parity test
 - [ ] **2. Routing.** Build the Worker and its allowlist. Validate it on a non-production test route.
-- [ ] **3. Pilot: homepage.** First production route. Validates the layout, the anonymous and per-user split, and caching.
+- [ ] **3. Pilot: homepage.**
+  - [x] Home page and its API
+  - [ ] Served from Nuxt in production (needs phase 2 and the deployment)
+  - [ ] Cache headers set and verified for the server-rendered page
 - [ ] **4. Cache invalidation.** Purge shared-cache entries when Django data changes, using a Datatracker-specific strategy.
 - [ ] **5. Remaining routes.** Read-only routes first. Forms and POST flows last.
 
