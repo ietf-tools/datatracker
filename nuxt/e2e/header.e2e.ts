@@ -166,3 +166,29 @@ test('survives the WCAG 1.4.12 text spacing overrides without clipping or overfl
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 })
+
+test.describe('site status notice', () => {
+  const notice = { hasMessage: true, id: 7, title: 'Maintenance tonight', body: 'Brief downtime.', url: '/status/maintenance', date: '2026-12-02' }
+
+  test('shows an active notice, does not time out, and stays dismissed', async ({ page }) => {
+    await page.route('**/status/latest.json', (route) => route.fulfill({ json: notice }))
+    await ready(page)
+    const toast = page.getByTestId('status-7')
+    await expect(toast).toBeVisible()
+    await expect(toast.getByRole('link', { name: /Read more/ })).toHaveAttribute('href', '/status/maintenance')
+    await page.waitForTimeout(6000) // longer than Reka's default 5s auto-dismiss
+    await expect(toast).toBeVisible()
+    expect((await axe(page).analyze()).violations).toEqual([])
+    await toast.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(toast).toHaveCount(0)
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByTestId('status-7')).toHaveCount(0)
+  })
+
+  test('shows nothing when there is no notice', async ({ page }) => {
+    await page.route('**/status/latest.json', (route) => route.fulfill({ json: { hasMessage: false } }))
+    await ready(page)
+    await expect(page.getByTestId('status-7')).toHaveCount(0)
+  })
+})

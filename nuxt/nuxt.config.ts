@@ -19,7 +19,8 @@ export default defineNuxtConfig({
     // Dev only: mirror the Cloudflare Worker by sending /api/ to Django.
     devProxy: {
       '/api/': { target: 'http://localhost:8000/api/', changeOrigin: true },
-      '/doc/select2search/': { target: 'http://localhost:8000/doc/select2search/', changeOrigin: true }
+      '/doc/select2search/': { target: 'http://localhost:8000/doc/select2search/', changeOrigin: true },
+      '/status/latest.json': { target: 'http://localhost:8000/status/latest.json', changeOrigin: true }
     }
   },
   runtimeConfig: {
