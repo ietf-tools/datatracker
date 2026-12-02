@@ -24,11 +24,11 @@ Django continues to own data and APIs. Nuxt/Vue progressively replaces Django te
 
 | Tier | Purpose | Example | Caching |
 |---|---|---|---|
-| Global anonymous | Site-wide layout data (menu, footer, site status) | `/api/anon/_site.json` | Long-lived |
-| Route anonymous | Aggregate data for one route, in a single request | `/api/anon/ROUTE.json` | Long-lived, with a purge strategy |
-| Per-user | Name, role-based menu items, bookmarks | Existing per-user APIs where they exist; new ones under `/api/my/...` | Never shared, fetched client-side |
+| Global anonymous | Site-wide layout data (menu, footer, site status) | `/api/anon/v1/_site.json` | Long-lived |
+| Route anonymous | Aggregate data for one route, in a single request | `/api/anon/v1/ROUTE.json` | Long-lived, with a purge strategy |
+| Per-user | Name, role-based menu items, bookmarks | Existing per-user APIs where they exist; new ones under `/api/my/v1/...` | Never shared, fetched client-side |
 
-New endpoints live under `/api/anon/` and `/api/my/`. The `/api/v1/` prefix is reserved by Django's tastypie API and is not used for new APIs.
+New endpoints live under `/api/anon/v1/` and `/api/my/v1/`. The `/api/v1/` prefix is reserved by Django's tastypie API and is not used for new APIs.
 
 Nuxt's server render makes at most one data request per route (plus the cached global one) and never forwards user cookies to Django. Client requests are same-origin, so session cookies work. The route-anonymous tier can later move to a blobstore.
 

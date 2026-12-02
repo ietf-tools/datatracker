@@ -6,9 +6,9 @@
         "description": "Datatracker API"
     },
     "paths": {
-        "/api/anon/_site.json": {
+        "/api/anon/v1/_site.json": {
             "get": {
-                "operationId": "anon__site.json_retrieve",
+                "operationId": "anon_v1__site.json_retrieve",
                 "description": "Menus and footer data that are the same for every visitor, so the response can be cached for everyone.",
                 "tags": [
                     "anon"
@@ -30,9 +30,9 @@
                 }
             }
         },
-        "/api/anon/group-menu.json": {
+        "/api/anon/v1/group-menu.json": {
             "get": {
-                "operationId": "anon_group_menu.json_retrieve",
+                "operationId": "anon_v1_group_menu.json_retrieve",
                 "description": "The groups under each parent in the site menu's Groups menu, keyed by the id of the parent node. The same for every visitor.",
                 "tags": [
                     "anon"
@@ -54,9 +54,9 @@
                 }
             }
         },
-        "/api/my/header.json": {
+        "/api/my/v1/header.json": {
             "get": {
-                "operationId": "my_header.json_retrieve",
+                "operationId": "my_v1_header.json_retrieve",
                 "description": "Menu items and details that depend on who is signed in. Never cached or shared. A visitor who is not signed in gets authenticated=false.",
                 "tags": [
                     "my"

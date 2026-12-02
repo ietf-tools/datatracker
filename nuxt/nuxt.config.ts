@@ -1,3 +1,4 @@
+import process from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
 
 // Same theme logic as Datatracker's theme.js (localStorage key "theme": auto | light | dark),

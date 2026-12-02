@@ -208,7 +208,7 @@ test('no API contract warnings are logged in the browser', async ({ page }) => {
 
 test.describe('signed in as an Area Director (fixture)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.route('**/api/my/header.json', (route) => route.fulfill({ path: 'fixtures/my-header.ad.json' }))
+    await page.route('**/api/my/v1/header.json', (route) => route.fulfill({ path: 'fixtures/my-header.ad.json' }))
   })
 
   test('shows the username, no Sign in button, role items, and a Sign out form with the CSRF token', async ({ page }) => {

@@ -38,14 +38,14 @@ Scope: replace `ietf/templates/base.html` chrome (status banner, navbar, menus, 
 | `messages` | session | Flash messages above page content |
 | `localStorage`: dismissed status ids, `theme` | browser | Status dismissal, dark/light |
 
-Layout shift: personalised items sit inside closed dropdowns, so they cause no shift. Only two top-bar items do: the Sign in button (anonymous only) and the user-menu label width. Nuxt reserves space for that right-hand region and keeps it hidden until `/api/my/header.json` returns, so there is no shift and no logged-out flash.
+Layout shift: personalised items sit inside closed dropdowns, so they cause no shift. Only two top-bar items do: the Sign in button (anonymous only) and the user-menu label width. Nuxt reserves space for that right-hand region and keeps it hidden until `/api/my/v1/header.json` returns, so there is no shift and no logged-out flash.
 
 Dropped in Nuxt (no equivalent needed): `traceparent` meta, analytics hooks (`analytical_*`), SQL debug block, `vite_*` tags, `select2`/jQuery. Left for decision: analytics (§6).
 
 ### Existing APIs we can reuse
 
 - `/group/groupmenu.json`, `/status/latest.json`, `/doc/select2search/document/all/?q=` (document search, anonymous).
-- No existing endpoint returns the current user, their roles or their menu groups. All per-user data below needs new `/api/my/` endpoints.
+- No existing endpoint returns the current user, their roles or their menu groups. All per-user data below needs new `/api/my/v1/` endpoints.
 
 ## 2. Design tokens (measured; Bootstrap 5.3.8 with a custom font)
 
@@ -110,9 +110,9 @@ Fonts: Inter and Noto Sans Mono from `STATIC_IETF_ORG/fonts/*/import.css`, same 
 
 Hand-written serializers, in the OpenAPI schema (drf-spectacular is already mounted at `/api/schema/`).
 
-1. **`GET /api/anon/_site.json`** (global anonymous, long-lived): `{ server_mode, menu: {…}, footer: { version, patch, branch, git_hash, bugreport_email, python_version?, django_version? }, fonts_base_url }`. `menu` is the anonymous tree (labels and URLs from `reverse()`), including group parents and "Other" types. Excludes everything in the per-user table.
-2. **`GET /api/anon/group-menu.json`**: per-parent group lists. Used only inside the Groups dropdown, so it is fetched client-side on demand and is not part of the SSR payload. Wraps or replaces `/group/groupmenu.json` (19 KB, anonymous), which stays for the Django pages.
-3. **`GET /api/my/header.json`** (per-user, never cached, 401 or `{authenticated: false}` for anonymous): `{ authenticated, username, display_name, person_name, roles: […], tracked_docs_url, docman_groups, review_groups, nomcoms, matman_groups, can_request_interim, ad_dashboard_key, csrf_token? }`. One aggregate request, not ten.
+1. **`GET /api/anon/v1/_site.json`** (global anonymous, long-lived): `{ server_mode, menu: {…}, footer: { version, patch, branch, git_hash, bugreport_email, python_version?, django_version? }, fonts_base_url }`. `menu` is the anonymous tree (labels and URLs from `reverse()`), including group parents and "Other" types. Excludes everything in the per-user table.
+2. **`GET /api/anon/v1/group-menu.json`**: per-parent group lists. Used only inside the Groups dropdown, so it is fetched client-side on demand and is not part of the SSR payload. Wraps or replaces `/group/groupmenu.json` (19 KB, anonymous), which stays for the Django pages.
+3. **`GET /api/my/v1/header.json`** (per-user, never cached, 401 or `{authenticated: false}` for anonymous): `{ authenticated, username, display_name, person_name, roles: […], tracked_docs_url, docman_groups, review_groups, nomcoms, matman_groups, can_request_interim, ad_dashboard_key, csrf_token? }`. One aggregate request, not ten.
 4. Reuse `/status/latest.json` and `/doc/select2search/...` unchanged.
 
 Tests: per-endpoint contract tests plus an assertion that anonymous endpoints contain no user-dependent data (same response with and without a session cookie).
@@ -124,7 +124,7 @@ Tests: per-endpoint contract tests plus an assertion that anonymous endpoints co
 - Composables: `useSite()` (SSR, from `_site.json`), `useMyHeader()` (client-only fetch), theme.
 - Icons: replace `bootstrap-icons` (`bi-bug`) with inline SVG or an Iconify subset.
 - No-JS fallback: a `<noscript>` iframe pointing at a Nuxt-rendered route that lists all menu links (decision 3). Open proposal: an inline `<noscript>` list instead, as Red does; group parents already link to server-rendered Django pages (`/wg/`, `/rg/`, `/program/`), so the client-fetched group lists would not be needed.
-- Menu rendering is driven by data: the tree from `_site.json`; per-user items from `/api/my/header.json`, appended to the `children` of the node with the matching `id`.
+- Menu rendering is driven by data: the tree from `_site.json`; per-user items from `/api/my/v1/header.json`, appended to the `children` of the node with the matching `id`.
 - Menu node (recursive, rendered to a limited depth; WCAG/ARIA terms): `MenuNode = { label: string; href?: string; children?: MenuNode[]; id?: string }`. Section labels are nodes with `children`, rendered as labelled groups, not headings. Dividers are dropped. Per-user API returns `{ [id]: MenuNode[] }`.
 
 ## 5. Phases
@@ -132,7 +132,7 @@ Tests: per-endpoint contract tests plus an assertion that anonymous endpoints co
 1. Tokens: breakpoints, colors, spacing in `@theme`; dark mode mechanism; fonts.
 2. `_site.json` and `group-menu.json` endpoints with schema and tests.
 3. Static header and footer rendered from `useSite()`, anonymous view only. Visual diff against Django at the six widths, both schemes.
-4. `/api/my/header.json` and the personalised parts (user menu, role items, Sign in button).
+4. `/api/my/v1/header.json` and the personalised parts (user menu, role items, Sign in button).
 5. Mobile collapse, document search, status banner.
 6. Visual-diff and accessibility pass (keyboard navigation, focus, skip link).
 
@@ -148,7 +148,7 @@ Tests: per-endpoint contract tests plus an assertion that anonymous endpoints co
 8. Non-production tint and `δ`: dropped.
 9. Logos: own copies in `nuxt/public/`.
 10. Mobile nav: Reka `Dialog` with `Accordion`, as in Red (`~/Code/red/website/app/components/HeaderNavMobile.vue`). Keep it links-only; Red needed custom arrow-key handling because of nested radio/checkbox groups.
-11. Sign out: a plain `<form method="post">` to Django's logout URL with the CSRF token from `/api/my/header.json`.
+11. Sign out: a plain `<form method="post">` to Django's logout URL with the CSRF token from `/api/my/v1/header.json`.
 12. Header is not fixed or sticky (accessibility).
 
 ### Analytics notes (from the production homepage)

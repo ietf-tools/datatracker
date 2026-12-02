@@ -1,6 +1,7 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
 """Tests for the site header APIs: anonymous site and group menu data, per-user menu data"""
 
+from urllib.parse import quote
 import json
 
 from django.db import connection
@@ -60,7 +61,7 @@ class HeaderApiTestCase(TestCase):
 
 
 class SiteApiTests(HeaderApiTestCase):
-    url = "/api/anon/_site.json"
+    url = "/api/anon/v1/_site.json"
 
     def setUp(self):
         super().setUp()
@@ -151,15 +152,15 @@ class SiteApiTests(HeaderApiTestCase):
             import yaml
 
             schema = yaml.safe_load(r.content)
-        self.assertIn("/api/anon/_site.json", schema["paths"])
-        self.assertIn("/api/anon/group-menu.json", schema["paths"])
-        self.assertIn("/api/my/header.json", schema["paths"])
+        self.assertIn("/api/anon/v1/_site.json", schema["paths"])
+        self.assertIn("/api/anon/v1/group-menu.json", schema["paths"])
+        self.assertIn("/api/my/v1/header.json", schema["paths"])
         for name in ("MenuNode", "SiteResponse", "MyHeaderResponse"):
             self.assertIn(name, schema["components"]["schemas"])
 
 
 class GroupMenuApiTests(HeaderApiTestCase):
-    url = "/api/anon/group-menu.json"
+    url = "/api/anon/v1/group-menu.json"
 
     def setUp(self):
         super().setUp()
@@ -195,7 +196,7 @@ class GroupMenuApiTests(HeaderApiTestCase):
         self.assertEqual(first["children"][0]["label"], "iab — Internet Architecture Board")
 
     def test_keys_match_site_menu_ids(self):
-        site_ids = node_ids(self.client.get("/api/anon/_site.json").json()["menu"])
+        site_ids = node_ids(self.client.get("/api/anon/v1/_site.json").json()["menu"])
         for key in self.client.get(self.url).json():
             self.assertIn(key, site_ids)
 
@@ -213,7 +214,7 @@ class GroupMenuApiTests(HeaderApiTestCase):
 
 
 class MyHeaderApiTests(HeaderApiTestCase):
-    url = "/api/my/header.json"
+    url = "/api/my/v1/header.json"
 
     def setUp(self):
         super().setUp()
@@ -286,7 +287,7 @@ class MyHeaderApiTests(HeaderApiTestCase):
         self.assertEqual(data["user_menu"]["label"], data["username"])
 
     def test_item_ids_exist_in_site_menu(self):
-        site_ids = node_ids(self.client.get("/api/anon/_site.json").json()["menu"])
+        site_ids = node_ids(self.client.get("/api/anon/v1/_site.json").json()["menu"])
         self.login(self.person_with_role("secr", group__acronym="secretariat"))
         _, data = self.get()
         for key in data["items"]:
@@ -304,7 +305,8 @@ class MyHeaderApiTests(HeaderApiTestCase):
             [n["label"] for n in ad_menu["children"]],
             ["My docs", "Next telechat", "Discusses", "Milestone review", "Last Call docs"],
         )
-        self.assertIn(person.full_name_as_key(), ad_menu["children"][0]["href"])
+        # The href is URL-encoded; the random test person may have a non-ASCII name
+        self.assertIn(quote(person.full_name_as_key()), ad_menu["children"][0]["href"])
         self.assertNotIn("IETF secretariat", labels([data["user_menu"]]))
 
     def test_secretariat(self):

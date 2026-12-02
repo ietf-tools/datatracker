@@ -55,8 +55,8 @@ export const zSiteResponse = z.object({
     footer: zFooter
 });
 
-export const zAnonSiteJsonRetrieveResponse = zSiteResponse;
+export const zAnonV1SiteJsonRetrieveResponse = zSiteResponse;
 
-export const zAnonGroupMenuJsonRetrieveResponse = zGroupMenuResponse;
+export const zAnonV1GroupMenuJsonRetrieveResponse = zGroupMenuResponse;
 
-export const zMyHeaderJsonRetrieveResponse = zMyHeaderResponse;
+export const zMyV1HeaderJsonRetrieveResponse = zMyHeaderResponse;

@@ -9,7 +9,7 @@ export const anonUrl = (path: string): string => (import.meta.server ? `${useRun
 
 export const useSite = () =>
   useAsyncData('site', async () => {
-    const path = '/api/anon/_site.json'
+    const path = '/api/anon/v1/_site.json'
     return validateContract(zSiteResponse, await $fetch<unknown>(anonUrl(path)), path) as SiteResponse
   })
 
@@ -18,7 +18,7 @@ export const useGroupMenu = () => {
   const data = useState<GroupMenuResponse | null>('group-menu', () => null)
   const load = async () => {
     if (!data.value) {
-      const path = '/api/anon/group-menu.json'
+      const path = '/api/anon/v1/group-menu.json'
       data.value = validateContract(zGroupMenuResponse, await $fetch<unknown>(path), path) as GroupMenuResponse
     }
   }
@@ -31,7 +31,7 @@ export const useMyHeader = () => {
   const loaded = useState('my-header-loaded', () => false)
   const load = async () => {
     try {
-      const path = '/api/my/header.json'
+      const path = '/api/my/v1/header.json'
       data.value = validateContract(zMyHeaderResponse, await $fetch<unknown>(path), path) as MyHeaderResponse
     } catch (error) {
       console.error('Could not load per-user header data', error)

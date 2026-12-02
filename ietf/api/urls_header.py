@@ -13,13 +13,13 @@ from django.urls import include, path
 from ietf.api import views_header
 
 header_patterns = [
-    path("anon/_site.json", views_header.SiteView.as_view(), name="ietf.api.header.site"),
+    path("anon/v1/_site.json", views_header.SiteView.as_view(), name="ietf.api.header.site"),
     path(
-        "anon/group-menu.json",
+        "anon/v1/group-menu.json",
         views_header.GroupMenuView.as_view(),
         name="ietf.api.header.group-menu",
     ),
-    path("my/header.json", views_header.MyHeaderView.as_view(), name="ietf.api.header.my"),
+    path("my/v1/header.json", views_header.MyHeaderView.as_view(), name="ietf.api.header.my"),
 ]
 
 urlpatterns = [path("api/", include(header_patterns))]
