@@ -971,7 +971,7 @@ IDSUBMIT_IDNITS3_OFFLINE = False
 # Seconds to allow an idnits3 run before giving up on it
 IDSUBMIT_IDNITS3_TIMEOUT = 300
 SUBMIT_PYANG_COMMAND = 'pyang --verbose --ietf -p {libs} {model}'
-SUBMIT_YANGLINT_COMMAND = 'yanglint --verbose -p {tmplib} -p {rfclib} -p {draftlib} -p {ianalib} -p {cataloglib} {model} -i'
+SUBMIT_YANGLINT_COMMAND = 'yanglint --verbose -D -p {tmplib} -p {rfclib} -p {draftlib} -p {ianalib} -p {cataloglib} {model} -i'
 
 SUBMIT_YANG_CATALOG_MODULEARG = "modules[]={module}"
 SUBMIT_YANG_CATALOG_IMPACT_URL = "https://www.yangcatalog.org/yang-search/impact_analysis.php?{moduleargs}&recurse=0&rfcs=1&show_subm=1&show_dir=both"
@@ -990,6 +990,12 @@ IDSUBMIT_CHECKER_CLASSES = (
 
 # Max time to allow for validation before a submission is subject to cancellation
 IDSUBMIT_MAX_VALIDATION_TIME = datetime.timedelta(minutes=20)
+
+# Time limits for the Celery tasks that validate an uploaded submission. The soft limit cancels
+# the submission; the hard limit kills the worker child if the soft limit does not take effect. Both sit below IDSUBMIT_MAX_VALIDATION_TIME so a timed-out
+# submission is cancelled before cancel_stale_submissions would sweep it.
+IDSUBMIT_TASK_SOFT_TIME_LIMIT = 840
+IDSUBMIT_TASK_TIME_LIMIT = 900
 
 # Age at which a submission expires if not posted
 IDSUBMIT_EXPIRATION_AGE = datetime.timedelta(days=14)
@@ -1044,7 +1050,7 @@ MEETING_DOC_LOCAL_HREFS = {
     "chatlog": "/meeting/{meeting.number}/materials/{doc.name}-{doc.rev}",
     "polls": "/meeting/{meeting.number}/materials/{doc.name}-{doc.rev}",
     "recording": "{doc.external_url}",
-    "bluesheets": "https://www.ietf.org/proceedings/{meeting.number}/bluesheets/{doc.uploaded_filename}",
+    "bluesheets": "/meeting/{meeting.number}/materials/{doc.name}-{doc.rev}",
     "procmaterials": "/meeting/{meeting.number}/materials/{doc.name}-{doc.rev}",
 }
 
@@ -1066,7 +1072,8 @@ MEETING_DOC_OLD_HREFS = {
     "narrativeminutes" : "/meeting/{meeting.number}/materials/{doc.name}",
     "slides": "/meeting/{meeting.number}/materials/{doc.name}",
     "recording": "{doc.external_url}",
-    "bluesheets": "https://www.ietf.org/proceedings/{meeting.number}/bluesheets/{doc.uploaded_filename}",
+    "bluesheets": "/meeting/{meeting.number}/materials/{doc.name}",
+    "procmaterials": "/meeting/{meeting.number}/materials/{doc.name}",
 }
 
 # For http references to documents without a version number (that is, to the current version at the time of reference)
@@ -1076,7 +1083,7 @@ MEETING_DOC_GREFS = {
     "narrativeminutes": "/meeting/{meeting.number}/materials/{doc.name}",
     "slides": "/meeting/{meeting.number}/materials/{doc.name}",
     "recording": "{doc.external_url}",
-    "bluesheets": "https://www.ietf.org/proceedings/{meeting.number}/bluesheets/{doc.uploaded_filename}",
+    "bluesheets": "/meeting/{meeting.number}/materials/{doc.name}",
     "procmaterials": "/meeting/{meeting.number}/materials/{doc.name}",
 }
 
@@ -1313,7 +1320,6 @@ STATS_TIMELINE_CACHE_TIMEOUT = 86400
 
 UTILS_MEETING_CONFERENCE_DOMAINS = ['webex.com', 'zoom.us', 'jitsi.org', 'meetecho.com', 'gather.town', ]
 UTILS_TEST_RANDOM_STATE_FILE = '.factoryboy_random_state'
-UTILS_APIKEY_GUI_LOGIN_LIMIT_DAYS = 30
 
 
 # Default timeout for HTTP requests via the requests library
@@ -1357,7 +1363,7 @@ CELERY_TASK_ROUTES = {
 MEETECHO_ONSITE_TOOL_URL = "https://meetings.conf.meetecho.com/onsite{session.meeting.number}/?session={session.pk}"
 MEETECHO_VIDEO_STREAM_URL = "https://meetings.conf.meetecho.com/ietf{session.meeting.number}/?session={session.pk}"
 MEETECHO_AUDIO_STREAM_URL = "https://mp3.conf.meetecho.com/ietf{session.meeting.number}/{session.pk}.m3u"
-MEETECHO_SESSION_RECORDING_URL = "https://meetecho-player.ietf.org/playout/?session={session_label}"
+MEETECHO_SESSION_RECORDING_URL = "https://meetecho-meetings.ietf.org/recordings/{session_label}"
 
 # Errata system api configuration
 # settings should provide

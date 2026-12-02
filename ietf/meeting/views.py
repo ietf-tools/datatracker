@@ -12,12 +12,10 @@ import os
 import pytz
 import re
 import tarfile
-import tempfile
 
 from calendar import timegm
 from collections import OrderedDict, Counter, deque, defaultdict, namedtuple
 from functools import partialmethod
-import jsonschema
 from icalendar import Calendar, Event
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit, urlunsplit, urlparse
@@ -44,8 +42,6 @@ from django.http import (
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
-from django.core.validators import URLValidator
 from django.urls import reverse, reverse_lazy, NoReverseMatch
 from django.db.models import F, Prefetch, Q
 from django.forms.models import modelform_factory, inlineformset_factory
@@ -53,8 +49,9 @@ from django.template import TemplateDoesNotExist
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.encoding import force_str
+from django.utils.functional import SimpleLazyObject
 from django.views.decorators.cache import cache_page
-from django.views.decorators.csrf import ensure_csrf_cookie, csrf_exempt
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import RedirectView
 from rest_framework.status import HTTP_404_NOT_FOUND
 
@@ -74,7 +71,7 @@ from ietf.group.utils import (
     can_manage_some_groups,
     can_manage_group,
 )
-from ietf.person.models import Person, User
+from ietf.person.models import Person
 from ietf.ietfauth.utils import role_required, has_role, user_is_person
 from ietf.mailtrigger.utils import gather_address_lists
 from ietf.meeting.models import (
@@ -87,6 +84,7 @@ from ietf.meeting.models import (
     TimeSlot,
     SlideSubmission,
     Attended,
+    ProceedingsMaterial,
 )
 from ietf.blobdb.models import ResolvedMaterial
 from ietf.blobdb.storage import BlobdbStorage, BlobFile
@@ -192,11 +190,8 @@ from ietf.meeting.utils import (
     post_process,
     create_recording,
     delete_recording,
-    generate_bluesheet,
     bluesheet_data,
     save_bluesheet,
-    save_session_json_doc,
-    save_session_video_url,
 )
 from ietf.message.utils import infer_message
 from ietf.name.models import (
@@ -205,8 +200,8 @@ from ietf.name.models import (
     CountryName,
 )
 from ietf.utils import markdown
-from ietf.utils.decorators import require_api_key
 from ietf.utils.hedgedoc import Note, NoteError
+from ietf.utils.http import is_safe_next_url
 from ietf.utils.meetecho import MeetechoAPIError, SlidesManager
 from ietf.utils.log import assertion, log
 from ietf.utils.mail import send_mail_message, send_mail_text
@@ -374,6 +369,26 @@ def _get_materials_doc(name, meeting=None):
     raise Document.DoesNotExist
 
 
+# Content-Type that materials_document() sends for a file, by extension.
+# A file with any other extension is sent as a download.
+MATERIALS_CONTENT_TYPES = {
+    ".txt": "text/plain",
+    ".md": "text/plain",  # or text/markdown or rendered HTML, depending on Accept
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".json": "application/json",
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+
 @cache_page(1 * 60)
 def materials_document(request, document, num=None, ext=None):
     """Materials document view
@@ -414,10 +429,22 @@ def materials_document(request, document, num=None, ext=None):
     old_proceedings_format = meeting.number.isdigit() and int(meeting.number) <= 96
     if settings.MEETING_MATERIALS_SERVE_LOCALLY or old_proceedings_format:
         bytes = filename.read_bytes()
-        mtype, chset = get_mime_type(bytes)  # chset does not consider entire file!
-        content_type = "%s; charset=%s" % (mtype, chset)
+        # The type comes from the extension. The content is only used to guess the
+        # charset of text.
+        suffix = filename.suffix.lower()
+        mtype = MATERIALS_CONTENT_TYPES.get(suffix)
+        if mtype is None:
+            response = HttpResponse(bytes, content_type="application/octet-stream")
+            response["Content-Disposition"] = f'attachment; filename="{filename.name}"'
+            return response
+        if mtype.startswith("text/") or mtype == "application/json":
+            _, chset = get_mime_type(bytes)  # chset does not consider entire file!
+            content_type = "%s; charset=%s" % (mtype, chset)
+        else:
+            content_type = mtype
+        stored_html = mtype == "text/html"
 
-        if filename.suffix == ".md" and mtype == "text/plain":
+        if suffix == ".md":
             sorted_accept = sort_accept_tuple(request.META.get("HTTP_ACCEPT"))
             for atype in sorted_accept:
                 if atype[0] == "text/markdown":
@@ -429,7 +456,7 @@ def materials_document(request, document, num=None, ext=None):
                         md_src = bytes.decode(
                             "utf-8" if chset in ["ascii", "us-ascii"] else chset
                         )
-                    except UnicodeDecodeError:
+                    except (UnicodeDecodeError, LookupError):
                         # latin-1, aka iso8859-1, accepts all 8-bit code points
                         md_src = bytes.decode("latin-1")
                     content = markdown.markdown(md_src)  # a string
@@ -448,6 +475,10 @@ def materials_document(request, document, num=None, ext=None):
 
         response = HttpResponse(bytes, content_type=content_type)
         response["Content-Disposition"] = f'inline; filename="{filename.name}"'
+        if stored_html:
+            # An uploaded HTML file is cleaned when it is saved. This also stops
+            # scripts in a file that was saved before that cleaning existed.
+            response["Content-Security-Policy"] = "sandbox"
         return response
     else:
         return HttpResponseRedirect(redirect_to=doc.get_href(meeting=meeting))
@@ -1693,8 +1724,9 @@ def edit_schedule_properties(request, num, owner, name):
         form = SchedulePropertiesForm(meeting, instance=Schedule.objects.get(pk=schedule.pk), data=request.POST)
         if form.is_valid():
             form.save()
-            if request.GET.get('next'):
-                return HttpResponseRedirect(request.GET.get('next'))
+            next_url = request.GET.get("next")
+            if is_safe_next_url(next_url, {"ietf.meeting.views.list_schedules"}):
+                return HttpResponseRedirect(next_url)
             return redirect('ietf.meeting.views.edit_meeting_schedule', num=num, owner=owner, name=form.instance.name)
     else:
         form = SchedulePropertiesForm(meeting, instance=schedule)
@@ -1952,9 +1984,11 @@ def generate_agenda_data(num=None, force_refresh=False):
         if is_current_meeting
         else settings.AGENDA_CACHE_TIMEOUT_DEFAULT
     )
-    cache_format = "1"  # bump this on backward-incompatible data format changes
+    # bump this to force a cache rebuild
+    # (e.g., on a backward-incompatible data format change)
+    cache_version = "2"
 
-    cache_key = f"generate_agenda_data:{meeting.number}:v{cache_format}"
+    cache_key = f"generate_agenda_data:{meeting.number}:v{cache_version}"
     if not force_refresh:
         cached_value = cache.get(cache_key)
         if cached_value is not None:
@@ -2107,6 +2141,7 @@ def agenda_extract_schedule(item):
             "chatArchive" : item.session.chat_archive_url(),
             "recordings": list(map(agenda_extract_recording, item.session.recordings())),
             "videoStream": item.session.video_stream_url() or "",
+            "sessionRecording": item.session.session_recording_url() or "",
             "audioStream": item.session.audio_stream_url() or "",
             "webex": item.timeslot.location.webex_url() if item.timeslot.location else "",
             "onsiteTool": item.session.onsite_tool_url() or "",
@@ -2372,20 +2407,30 @@ def session_draft_pdf(request, num, acronym):
     return HttpResponse(pdf_contents, content_type="application/pdf")
 
 def ical_session_status(assignment):
-    if assignment.session.current_status == 'canceled':
+    if assignment.session.current_status in ('canceled', 'resched'):
         return "CANCELLED"
-    elif assignment.session.current_status == 'resched':
-        t = "RESCHEDULED"
-        if assignment.session.tombstone_for_id is not None:
-            other_assignment = SchedTimeSessAssignment.objects.filter(schedule=assignment.schedule_id, session=assignment.session.tombstone_for_id).first()
-            if other_assignment:
-                t = "RESCHEDULED TO {}-{}".format(
-                    other_assignment.timeslot.time.strftime("%A %H:%M").upper(),
-                    other_assignment.timeslot.end_time().strftime("%H:%M")
-                )
-        return t
     else:
         return "CONFIRMED"
+
+
+# Marks the vacated slot in the event title
+RESCHEDULED_SUMMARY_PREFIX = "Rescheduled: "
+
+
+def ical_rescheduled_note(assignment):
+    if getattr(assignment.session, "current_status", None) != 'resched':
+        return None
+    note = "Rescheduled"
+    if assignment.session.tombstone_for_id is not None:
+        other_assignment = SchedTimeSessAssignment.objects.filter(schedule=assignment.schedule_id, session=assignment.session.tombstone_for_id).first()
+        if other_assignment:
+            meeting_tz = assignment.schedule.meeting.tz()
+            note = "Rescheduled to {}-{} ({})".format(
+                other_assignment.timeslot.time.astimezone(meeting_tz).strftime("%A %H:%M"),
+                other_assignment.timeslot.end_time().astimezone(meeting_tz).strftime("%H:%M"),
+                assignment.schedule.meeting.time_zone,
+            )
+    return note
 
 
 def render_icalendar_precomp(agenda_data):
@@ -2424,26 +2469,33 @@ def generate_agenda_ical_precomp(agenda_data):
         if item["note"]:
             summary += f" ({item["note"]})"
 
+        if item["status"] == "resched":
+            summary = f"{RESCHEDULED_SUMMARY_PREFIX}{summary}"
+
         event.add("summary", summary)
 
         if item["room"]:
             event.add("location", item["room"])  # room name
 
+        # RFC 5545 allows only TENTATIVE, CONFIRMED or CANCELLED on a VEVENT, so the
+        # vacated slot of a rescheduled session has to be CANCELLED for calendars to drop it
+        rescheduled_note = None
         if item["status"] == "canceled":
             status = "CANCELLED"
         elif item["status"] == "resched":
+            status = "CANCELLED"
             resched_to = item["rescheduledTo"]
-            if resched_to is None:
-                status = "RESCHEDULED"
+            if not resched_to:
+                rescheduled_note = "Rescheduled"
             else:
                 resched_start = datetime.datetime.fromisoformat(
                     resched_to["startDateTime"]
-                )
+                ).astimezone(pytz.timezone(meeting_data["timezone"]))
                 dur = datetime.timedelta(seconds=resched_to["duration"])
                 resched_end = resched_start + dur
-                formatted_start = resched_start.strftime("%A %H:%M").upper()
+                formatted_start = resched_start.strftime("%A %H:%M")
                 formatted_end = resched_end.strftime("%H:%M")
-                status = f"RESCHEDULED TO {formatted_start}-{formatted_end}"
+                rescheduled_note = f"Rescheduled to {formatted_start}-{formatted_end} ({meeting_data["timezone"]})"
         else:
             status = "CONFIRMED"
         event.add("status", status)
@@ -2460,6 +2512,9 @@ def generate_agenda_ical_precomp(agenda_data):
         event.add("dtstamp", datetime.datetime.fromisoformat(item["slotModified"]))
 
         description_parts = [item["slotName"]]
+
+        if rescheduled_note:
+            description_parts.append(rescheduled_note)
 
         if item["note"]:
             description_parts.append(f"Note: {item["note"]}")
@@ -2538,6 +2593,9 @@ def generate_agenda_ical(schedule, assignments):
         if item.session.agenda_note:
             summary += f" ({item.session.agenda_note})"
 
+        if getattr(item.session, "current_status", None) == "resched":
+            summary = f"{RESCHEDULED_SUMMARY_PREFIX}{summary}"
+
         event.add("summary", summary)
 
         if item.timeslot.show_location and item.timeslot.get_location():
@@ -2559,6 +2617,10 @@ def generate_agenda_ical(schedule, assignments):
         event.add("dtstamp", dtstamp)
 
         description_parts = [item.timeslot.name]
+
+        rescheduled_note = ical_rescheduled_note(item)
+        if rescheduled_note:
+            description_parts.append(rescheduled_note)
 
         if item.session.agenda_note:
             description_parts.append(f"Note: {item.session.agenda_note}")
@@ -4529,14 +4591,275 @@ def interim_request_edit(request, number):
         "form": form,
         "formset": formset})
 
+# Attendance for IETF meetings that predate the registration data used by
+# Meeting.get_attendance() (IETF 110 and later), as published on
+# https://www.ietf.org/meeting/past/ in October 2026. Remote attendance was
+# first reported for IETF 91; earlier entries have no "remote" key.
+LEGACY_PLENARY_ATTENDANCE = {
+    "1": {"onsite": 21},
+    "2": {"onsite": 21},
+    "3": {"onsite": 18},
+    "4": {"onsite": 35},
+    "5": {"onsite": 35},
+    "6": {"onsite": 88},
+    "7": {"onsite": 101},
+    "8": {"onsite": 56},
+    "9": {"onsite": 82},
+    "10": {"onsite": 112},
+    "11": {"onsite": 114},
+    "12": {"onsite": 120},
+    "13": {"onsite": 114},
+    "14": {"onsite": 217},
+    "15": {"onsite": 138},
+    "16": {"onsite": 196},
+    "17": {"onsite": 244},
+    "18": {"onsite": 293},
+    "19": {"onsite": 292},
+    "20": {"onsite": 348},
+    "21": {"onsite": 387},
+    "22": {"onsite": 372},
+    "23": {"onsite": 530},
+    "24": {"onsite": 677},
+    "25": {"onsite": 633},
+    "26": {"onsite": 638},
+    "27": {"onsite": 493},
+    "28": {"onsite": 636},
+    "29": {"onsite": 785},
+    "30": {"onsite": 710},
+    "31": {"onsite": 1079},
+    "32": {"onsite": 983},
+    "33": {"onsite": 617},
+    "34": {"onsite": 1007},
+    "35": {"onsite": 1038},
+    "36": {"onsite": 1283},
+    "37": {"onsite": 1993},
+    "38": {"onsite": 1321},
+    "39": {"onsite": 1308},
+    "40": {"onsite": 1897},
+    "41": {"onsite": 1775},
+    "42": {"onsite": 2106},
+    "43": {"onsite": 2124},
+    "44": {"onsite": 1705},
+    "45": {"onsite": 1710},
+    "46": {"onsite": 2379},
+    "47": {"onsite": 1431},
+    "48": {"onsite": 2344},
+    "49": {"onsite": 2810},
+    "50": {"onsite": 1822},
+    "51": {"onsite": 2226},
+    "52": {"onsite": 1691},
+    "53": {"onsite": 1656},
+    "54": {"onsite": 1885},
+    "55": {"onsite": 1570},
+    "56": {"onsite": 1679},
+    "57": {"onsite": 1304},
+    "58": {"onsite": 1233},
+    "59": {"onsite": 1390},
+    "60": {"onsite": 1460},
+    "61": {"onsite": 1311},
+    "62": {"onsite": 1133},
+    "63": {"onsite": 1450},
+    "64": {"onsite": 1240},
+    "65": {"onsite": 1264},
+    "66": {"onsite": 1257},
+    "67": {"onsite": 1245},
+    "68": {"onsite": 1193},
+    "69": {"onsite": 1175},
+    "70": {"onsite": 1128},
+    "71": {"onsite": 1174},
+    "72": {"onsite": 1181},
+    "73": {"onsite": 962},
+    "74": {"onsite": 1185},
+    "75": {"onsite": 1124},
+    "76": {"onsite": 1152},
+    "77": {"onsite": 1248},
+    "78": {"onsite": 1192},
+    "79": {"onsite": 1207},
+    "80": {"onsite": 1231},
+    "81": {"onsite": 1127},
+    "82": {"onsite": 948},
+    "83": {"onsite": 1395},
+    "84": {"onsite": 1199},
+    "85": {"onsite": 1157},
+    "86": {"onsite": 1115},
+    "87": {"onsite": 1435},
+    "88": {"onsite": 1189},
+    "89": {"onsite": 1400},
+    "90": {"onsite": 1237},
+    "91": {"onsite": 1109, "remote": 361},
+    "92": {"onsite": 1221, "remote": 421},
+    "93": {"onsite": 1387, "remote": 387},
+    "94": {"onsite": 1319, "remote": 358},
+    "95": {"onsite": 1043, "remote": 614},
+    "96": {"onsite": 1423, "remote": 368},
+    "97": {"onsite": 1042, "remote": 367},
+    "98": {"onsite": 1127, "remote": 315},
+    "99": {"onsite": 1230, "remote": 506},
+    "100": {"onsite": 1018, "remote": 468},
+    "101": {"onsite": 1235, "remote": 575},
+    "102": {"onsite": 1078, "remote": 547},
+    "103": {"onsite": 879, "remote": 521},
+    "104": {"onsite": 1213, "remote": 864},
+    "105": {"onsite": 1103, "remote": 861},
+    "106": {"onsite": 1004, "remote": 607},
+    "107": {"onsite": 0, "remote": 701},
+    "108": {"onsite": 0, "remote": 1102},
+    "109": {"onsite": 0, "remote": 1061}
+}
+
+
+# Hosts for IETF meetings that have no MeetingHost records, as named on
+# https://www.ietf.org/meeting/past/ (October 2026). Shown as text, without logos.
+LEGACY_PLENARY_HOSTS = {
+    "1": "Linkabit",
+    "2": "Army Ballistics Research Lab",
+    "3": "University of Michigan",
+    "4": "SRI",
+    "5": "NASA Ames Research Center",
+    "6": "BBN",
+    "7": "MITRE",
+    "8": "NCAR",
+    "9": "San Diego Supercomputer Center",
+    "10": "US Naval Academy",
+    "11": "University of Michigan",
+    "12": "University of Texas",
+    "13": "Kennedy Space Center",
+    "14": "Stanford University",
+    "15": "University of Hawaii",
+    "16": "Florida State University Supercomputer Center",
+    "17": "Pittsburgh Supercomputer Center",
+    "18": "University of British Columbia",
+    "19": "University of Colorado",
+    "20": "Washington University",
+    "21": "BellSouth",
+    "22": "Los Alamos National Laboratory",
+    "23": "San Diego Supercomputer Center",
+    "24": "NEARnet",
+    "25": "US Sprint",
+    "26": "OARnet and The Ohio State University",
+    "27": "Surfnet and RARE",
+    "28": "SESQUINET and Rice University",
+    "29": "NorthWestNet",
+    "30": "University of Toronto",
+    "31": "Sun Microsystems",
+    "32": "FTP Software and NEARnet",
+    "33": "the Royal Institute of Technology and NORDUnet",
+    "34": "MCI",
+    "37": "Cisco Systems",
+    "38": "Federal Express",
+    "39": "ISOC-Germany Chapter",
+    "40": "Newbridge Networks, Inc",
+    "42": "Motorola",
+    "43": "Microsoft Corporation",
+    "44": "Ascend Communications",
+    "45": "Uninett",
+    "46": "Nortel Networks, Inc",
+    "47": "connect.com.au",
+    "48": "Marconi",
+    "49": "Cisco Systems and Qualcomm",
+    "50": "Lucent Technologies",
+    "51": "BTexact Technologies",
+    "52": "Novell",
+    "53": "Cable & Wireless",
+    "54": "Fujitsu and The WIDE Project",
+    "55": "Nokia",
+    "57": "Austria Telekom",
+    "59": "KT (Korea Telcom) and Samsung",
+    "61": "Alcatel",
+    "63": "France Telecom",
+    "64": "Nortel",
+    "65": "Nokia",
+    "66": "Ericsson",
+    "67": "Siemens",
+    "68": "NeuStar",
+    "69": "Motorola",
+    "70": "Cisco Research and Microsoft",
+    "71": "Comcast",
+    "72": "Alcatel-Lucent",
+    "73": "Google",
+    "74": "Juniper",
+    "75": ".SE",
+    "76": "WIDE",
+    "78": "SIDN",
+    "79": "Tsinghua University",
+    "80": "CZ.NIC",
+    "81": "RIM",
+    "82": "TWNIC",
+    "83": "Cisco",
+    "84": "Google",
+    "85": "North American Cable Industry",
+    "86": "Comcast and NBC Universal",
+    "87": "DENIC, EURid, Deutsche Telekom, Dyn and eco",
+    "88": "Huawei",
+    "89": "ICANN",
+    "90": "Ericsson",
+    "91": "Cisco",
+    "92": "Google",
+    "93": "Brocade and CZ.NIC",
+    "94": "WIDE",
+    "95": "LACNIC and the Internet Society",
+    "96": "Juniper Networks"
+}
+
+
+def _past_plenaries(today):
+    """Past IETF meetings with the extra data the past meetings page shows"""
+    plenaries = list(
+        Meeting.objects.filter(type_id='ietf', date__lte=today)
+        .prefetch_related(
+            'meetinghosts',
+            Prefetch(
+                'proceedings_materials',
+                queryset=ProceedingsMaterial.objects.filter(
+                    type_id='meeting_survey',
+                    document__states__type_id='procmaterials',
+                    document__states__slug='active',
+                ).select_related('document'),
+                to_attr='surveys',
+            ),
+        )
+        .order_by('-date')
+    )
+    # remote is None for meetings before remote attendance was reported
+    PastAttendance = namedtuple('PastAttendance', 'onsite remote')
+    for meeting in plenaries:
+        meeting.attendance = meeting.get_attendance()
+        meeting.legacy_host = LEGACY_PLENARY_HOSTS.get(meeting.number)
+        if meeting.attendance is None and meeting.number in LEGACY_PLENARY_ATTENDANCE:
+            legacy = LEGACY_PLENARY_ATTENDANCE[meeting.number]
+            meeting.attendance = PastAttendance(onsite=legacy['onsite'], remote=legacy.get('remote'))
+    return plenaries
+
+
 def past(request):
     '''List of past meetings'''
     today = timezone.now()
 
-    meetings = data_for_meetings_overview(Meeting.objects.filter(date__lte=today).order_by('-date'))
+    # past.html caches its content, so only build this when the template
+    # actually renders it
+    plenaries = SimpleLazyObject(lambda: _past_plenaries(today))
 
     return render(request, 'meeting/past.html', {
-                  'meetings': meetings,
+                  'plenaries': plenaries,
+                  'selected_tab': 'plenary',
+                  })
+
+
+def past_interims(request):
+    '''List of past interim meetings, the second tab of the past meetings pages'''
+    today = timezone.now()
+
+    # past_interims.html caches its content, so only build this when the
+    # template actually renders it
+    interims = SimpleLazyObject(
+        lambda: data_for_meetings_overview(
+            Meeting.objects.filter(type_id='interim', date__lte=today).order_by('-date')
+        )
+    )
+
+    return render(request, 'meeting/past_interims.html', {
+                  'interims': interims,
+                  'selected_tab': 'interim',
                   })
 
 def upcoming(request):
@@ -4948,443 +5271,6 @@ def proceedings_activity_report(request, num=None):
 class OldUploadRedirect(RedirectView):
     def get_redirect_url(self, **kwargs):
         return reverse_lazy('ietf.meeting.views.session_details',kwargs=self.kwargs)
-
-
-@require_api_key
-@role_required("Recording Manager")
-@csrf_exempt
-def api_set_meetecho_recording_name(request):
-    """Set name for meetecho recording
-
-    parameters:
-        apikey: the poster's personal API key
-        session_id: id of the session to update
-        name: the name to use for the recording at meetecho player
-    """
-    def err(code, text):
-        return HttpResponse(
-            text,
-            status=code,
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-        )
-
-    if request.method != "POST":
-        return HttpResponseNotAllowed(
-            content="Method not allowed",
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-            permitted_methods=('POST',),
-        )
-
-    session_id = request.POST.get('session_id', None)
-    if session_id is None:
-        return err(400, 'Missing session_id parameter')
-    name = request.POST.get('name', None)
-    if name is None:
-        return err(400, 'Missing name parameter')
-
-    try:
-        session = Session.objects.get(pk=session_id)
-    except Session.DoesNotExist:
-        return err(400, f"Session not found with session_id '{session_id}'")
-    except ValueError:
-        return err(400, "Invalid session_id: {session_id}")
-
-    session.meetecho_recording_name = name
-    session.save()
-
-    return HttpResponse(
-        "Done",
-        status=200,
-        content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-    )
-
-@require_api_key
-@role_required('Recording Manager')
-@csrf_exempt
-def api_set_session_video_url(request):
-    """Set video URL for session
-
-    parameters:
-      apikey: the poster's personal API key
-      session_id: id of session to update
-      url: The recording url (on YouTube, or whatever)
-    """
-    def err(code, text):
-        return HttpResponse(
-            text,
-            status=code,
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-        )
-
-    if request.method != 'POST':
-        return HttpResponseNotAllowed(
-            content="Method not allowed",
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-            permitted_methods=('POST',),
-        )
-
-    # Temporary: fall back to deprecated interface if we have old-style parameters.
-    # Do away with this once meetecho is using the new pk-based interface.
-    if any(k in request.POST for k in ['meeting', 'group', 'item']):
-        return deprecated_api_set_session_video_url(request)
-
-    session_id = request.POST.get('session_id', None)
-    if session_id is None:
-        return err(400, 'Missing session_id parameter')
-    incoming_url = request.POST.get('url', None)
-    if incoming_url is None:
-        return err(400, 'Missing url parameter')
-
-    try:
-        session = Session.objects.get(pk=session_id)
-    except Session.DoesNotExist:
-        return err(400, f"Session not found with session_id '{session_id}'")
-    except ValueError:
-        return err(400, "Invalid session_id: {session_id}")
-
-    try:
-        URLValidator()(incoming_url)
-    except ValidationError:
-        return err(400, f"Invalid url value: '{incoming_url}'")
-
-    try:
-        save_session_video_url(session, incoming_url, request.user.person)
-    except SaveMaterialsError as save_err:
-        return err(400, str(save_err))
-    return HttpResponse(
-        "Done",
-        status=200,
-        content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-    )
-
-
-def deprecated_api_set_session_video_url(request):
-    """Set video URL for session (deprecated)
-
-    Uses meeting/group/item to identify session.
-    """
-    def err(code, text):
-        return HttpResponse(
-            text,
-            status=code,
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-        )
-    if request.method == 'POST':
-        # parameters:
-        #   apikey: the poster's personal API key
-        #   meeting: '101', or 'interim-2018-quic-02'
-        #   group: 'quic' or 'plenary'
-        #   item: '1', '2', '3' (the group's first, second, third etc.
-        #                           session during the week)
-        #   url: The recording url (on YouTube, or whatever)
-        user = request.user.person
-        for item in ['meeting', 'group', 'item', 'url',]:
-            value = request.POST.get(item)
-            if not value:
-                return err(400, "Missing %s parameter" % item)
-        number = request.POST.get('meeting')
-        sessions = Session.objects.filter(meeting__number=number)
-        if not sessions.exists():
-            return err(400, "No sessions found for meeting '%s'" % (number, ))
-        acronym = request.POST.get('group')
-        sessions = sessions.filter(group__acronym=acronym)
-        if not sessions.exists():
-            return err(400, "No sessions found in meeting '%s' for group '%s'" % (number, acronym))
-        session_times = [ (s.official_timeslotassignment().timeslot.time, s.id, s) for s in sessions if s.official_timeslotassignment() ]
-        session_times.sort()
-        item = request.POST.get('item')
-        if not item.isdigit():
-            return err(400, "Expected a numeric value for 'item', found '%s'" % (item, ))
-        n = int(item)-1              # change 1-based to 0-based
-        try:
-            time, __, session = session_times[n]
-        except IndexError:
-            return err(400, "No item '%s' found in list of sessions for group" % (item, ))
-        url = request.POST.get('url')
-        try:
-            URLValidator()(url)
-        except ValidationError:
-            return err(400, "Invalid url value: '%s'" % (url, ))
-        recordings = [ (r.name, r.title, r) for r in session.recordings() if 'video' in r.title.lower() ]
-        if recordings:
-            r = recordings[-1][-1]
-            if r.external_url != url:
-                e = DocEvent.objects.create(doc=r, rev=r.rev, type="added_comment", by=request.user.person,
-                    desc="External url changed from %s to %s" % (r.external_url, url))
-                r.external_url = url
-                r.save_with_history([e])
-            else:
-                return err(400, "URL is the same")
-        else:
-            time = session.official_timeslotassignment().timeslot.time
-            title = 'Video recording for %s on %s at %s' % (acronym, time.date(), time.time())
-            create_recording(session, url, title=title, user=user)
-    else:
-        return err(405, "Method not allowed")
-
-    return HttpResponse(
-        "Done",
-        status=200,
-        content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-    )
-
-
-@require_api_key
-@role_required('Recording Manager') # TODO : Rework how Meetecho interacts via APIs. There may be better paths to pursue than Personal API keys as they are currently defined.
-@csrf_exempt
-def api_add_session_attendees(request):
-    """Upload attendees for one or more sessions
-
-    parameters:
-        apikey: the poster's personal API key
-        attended: json blob with
-            {
-                "session_id": session pk,
-                "attendees": [
-                    {"user_id": user-pk-1, "join_time": "2024-02-21T18:00:00Z"},
-                    {"user_id": user-pk-2, "join_time": "2024-02-21T18:00:01Z"},
-                    {"user_id": user-pk-3, "join_time": "2024-02-21T18:00:02Z"},
-                    ...
-                ]
-            }
-    """
-    json_validator = jsonschema.Draft202012Validator(
-        schema={
-            "type": "object",
-            "properties": {
-                "session_id": {"type": "integer"},
-                "attendees": {
-                    # Allow either old or new format until after IETF 119
-                    "anyOf": [
-                        {"type": "array", "items": {"type": "integer"}},  # old: array of user PKs
-                        {
-                            # new: array of user_id / join_time objects
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "user_id": {"type": "integer", },
-                                    "join_time": {"type": "string", "format": "date-time"}
-                                },
-                                "required": ["user_id", "join_time"],
-                            },
-                        },
-                    ],
-                }
-            },
-            "required": ["session_id", "attendees"],
-        },
-        format_checker=jsonschema.Draft202012Validator.FORMAT_CHECKER,  # format-checks disabled by default
-    )
-
-    def err(code, text):
-        return HttpResponse(
-            text,
-            status=code,
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-        )
-
-    if request.method != "POST":
-        return err(405, "Method not allowed")
-    attended_post = request.POST.get("attended")
-    if not attended_post:
-        return err(400, "Missing attended parameter")
-
-    # Validate the request payload
-    try:
-        payload = json.loads(attended_post)
-        json_validator.validate(payload)
-    except (json.decoder.JSONDecodeError, jsonschema.exceptions.ValidationError):
-        return err(400, "Malformed post")
-
-    session_id = payload["session_id"]
-    session = Session.objects.filter(pk=session_id).first()
-    if not session:
-        return err(400, "Invalid session")
-
-    attendees = payload["attendees"]
-    if len(attendees) > 0:
-        # Check whether we have old or new format
-        if type(attendees[0]) == int:
-            # it's the old format
-            users = User.objects.filter(pk__in=attendees)
-            if users.count() != len(payload["attendees"]):
-                return err(400, "Invalid attendee")
-            for user in users:
-                session.attended_set.get_or_create(person=user.person)
-        else:
-            # it's the new format
-            join_time_by_pk = {
-                att["user_id"]: datetime.datetime.fromisoformat(
-                    att["join_time"].replace("Z", "+00:00")  # Z not understood until py311
-                )
-                for att in attendees
-            }
-            persons = list(Person.objects.filter(user__pk__in=join_time_by_pk))
-            if len(persons) != len(join_time_by_pk):
-                return err(400, "Invalid attendee")
-            to_create = [
-                Attended(session=session, person=person, time=join_time_by_pk[person.user_id])
-                for person in persons
-            ]
-            # Create in bulk, ignoring any that already exist
-            Attended.objects.bulk_create(to_create, ignore_conflicts=True)
-
-    if session.meeting.type_id == "interim":
-        try:
-            generate_bluesheet(request, session, request.user.person)
-        except SaveMaterialsError as save_err:
-            return err(400, str(save_err))
-
-    return HttpResponse(
-        "Done",
-        status=200,
-        content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-    )
-
-
-@require_api_key
-@role_required('Recording Manager')
-@csrf_exempt
-def api_upload_chatlog(request):
-    def err(code, text):
-        return HttpResponse(
-            text,
-            status=code,
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-        )
-    if request.method != 'POST':
-        return err(405, "Method not allowed")
-    apidata_post = request.POST.get('apidata')
-    if not apidata_post:
-        return err(400, "Missing apidata parameter")
-    try:
-        apidata = json.loads(apidata_post)
-    except json.decoder.JSONDecodeError:
-        return err(400, "Malformed post")
-    if not ( 'session_id' in apidata and type(apidata['session_id']) is int ):
-        return err(400, "Malformed post")
-    session_id = apidata['session_id']
-    if not ( 'chatlog' in apidata and type(apidata['chatlog']) is list and all([type(el) is dict for el in apidata['chatlog']]) ):
-        return err(400, "Malformed post")
-    session = Session.objects.filter(pk=session_id).first()
-    if not session:
-        return err(400, "Invalid session")
-    try:
-        save_session_json_doc(
-            session, 'chatlog', apidata['chatlog'], request.user.person
-        )
-    except SaveMaterialsError as save_err:
-        return err(400, str(save_err))
-    return HttpResponse(
-        "Done",
-        status=200,
-        content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-    )
-
-@require_api_key
-@role_required('Recording Manager')
-@csrf_exempt
-def api_upload_polls(request):
-    def err(code, text):
-        return HttpResponse(
-            text,
-            status=code,
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-        )
-    if request.method != 'POST':
-        return err(405, "Method not allowed")
-    apidata_post = request.POST.get('apidata')
-    if not apidata_post:
-        return err(400, "Missing apidata parameter")
-    try:
-        apidata = json.loads(apidata_post)
-    except json.decoder.JSONDecodeError:
-        return err(400, "Malformed post")
-    if not ( 'session_id' in apidata and type(apidata['session_id']) is int ):
-        return err(400, "Malformed post")
-    session_id = apidata['session_id']
-    if not ( 'polls' in apidata and type(apidata['polls']) is list and all([type(el) is dict for el in apidata['polls']]) ):
-        return err(400, "Malformed post")
-    session = Session.objects.filter(pk=session_id).first()
-    if not session:
-        return err(400, "Invalid session")
-    try:
-        save_session_json_doc(
-            session, 'polls', apidata['polls'], request.user.person
-        )
-    except SaveMaterialsError as save_err:
-        return err(400, str(save_err))
-    return HttpResponse(
-        "Done",
-        status=200,
-        content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-    )
-
-@require_api_key
-@role_required('Recording Manager', 'Secretariat')
-@csrf_exempt
-def api_upload_bluesheet(request):
-    """Upload bluesheet for a session
-
-    parameters:
-      apikey: the poster's personal API key
-      session_id: id of session to update
-      bluesheet: json blob with
-          [{'name': 'Name', 'affiliation': 'Organization', }, ...]
-    """
-    def err(code, text):
-        return HttpResponse(
-            text,
-            status=code,
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-        )
-
-    if request.method != 'POST':
-        return HttpResponseNotAllowed(
-            content="Method not allowed",
-            content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-            permitted_methods=('POST',),
-        )
-
-    session_id = request.POST.get('session_id', None)
-    if session_id is None:
-        return err(400, 'Missing session_id parameter')
-    bjson = request.POST.get('bluesheet', None)
-    if bjson is None:
-        return err(400, 'Missing bluesheet parameter')
-
-    try:
-        session = Session.objects.get(pk=session_id)
-    except Session.DoesNotExist:
-        return err(400, f"Session not found with session_id '{session_id}'")
-    except ValueError:
-        return err(400, f"Invalid session_id '{session_id}'")
-
-    try:
-        data = json.loads(bjson)
-    except json.decoder.JSONDecodeError:
-        return err(400, f"Invalid json value: '{bjson}'")
-
-    text = render_to_string('meeting/bluesheet.txt', {
-            'data': data,
-            'session': session,
-        })
-
-    fd, name = tempfile.mkstemp(suffix=".txt", text=True)
-    os.close(fd)
-    with open(name, "w") as file:
-        file.write(text)
-    try:
-        with open(name, "br") as file:
-            save_bluesheet(request, session, file, request.user.person)
-    except SaveMaterialsError as save_err:
-        return err(400, str(save_err))
-    return HttpResponse(
-        "Done",
-        status=200,
-        content_type=f"text/plain; charset={settings.DEFAULT_CHARSET}",
-    )
 
 
 def important_dates(request, num=None, output_format=None):

@@ -18,7 +18,7 @@ from lxml.etree import tostring
 from icalendar import Calendar
 from io import StringIO, BytesIO
 from bs4 import BeautifulSoup
-from urllib.parse import quote, urlparse, urlsplit
+from urllib.parse import quote, urlencode, urlparse, urlsplit
 from PIL import Image
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -61,14 +61,15 @@ from ietf.meeting.utils import add_event_info_to_session_qs, material_document_n
 from ietf.meeting.utils import create_recording, delete_recording, get_next_sequence, bluesheet_data
 from ietf.meeting.views import session_draft_list, parse_agenda_filter_params, sessions_post_save, agenda_extract_schedule
 from ietf.meeting.views import get_summary_by_area, get_summary_by_type, get_summary_by_purpose, generate_agenda_data
+from ietf.meeting.views import generate_agenda_ical
 from ietf.name.models import SessionStatusName, ImportantDateName, RoleName, ProceedingsMaterialTypeName
 from ietf.utils.mail import outbox, empty_outbox, get_payload_text
 from ietf.utils.mime import get_mime_type
 from ietf.utils.test_runner import TestBlobstoreManager, disable_coverage
-from ietf.utils.test_utils import TestCase, login_testing_unauthorized, unicontent
+from ietf.utils.test_utils import TestCase, login_testing_unauthorized, mocked_caches, unicontent
 from ietf.utils.timezone import date_today, time_now
 
-from ietf.person.factories import PersonFactory, PersonalApiKeyFactory
+from ietf.person.factories import PersonFactory
 from ietf.group.factories import GroupFactory, GroupEventFactory, RoleFactory
 from ietf.meeting.factories import (SessionFactory, ScheduleFactory,
     SessionPresentationFactory, MeetingFactory, FloorPlanFactory,
@@ -250,6 +251,20 @@ class AgendaApiTests(TestCase):
         self.assertEqual(extracted[pk_with['timeslot named']]['slotName'], 'Timeslot Name')
         self.assertEqual(extracted[pk_with['neither named']]['name'], '')
         self.assertEqual(extracted[pk_with['neither named']]['slotName'], '')
+
+    @override_settings(MEETECHO_SESSION_RECORDING_URL="http://player.example.com?{session_label}")
+    def test_agenda_extract_schedule_session_recording(self):
+        meeting = MeetingFactory(type_id='ietf')
+        unnamed = SessionFactory(meeting=meeting)
+        named = SessionFactory(meeting=meeting, meetecho_recording_name='IETF123-NAMED-20250101-0900')
+        processed = preprocess_assignments_for_agenda(meeting.schedule.assignments.all(), meeting)
+        AgendaKeywordTagger(assignments=processed).apply()
+        extracted = {item.session.pk: agenda_extract_schedule(item) for item in processed}
+        self.assertEqual(extracted[unnamed.pk]['links']['sessionRecording'], '')
+        self.assertEqual(
+            extracted[named.pk]['links']['sessionRecording'],
+            'http://player.example.com?IETF123-NAMED-20250101-0900',
+        )
 
 
 class MeetingTests(BaseMeetingTestCase):
@@ -496,11 +511,12 @@ class MeetingTests(BaseMeetingTestCase):
         r = self.client.get(url)
         q = PyQuery(r.content)
         # debug.show("q(f'#notes_and_recordings_{session.pk}')")
-        self.assertEqual(len(q(f"#notes_and_recordings_{session.pk} tr")), 2)
+        self.assertEqual(len(q(f"#notes_and_recordings_{session.pk} tr")), 1)
         links = q(f"#notes_and_recordings_{session.pk} tr a")
-        self.assertEqual(len(links), 2)
+        self.assertEqual(len(links), 1)
         self.assertEqual(links[0].attrib['href'], str(session.notes_url()))
-        self.assertEqual(links[1].attrib['href'], str(session.session_recording_url()))
+        self.assertNotContains(r, "Meetecho session recording")
+        self.assertEqual(len(q('a[title="Session recording"]')), 0)
 
         session.meetecho_recording_name = 'my_test_session_name'
         session.save()
@@ -511,6 +527,11 @@ class MeetingTests(BaseMeetingTestCase):
         self.assertEqual(len(links), 2)
         self.assertEqual(links[0].attrib['href'], str(session.notes_url()))
         self.assertEqual(links[1].attrib['href'], str(session.session_recording_url()))
+        self.assertIn("my_test_session_name", links[1].attrib["href"])
+        self.assertEqual(
+            [a.attrib["href"] for a in q('a[title="Session recording"]')],
+            [str(session.session_recording_url())],
+        )
 
         new_recording_url = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
         new_recording_title = "Me at the zoo"
@@ -938,6 +959,88 @@ class MeetingTests(BaseMeetingTestCase):
         )
         self.assertEqual(len(q(f'a[href^="{edit_url}#session"]')), 1, f'Link to session_details page for {acro}')
 
+    @override_settings(MEETING_MATERIALS_SERVE_LOCALLY=True)
+    def test_materials_document_content_type(self):
+        presentation = SessionPresentationFactory(
+            session__meeting__type_id="interim",
+            document__rev="00",
+            document__name="slides-content-type",
+            document__uploaded_filename="slides-content-type-00.txt",
+            document__type_id="slides",
+            document__states=(("reuse_policy", "single"),)
+        )
+        doc = presentation.document
+        meeting = presentation.session.meeting
+        html = "<!DOCTYPE html>\n<html><head><title>A page</title></head><body><p>Some text</p></body></html>\n"
+        files = {
+            # extension: (content, expected Content-Type, expected disposition)
+            ".txt": (html, "text/plain", "inline"),
+            ".md": (html, "text/plain", "inline"),
+            ".json": ('{"key": "<p>value</p>"}', "application/json", "inline"),
+            ".html": (html, "text/html", "inline"),
+            ".htm": (html, "text/html", "inline"),
+            ".pdf": (b"%PDF-1.4\n" + html.encode(), "application/pdf", "inline"),
+            ".pptx": (html, "application/vnd.openxmlformats-officedocument.presentationml.presentation", "inline"),
+            ".svg": ('<svg xmlns="http://www.w3.org/2000/svg"><text>Some text</text></svg>', "application/octet-stream", "attachment"),
+            ".xyz": (html, "application/octet-stream", "attachment"),
+        }
+        for ext, (content, _, _) in files.items():
+            self.write_materials_file(meeting, doc, content, with_ext=ext)
+
+        for ext, (content, content_type, disposition) in files.items():
+            url = urlreverse(
+                "ietf.meeting.views.materials_document",
+                kwargs={"num": meeting.number, "document": "slides-content-type-00", "ext": ext},
+            )
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, ext)
+            # the type follows the extension, whatever the content looks like
+            self.assertEqual(r["Content-Type"].split(";")[0], content_type, ext)
+            self.assertEqual(r["Content-Disposition"], f'{disposition}; filename="slides-content-type-00{ext}"', ext)
+            self.assertEqual(r.content, content if isinstance(content, bytes) else content.encode(), ext)
+            if content_type == "text/html":
+                self.assertEqual(r["Content-Security-Policy"], "sandbox", ext)
+            else:
+                self.assertNotIn("Content-Security-Policy", r, ext)
+
+        # with no extension in the URL the uploaded file is used, and typed the same way
+        url = urlreverse(
+            "ietf.meeting.views.materials_document",
+            kwargs={"num": meeting.number, "document": "slides-content-type"},
+        )
+        r = self.client.get(url)
+        self.assertEqual(r["Content-Type"].split(";")[0], "text/plain")
+
+    @override_settings(MEETING_MATERIALS_SERVE_LOCALLY=True)
+    def test_materials_document_markdown_as_html(self):
+        presentation = SessionPresentationFactory(
+            session__meeting__type_id="interim",
+            document__rev="00",
+            document__name="agenda-markdown",
+            document__uploaded_filename="agenda-markdown-00.md",
+            document__type_id="agenda",
+        )
+        meeting = presentation.session.meeting
+        self.write_materials_file(
+            meeting,
+            presentation.document,
+            "# Agenda\n\n1. An item\n\n<p onclick=\"this.remove()\">A paragraph</p>\n\n<script>document.title = 1</script>\n",
+        )
+        url = urlreverse(
+            "ietf.meeting.views.materials_document",
+            kwargs={"num": meeting.number, "document": "agenda-markdown"},
+        )
+        r = Client(HTTP_ACCEPT="text/html").get(url)
+        self.assertEqual(r["Content-Type"], "text/html; charset=utf-8")
+        q = PyQuery(r.content)
+        self.assertEqual(q("body h1").text(), "Agenda")
+        self.assertEqual(len(q("body p[onclick]")), 0)
+        self.assertEqual(len(q("body script")), 0)
+        # the source is still available as text
+        r = Client(HTTP_ACCEPT="text/plain").get(url)
+        self.assertEqual(r["Content-Type"].split(";")[0], "text/plain")
+        self.assertContains(r, "<script>document.title = 1</script>")
+
     def test_materials_document_extension_choice(self):
         def _url(**kwargs):
             return urlreverse("ietf.meeting.views.materials_document", kwargs=kwargs)
@@ -1344,6 +1447,45 @@ class MeetingTests(BaseMeetingTestCase):
         self.assertEqual(schedule.base_id, new_base.pk)
         self.assertEqual(schedule.name, 'some-other-name')
 
+    def test_edit_schedule_properties_next(self):
+        schedule = ScheduleFactory(meeting__type_id="ietf")
+        url = urlreverse(
+            "ietf.meeting.views.edit_schedule_properties",
+            kwargs={
+                "owner": schedule.owner.email(),
+                "name": schedule.name,
+                "num": schedule.meeting.number,
+            },
+        )
+        default_url = urlreverse(
+            "ietf.meeting.views.edit_meeting_schedule",
+            kwargs={
+                "num": schedule.meeting.number,
+                "owner": schedule.owner.email(),
+                "name": schedule.name,
+            },
+        )
+        list_url = urlreverse(
+            "ietf.meeting.views.list_schedules", kwargs={"num": schedule.meeting.number}
+        )
+        data = {"name": schedule.name, "notes": "New Notes"}
+        self.client.login(username="secretary", password="secretary+password")
+        for next_url, expected_url in (
+            (f"{list_url}?a=1#frag", f"{list_url}?a=1#frag"),
+            ("https://evil.example/", default_url),
+            ("//evil.example/", default_url),
+            ("javascript:alert(1)", default_url),
+            (urlreverse("ietf.doc.views_search.search"), default_url),
+        ):
+            with self.subTest(next_url=next_url):
+                response = self.client.post(
+                    url + "?" + urlencode({"next": next_url}), data
+                )
+                self.assertNoFormPostErrors(response)
+                self.assertRedirects(
+                    response, expected_url, fetch_redirect_response=False
+                )
+
     def test_agenda_by_type_ics(self):
         session=SessionFactory(meeting__type_id='ietf',type_id='lead')
         url = urlreverse('ietf.meeting.views.agenda_by_type_ics',kwargs={'num':session.meeting.number,'type':'lead'})
@@ -1359,6 +1501,40 @@ class MeetingTests(BaseMeetingTestCase):
         self.assertEqual(r.status_code,200)
         self.assertIn('STATUS:CANCELLED',unicontent(r))
         self.assertNotIn('STATUS:CONFIRMED',unicontent(r))
+
+    def test_rescheduled_ics(self):
+        meeting = MeetingFactory(type_id='ietf', time_zone='Europe/Madrid')
+        live = SessionFactory(meeting=meeting, status_id='sched')
+        tombstone = SessionFactory(meeting=meeting, group=live.group, status_id='resched')
+        tombstone.tombstone_for = live
+        tombstone.save()
+        url = urlreverse('ietf.meeting.views.agenda_ical', kwargs=dict(num=meeting.number))
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        events = {str(e['status']): e for e in Calendar.from_ical(r.content).walk('VEVENT')}
+        self.assertCountEqual(events, ['CANCELLED', 'CONFIRMED'])
+        live_slot = live.official_timeslotassignment().timeslot
+        local_start = live_slot.time.astimezone(meeting.tz())
+        local_end = live_slot.end_time().astimezone(meeting.tz())
+        self.assertIn(
+            f"Rescheduled to {local_start.strftime('%A %H:%M')}-{local_end.strftime('%H:%M')} ({meeting.time_zone})",
+            str(events['CANCELLED']['description']),
+        )
+        self.assertTrue(str(events['CANCELLED']['summary']).startswith('Rescheduled: '))
+        self.assertFalse(str(events['CONFIRMED']['summary']).startswith('Rescheduled: '))
+
+    def test_rescheduled_ics_from_assignments(self):
+        meeting = MeetingFactory(type_id='ietf')
+        live = SessionFactory(meeting=meeting, status_id='sched')
+        tombstone = SessionFactory(meeting=meeting, group=live.group, status_id='resched')
+        tombstone.tombstone_for = live
+        tombstone.save()
+        assignments = preprocess_assignments_for_agenda(meeting.schedule.assignments.all(), meeting)
+        ical = generate_agenda_ical(meeting.schedule, assignments)
+        events = {str(e['status']): e for e in Calendar.from_ical(ical).walk('VEVENT')}
+        self.assertCountEqual(events, ['CANCELLED', 'CONFIRMED'])
+        self.assertTrue(str(events['CANCELLED']['summary']).startswith('Rescheduled: '))
+        self.assertFalse(str(events['CONFIRMED']['summary']).startswith('Rescheduled: '))
 
     def test_session_materials(self):
         meeting = make_meeting_test_data()
@@ -5492,13 +5668,113 @@ class InterimTests(TestCase):
         last_week = today - datetime.timedelta(days=7)
         ietf = SessionFactory(meeting__type_id='ietf',meeting__date=last_week,group__state_id='active',group__parent=GroupFactory(state_id='active'))
         SessionFactory(meeting__type_id='interim',meeting__date=last_week,status_id='canceled',group__state_id='active',group__parent=GroupFactory(state_id='active'))
+        old_ietf = MeetingFactory(type_id='ietf', number='5', date=last_week - datetime.timedelta(days=365))
         url = urlreverse('ietf.meeting.views.past')
         r = self.client.get(url)
-        self.assertContains(r, 'IETF-%02d'%int(ietf.meeting.number))
+        self.assertEqual(r.status_code, 200)
         q = PyQuery(r.content)
-        #id="-%s" % interim.group.acronym
-        #self.assertIn('Cancelled', q('[id*="'+id+'"]').text())
-        self.assertIn('Cancelled', q('tr>td>a+span').text())
+        interims_url = urlreverse('ietf.meeting.views.past_interims')
+        # each tab is its own page
+        self.assertEqual(q('.nav-tabs a.active').attr('href'), url)
+        self.assertEqual(len(q('.nav-tabs a[href="%s"]' % interims_url)), 1)
+        plenary = q('#plenary')
+        self.assertIn('IETF %s' % ietf.meeting.number, plenary('h2').text())
+        self.assertEqual(
+            len(plenary('a[href="%s"]' % urlreverse('ietf.meeting.views.proceedings', kwargs=dict(num=ietf.meeting.number)))),
+            1,
+        )
+        self.assertEqual(len(plenary('a[href="https://www.ietf.org/proceedings/05.pdf"]')), 1)
+        self.assertIn('IETF %s' % old_ietf.number, plenary('h2').text())
+
+        r = self.client.get(interims_url)
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        self.assertEqual(q('.nav-tabs a.active').attr('href'), interims_url)
+        self.assertEqual(len(q('.nav-tabs a[href="%s"]' % url)), 1)
+        # the interim tab lists only interims
+        interim = q('#interim')
+        self.assertEqual(len(interim('table.tablesorter tbody tr')), 1)
+        self.assertIn('Cancelled', interim('tr>td>a+span').text())
+        self.assertNotIn('IETF %s' % ietf.meeting.number, interim.text())
+
+    @mocked_caches('django.templatetags.cache.caches')
+    def test_past_meetings_cache_hit_skips_queries(self):
+        MeetingFactory(type_id='ietf', number='120', date=date_today() - datetime.timedelta(days=30))
+        past_url = urlreverse('ietf.meeting.views.past')
+        self.client.get(past_url)  # fills the cache
+        with CaptureQueriesContext(connection) as queries:
+            r = self.client.get(past_url)
+        self.assertContains(r, 'IETF 120')
+        self.assertFalse(
+            [q['sql'] for q in queries.captured_queries if 'meeting_meeting' in q['sql']],
+            'A cached past meetings page should not query meetings',
+        )
+
+    def test_past_attendance(self):
+        today = date_today()
+        legacy = MeetingFactory(type_id='ietf', number='5', date=today - datetime.timedelta(days=4000))
+        legacy_hybrid = MeetingFactory(type_id='ietf', number='91', date=today - datetime.timedelta(days=3000))
+        legacy_online = MeetingFactory(type_id='ietf', number='108', date=today - datetime.timedelta(days=2000))
+        modern = MeetingFactory(type_id='ietf', number='120', date=today - datetime.timedelta(days=1000))
+        RegistrationFactory.create_batch(
+            3, meeting=modern, with_ticket={'attendance_type_id': 'onsite'}, attended=True,
+        )
+        RegistrationFactory.create_batch(
+            2, meeting=modern, with_ticket={'attendance_type_id': 'remote'}, attended=True,
+        )
+        r = self.client.get(urlreverse('ietf.meeting.views.past'))
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+
+        def attendance_text(meeting):
+            entry = q('#plenary .past-plenary').filter(
+                lambda i, el: PyQuery(el)('h2').text() == 'IETF %s' % meeting.number
+            )
+            return ' '.join(entry('.past-attendance').text().split())
+
+        # before remote attendance was reported: a single figure, no onsite/online wording
+        self.assertEqual(attendance_text(legacy), '35 participants')
+        self.assertEqual(attendance_text(legacy_hybrid), '1109 onsite participants, 361 online participants')
+        self.assertEqual(attendance_text(legacy_online), '1102 online participants')
+        # registration data for modern meetings
+        self.assertEqual(attendance_text(modern), '3 onsite participants, 2 online participants')
+
+    def test_past_dates(self):
+        # dates come from the meeting's date and length
+        first = MeetingFactory(type_id='ietf', number='1', date=datetime.date(1986, 1, 16), days=2)
+        seoul = MeetingFactory(type_id='ietf', number='59', date=datetime.date(2004, 2, 29), days=5)
+        online = MeetingFactory(type_id='ietf', number='112', date=datetime.date(2021, 11, 8), days=5)
+        r = self.client.get(urlreverse('ietf.meeting.views.past'))
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+
+        def date_text(meeting):
+            entry = q('#plenary .past-plenary').filter(
+                lambda i, el: PyQuery(el)('h2').text() == 'IETF %s' % meeting.number
+            )
+            return ' '.join(entry('.past-dates').text().split())
+
+        self.assertTrue(date_text(first).startswith('January 16-17, 1986'))
+        self.assertTrue(date_text(seoul).startswith('February 29 - March 4, 2004'))
+        self.assertTrue(date_text(online).startswith('November 8-12, 2021'))
+
+    def test_past_legacy_hosts(self):
+        today = date_today()
+        first = MeetingFactory(type_id='ietf', number='1', date=today - datetime.timedelta(days=4000))
+        no_host = MeetingFactory(type_id='ietf', number='35', date=today - datetime.timedelta(days=3000))
+        r = self.client.get(urlreverse('ietf.meeting.views.past'))
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+
+        def entry(meeting):
+            return q('#plenary .past-plenary').filter(
+                lambda i, el: PyQuery(el)('h2').text() == 'IETF %s' % meeting.number
+            )
+
+        self.assertEqual(' '.join(entry(first)('.past-legacy-host').text().split()), 'Hosted by Linkabit')
+        self.assertEqual(len(entry(first)('img')), 0)
+        self.assertEqual(len(entry(no_host)('.past-legacy-host')), 0)
+        self.assertNotIn('Hosted by', entry(no_host).text())
 
     def do_upcoming_test(self, querystring=None, create_meeting=True):
         if create_meeting:
@@ -10086,6 +10362,37 @@ class MeetingHostTests(BaseMeetingTestCase):
             },
         )
 
+    def test_past_meetings_show_host_logos(self):
+        # use a meeting number with no LEGACY_PLENARY_HOSTS entry
+        host = MeetingHostFactory(
+            meeting__number='120',
+            meeting__date=date_today() - datetime.timedelta(days=30),
+        )
+        r = self.client.get(urlreverse('ietf.meeting.views.past'))
+        self.assertEqual(r.status_code, 200)
+        img = PyQuery(r.content)('#plenary .host-logo img')
+        self.assertEqual(len(img), 1)
+        self.assertEqual(
+            img.attr('src'),
+            urlreverse(
+                'ietf.meeting.views_proceedings.meetinghost_logo',
+                kwargs=dict(num=host.meeting.number, host_id=host.pk),
+            ),
+        )
+        self.assertEqual(img.attr('alt'), host.name)
+
+    def test_past_meetings_legacy_host_overrides_logos(self):
+        host = MeetingHostFactory(
+            meeting__number='96',
+            meeting__date=date_today() - datetime.timedelta(days=30),
+        )
+        r = self.client.get(urlreverse('ietf.meeting.views.past'))
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        self.assertEqual(len(q('#plenary .host-logo img')), 0)
+        self.assertIn('Juniper Networks', q('#plenary .past-legacy-host').text())
+        self.assertNotIn(host.name, q('#plenary').text())
+
     def test_permissions(self):
         meeting = MeetingFactory(type_id='ietf')
         url = urlreverse('ietf.meeting.views_proceedings.edit_meetinghosts', kwargs=dict(num=meeting.number))
@@ -11006,6 +11313,57 @@ class ProceedingsTests(BaseMeetingTestCase):
                 )
                 self.assertEqual(mat.get_href(), f'{mat.document.name}:00')
 
+    def test_past_meetings_show_survey_materials(self):
+        survey = ProceedingsMaterialTypeName.objects.get(slug='meeting_survey')
+        modern = ProceedingsMaterialFactory(
+            meeting__number='123', meeting__date=date_today() - datetime.timedelta(days=30), type=survey,
+        )
+        old = ProceedingsMaterialFactory(
+            meeting__number='90', meeting__date=date_today() - datetime.timedelta(days=4000), type=survey,
+        )
+        ProceedingsMaterialFactory(
+            meeting__number='110', meeting__date=date_today() - datetime.timedelta(days=2000), type=survey,
+            document__states=[('procmaterials', 'removed')],
+        )
+        r = self.client.get(urlreverse('ietf.meeting.views.past'))
+        self.assertEqual(r.status_code, 200)
+        links = [a.attrib['href'] for a in PyQuery(r.content)('#plenary a.past-survey')]
+        self.assertCountEqual(links, [modern.get_href(), old.get_href()])
+        # meetings before 97 link to materials without a revision
+        self.assertTrue(old.get_href().endswith('/meeting/90/materials/proceedings-90-meeting-survey'))
+
+    def test_past_meetings_edit_materials_link(self):
+        meeting = self._procmat_test_meeting()
+        past_url = urlreverse('ietf.meeting.views.past')
+        details_url = urlreverse('ietf.meeting.views_proceedings.material_details', kwargs=dict(num=meeting.number))
+        self.assertEqual(len(PyQuery(self.client.get(past_url).content)('a[href="%s"]' % details_url)), 0)
+        self.client.login(username='secretary', password='secretary+password')
+        self.assertEqual(len(PyQuery(self.client.get(past_url).content)('a[href="%s"]' % details_url)), 1)
+
+    @mocked_caches('django.templatetags.cache.caches', 'ietf.meeting.utils.caches')
+    def test_survey_changes_clear_past_meetings_cache(self):
+        meeting = self._procmat_test_meeting()
+        survey = ProceedingsMaterialTypeName.objects.get(slug='meeting_survey')
+        past_url = urlreverse('ietf.meeting.views.past')
+
+        def survey_links():
+            return len(PyQuery(self.client.get(past_url).content)('#plenary a.past-survey'))
+
+        self.assertEqual(survey_links(), 0)  # caches the public page
+        with self._proceedings_file() as fd:
+            self.upload_proceedings_material_test(meeting, survey, {'file': fd, 'external_url': ''})
+        self.client.logout()
+        self.assertEqual(survey_links(), 1)
+
+        self.client.login(username='secretary', password='secretary+password')
+        r = self.client.post(urlreverse(
+            'ietf.meeting.views_proceedings.remove_material',
+            kwargs=dict(num=meeting.number, material_type=survey.slug),
+        ))
+        self.assertEqual(r.status_code, 302)
+        self.client.logout()
+        self.assertEqual(survey_links(), 0)
+
     def test_add_proceedings_material_doc_invalid_ext(self):
         """Upload proceedings materials document with disallowed extension"""
         meeting = self._procmat_test_meeting()
@@ -11236,6 +11594,7 @@ class ProceedingsTests(BaseMeetingTestCase):
         self.assertNotIn(no_session_reg.person.pk, remote_pks)
         self.assertIn(session_reg.person.pk, remote_pks)
 
+    @override_settings(APP_API_TOKENS={"ietf.api.meeting.session.attendees": "valid-token"})
     def test_session_attendance(self):
         meeting = MeetingFactory(type_id='ietf', date=datetime.date(2023, 11, 4), number='118')
         make_meeting_test_data(meeting=meeting)
@@ -11255,14 +11614,23 @@ class ProceedingsTests(BaseMeetingTestCase):
         self.assertContains(r, '0 attendees')
 
         # Add some attendees
-        add_attendees_url = urlreverse('ietf.meeting.views.api_add_session_attendees')
-        recmanrole = RoleFactory(group__type_id='ietf', name_id='recman', person__user__last_login=timezone.now())
-        recman = recmanrole.person
-        apikey = PersonalApiKeyFactory(endpoint=add_attendees_url, person=recman)
-        attendees = [person.user.pk for person in persons]
-        self.client.login(username='recman', password='recman+password')
-        r = self.client.post(add_attendees_url, {'apikey':apikey.hash(), 'attended':f'{{"session_id":{session.pk},"attendees":{attendees}}}'})
-        self.assertEqual(r.status_code, 200)  
+        def add_attendees(session, persons):
+            return self.client.post(
+                urlreverse("ietf.api.meeting.session-attendees", kwargs={"pk": session.pk}),
+                data=json.dumps(
+                    {
+                        "attendees": [
+                            {"person_uuid": str(p.primary_uuid), "join_time": "2023-11-04T18:00:00Z"}
+                            for p in persons
+                        ]
+                    }
+                ),
+                content_type="application/json",
+                headers={"X-Api-Key": "valid-token"},
+            )
+        unregistered = PersonFactory()
+        r = add_attendees(session, persons)
+        self.assertEqual(r.status_code, 200)
         self.assertEqual(session.attended_set.count(), 3)
 
         # Before a meeting is finalized, session_attendance renders a live
@@ -11281,8 +11649,8 @@ class ProceedingsTests(BaseMeetingTestCase):
             self.client.login(username=username, password=f'{username}+password')
             r = self.client.get(attendance_url)
             self.assertEqual(b"I was there" in r.content, expected)
-        # recman isn't registered for the meeting
-        _test_button(recman, False)
+        # a person not registered for the meeting gets no button
+        _test_button(unregistered, False)
         # person0 is already on the bluesheet
         _test_button(persons[0], False)
         # person3 attests he was there
@@ -11327,10 +11695,8 @@ class ProceedingsTests(BaseMeetingTestCase):
         session = Session.objects.filter(meeting=meeting, group__acronym='mars').first()
         attendance_url = urlreverse('ietf.meeting.views.session_attendance', kwargs={'num':meeting.number, 'session_id':session.id})
         self.assertEqual(session.attended_set.count(), 0)
-        self.client.login(username='recman', password='recman+password')
-        attendees = [person.user.pk for person in persons]
-        r = self.client.post(add_attendees_url, {'apikey':apikey.hash(), 'attended':f'{{"session_id":{session.pk},"attendees":{attendees}}}'})
-        self.assertEqual(r.status_code, 200)  
+        r = add_attendees(session, persons)
+        self.assertEqual(r.status_code, 200)
         self.assertEqual(session.attended_set.count(), 4)
         doc = session.presentations.filter(document__type_id='bluesheets').first().document
         self.assertEqual(doc.rev,'00')
