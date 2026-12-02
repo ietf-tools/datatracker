@@ -56,8 +56,9 @@ const userLabel = computed(() => userNode.value.label)
 // The server-rendered route is safe to use here, because shared caches key responses by URL.
 const signInHref = computed(() => loginUrl(route.fullPath))
 
-// User-specific controls are hidden until per-user data loads. This prevents layout shift and a
-// Sign in flash. The noscript style shows them without JavaScript.
+// User-specific controls are hidden until per-user data loads. This prevents layout shift and
+// briefly displaying the Sign in button to a signed-in user. The noscript style shows them without
+// JavaScript.
 const pending = computed(() => !loaded.value)
 useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!important}</style>' }] })
 </script>

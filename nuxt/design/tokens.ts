@@ -37,7 +37,7 @@ const build = (theme: Theme) => {
     'menu-label': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-500'),
     // Override. Bootstrap's danger color fails text contrast on the navbar in both themes.
     danger: theme === 'light' ? '#b02a37' : bs('dark', 'danger-text-emphasis'),
-    // Primary button. White text on it must meet the text contrast minimum.
+    // Primary button. White text on it MUST meet the text contrast minimum.
     primary: theme === 'light' ? bs('light', 'link-hover-color') : bs('light', 'primary'),
     'primary-fg': '#ffffff',
     accent: bs('light', 'warning'), // Sign in button (production styling)

@@ -236,8 +236,8 @@ def footer_info(bugreport_email):
 def group_menu():
     """Groups under each Groups menu parent, keyed by parent node id.
 
-    Each value is a list of labelled groups, one per group type, with links labelled
-    "acronym — name".
+    Each value is a list of labelled groups, one per group type. Each link is labelled with the
+    group's acronym and name.
     """
     # The IAB group is listed first in its own flyout.
     iab = Group.objects.get(acronym="iab")

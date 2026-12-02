@@ -18,7 +18,7 @@ import {
 } from './app/utils/urls'
 
 // Same logic as Datatracker's theme.js (localStorage "theme": auto | light | dark). Runs in <head>
-// before first paint to avoid a theme flash.
+// before first paint to avoid briefly applying the wrong theme.
 const themeScript = `(()=>{try{var t=localStorage.getItem('theme')||'auto';if(t==='auto'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})()`
 
 // Dev proxy target for Django (override with DJANGO_ORIGIN).

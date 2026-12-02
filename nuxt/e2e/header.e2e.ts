@@ -365,7 +365,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`highlighted items have a visible focus indicator (${colorScheme})`, () => {
     test.use({ colorScheme })
 
-    /** The outline must be at least 2px wide and 3:1 against the item's own background. */
+    /** The outline MUST be wide enough and contrast enough against the item's own background. */
     const expectVisibleIndicator = async (page: Page, item: ReturnType<Page['locator']>) => {
       const style = await item.evaluate((el) => {
         const s = getComputedStyle(el)
@@ -410,8 +410,8 @@ const stopsWithoutIndicator = async (page: Page, maxStops = 120): Promise<string
       const repeated = el.dataset.focusStop === 'seen'
       el.dataset.focusStop = 'seen'
       const style = getComputedStyle(el)
-      // An outline drawn outside the element (offset >= 0) sits on the background behind it. One
-      // drawn inside (negative offset) sits on the element's own background.
+      // An outline drawn outside the element (offset >= 0) is drawn over the background behind it.
+      // One drawn inside (negative offset) is drawn over the element's own background.
       const outside = parseFloat(style.outlineOffset) >= 0
       let backdrop = 'rgb(255, 255, 255)'
       for (let node: HTMLElement | null = outside ? el.parentElement : el; node; node = node.parentElement) {
