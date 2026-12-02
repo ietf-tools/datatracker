@@ -16,7 +16,7 @@
         <ToastClose class="rounded-md border border-edge-strong px-3 py-1">Dismiss</ToastClose>
       </div>
     </ToastRoot>
-    <ToastViewport class="fixed right-3 bottom-3 left-3 z-50 m-0 flex list-none sm:left-auto sm:w-96 flex-col gap-2 p-0 outline-none" />
+    <ToastViewport class="fixed right-3 bottom-3 left-3 z-50 m-0 flex list-none sm:left-auto sm:w-96 flex-col gap-2 p-0" />
   </ToastProvider>
 </template>
 

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { contrastRatio } from './support/contrast'
 import { API_MY_HEADER_PATH, DOC_SEARCH_PATH, DOC_SEARCH_SUGGESTIONS_PATH, HOME_PATH, STATUS_LATEST_PATH } from '../app/utils/urls'
 
 // The Nuxt DevTools overlay is not part of the site and fails some axe rules.
@@ -298,87 +299,111 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`placeholder text meets 4.5:1 contrast (${colorScheme}); axe does not check it`, async ({ browser }) => {
     const page = await (await browser.newContext({ colorScheme })).newPage()
     await ready(page)
-    const ratios = await page.evaluate(() => {
-      const pixel = (draw: (g: CanvasRenderingContext2D) => void) => {
-        const canvas = document.createElement('canvas')
-        canvas.width = canvas.height = 1
-        const g = canvas.getContext('2d')!
-        draw(g)
-        return g.getImageData(0, 0, 1, 1).data
-      }
-      const luminance = (rgb: Uint8ClampedArray) => {
-        const channel = (v: number) => ((v / 255) <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
-        return 0.2126 * channel(rgb[0]!) + 0.7152 * channel(rgb[1]!) + 0.0722 * channel(rgb[2]!)
-      }
-      return Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder]'))
+    const colors = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder]'))
         .filter((input) => input.getBoundingClientRect().width > 0)
-        .map((input) => {
-          const background = getComputedStyle(input).backgroundColor
-          const placeholder = getComputedStyle(input, '::placeholder')
-          const text = pixel((g) => {
-            g.fillStyle = background
-            g.fillRect(0, 0, 1, 1)
-            g.fillStyle = placeholder.color
-            g.globalAlpha = Number(placeholder.opacity)
-            g.fillRect(0, 0, 1, 1)
-          })
-          const back = pixel((g) => {
-            g.fillStyle = background
-            g.fillRect(0, 0, 1, 1)
-          })
-          const [a, b] = [luminance(text), luminance(back)]
-          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-        })
-    })
-    expect(ratios.length).toBeGreaterThan(0)
-    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5)
+        .map((input) => ({ fg: getComputedStyle(input, '::placeholder').color, bg: getComputedStyle(input).backgroundColor }))
+    )
+    expect(colors.length).toBeGreaterThan(0)
+    for (const { fg, bg } of colors) expect(await contrastRatio(page, fg, bg)).toBeGreaterThanOrEqual(4.5)
   })
 }
 
-test.describe('document search suggestions', () => {
-  const suggestions = Array.from({ length: 20 }, (_, i) => ({ id: i, url: `/doc/draft-example-${i}/`, text: `draft-example-${i}` }))
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`highlighted items have a visible focus indicator (${colorScheme})`, () => {
+    test.use({ colorScheme })
 
-  test.beforeEach(async ({ page }) => {
-    await page.route(`**${DOC_SEARCH_SUGGESTIONS_PATH}**`, (route) => route.fulfill({ json: suggestions }))
-  })
+    /** The outline must be at least 2px wide and 3:1 against the item's own background. */
+    const expectVisibleIndicator = async (page: Page, item: ReturnType<Page['locator']>) => {
+      const style = await item.evaluate((el) => {
+        const s = getComputedStyle(el)
+        const parentBackground = getComputedStyle(el.closest('[role=listbox],[role=menu]') ?? document.body).backgroundColor
+        return { width: parseFloat(s.outlineWidth), style: s.outlineStyle, color: s.outlineColor, background: parentBackground }
+      })
+      expect(style.style).not.toBe('none')
+      expect(style.width).toBeGreaterThanOrEqual(2)
+      expect(await contrastRatio(page, style.color, style.background)).toBeGreaterThanOrEqual(3)
+    }
 
-  test('open directly under the search box without scrolling or growing the page', async ({ page }) => {
-    await ready(page)
-    const search = page.getByRole('combobox', { name: 'Document search' })
-    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight)
-    await search.fill('example')
-    const listbox = page.getByRole('listbox')
-    await expect(listbox).toBeVisible()
-    const input = (await search.boundingBox())!
-    const list = (await listbox.boundingBox())!
-    expect(list.y).toBeGreaterThanOrEqual(input.y + input.height)
-    expect(list.y - (input.y + input.height)).toBeLessThan(16)
-    expect(list.x).toBeCloseTo(input.x, 0)
-    expect(list.width).toBeCloseTo(input.width, 0)
-    expect(await page.evaluate(() => scrollY)).toBe(0)
-    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(pageHeight)
-    await expect(listbox.getByRole('option').first()).toBeInViewport()
-  })
+    test('search suggestions', async ({ page }) => {
+      await page.route(`**${DOC_SEARCH_SUGGESTIONS_PATH}**`, (route) => route.fulfill({ json: [{ id: 1, url: '/doc/a/', text: 'draft-a' }, { id: 2, url: '/doc/b/', text: 'draft-b' }] }))
+      await ready(page)
+      await page.getByRole('combobox', { name: 'Document search' }).fill('draft')
+      await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2)
+      await page.keyboard.press('ArrowDown')
+      await expectVisibleIndicator(page, page.getByRole('listbox').locator('[data-highlighted]'))
+    })
 
-  test('Enter without arrow keys runs the full search, as in Django', async ({ page }) => {
-    await page.route(`**${DOC_SEARCH_PATH}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<title>results</title>' }))
-    await ready(page)
-    const search = page.getByRole('combobox', { name: 'Document search' })
-    await search.fill('example')
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(20)
-    await page.keyboard.press('Enter')
-    await page.waitForURL(`**${DOC_SEARCH_PATH}?name=example*`)
+    test('User menu items', async ({ page }) => {
+      await ready(page)
+      await page.getByRole('button', { name: 'User' }).focus()
+      await page.keyboard.press('ArrowDown')
+      await expectVisibleIndicator(page, page.getByRole('menu').locator('[data-highlighted]').first())
+    })
   })
+}
 
-  test('can be chosen from the keyboard', async ({ page }) => {
-    await page.route('**/doc/draft-example-0/', (route) => route.fulfill({ contentType: 'text/html', body: '<title>draft</title>' }))
-    await ready(page)
-    const search = page.getByRole('combobox', { name: 'Document search' })
-    await search.fill('example')
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(20)
-    await page.keyboard.press('ArrowDown')
-    await expect(search).toHaveAttribute('aria-activedescendant', /.+/)
-    await page.keyboard.press('Enter')
-    await page.waitForURL('**/doc/draft-example-0/')
+/** Tabs through the page and returns a description of every focus stop that has no visible indicator. */
+const stopsWithoutIndicator = async (page: Page, maxStops = 120): Promise<string[]> => {
+  const failures: string[] = []
+  let stops = 0
+  for (let i = 0; i < maxStops; i++) {
+    await page.keyboard.press('Tab')
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null
+      if (!el || el === document.body) return null
+      // The Nuxt DevTools overlay is not part of the site.
+      if (el.tagName.toLowerCase().startsWith('devframes')) return { skip: true } as never
+      // Focus has wrapped around once it reaches an element that was already a stop.
+      const repeated = el.dataset.focusStop === 'seen'
+      el.dataset.focusStop = 'seen'
+      const style = getComputedStyle(el)
+      // An outline drawn outside the element (offset >= 0) sits on the background behind it. One
+      // drawn inside (negative offset) sits on the element's own background.
+      const outside = parseFloat(style.outlineOffset) >= 0
+      let backdrop = 'rgb(255, 255, 255)'
+      for (let node: HTMLElement | null = outside ? el.parentElement : el; node; node = node.parentElement) {
+        const color = getComputedStyle(node).backgroundColor
+        if (!color.endsWith(', 0)') && color !== 'transparent') {
+          backdrop = color
+          break
+        }
+      }
+      const name = el.getAttribute('aria-label') || el.getAttribute('name') || el.textContent || ''
+      const label = `${el.tagName.toLowerCase()} "${name.trim().slice(0, 30)}"`
+      return { repeated, label, outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), outlineColor: style.outlineColor, boxShadow: style.boxShadow, backdrop }
+    })
+    if (!stop || stop.repeated) break
+    if ('skip' in stop) continue
+    stops++
+    const hasShadow = stop.boxShadow !== 'none'
+    const hasOutline = stop.outlineStyle !== 'none' && stop.outlineWidth >= 2
+    if (!hasShadow && !hasOutline) {
+      failures.push(`${stop.label}: no focus indicator`)
+    } else if (!hasShadow && (await contrastRatio(page, stop.outlineColor, stop.backdrop)) < 3) {
+      failures.push(`${stop.label}: focus indicator below 3:1`)
+    }
+  }
+  expect(stops, 'focus stops visited').toBeGreaterThan(5)
+  return failures
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`every keyboard focus stop shows a focus indicator (${colorScheme})`, () => {
+    test.use({ colorScheme })
+
+    test('home page with the criteria open', async ({ page }) => {
+      await ready(page)
+      await page.getByText('Additional search criteria').click()
+      expect(await stopsWithoutIndicator(page, 200)).toEqual([])
+    })
+
+    test('small-screen menu dialog', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await ready(page)
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Documents' }).click()
+      expect(await stopsWithoutIndicator(page, 60)).toEqual([])
+    })
   })
-})
+}

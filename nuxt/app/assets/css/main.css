@@ -44,6 +44,14 @@
     outline-offset: 2px;
   }
 
+  /* Reka marks the active item of a menu or list with data-highlighted. In the search combobox,
+     focus stays in the input, so this outline is the only focus indicator (WCAG 2.4.7). It is drawn
+     inside the item so that the popup does not clip it. */
+  [data-highlighted] {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -58,7 +66,8 @@
 
 /* In forced colors mode, use the system Highlight color. */
 @media (forced-colors: active) {
-  :focus-visible {
+  :focus-visible,
+  [data-highlighted] {
     outline-color: Highlight;
   }
 }
