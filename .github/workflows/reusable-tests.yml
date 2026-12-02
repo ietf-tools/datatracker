@@ -43,6 +43,11 @@ jobs:
       run: |
         /usr/local/bin/wait-for db:5432 -- echo "DB ready"
         
+    - name: Check that the Nuxt API schema is current
+      run: |
+        ./ietf/manage.py spectacular --urlconf ietf.api.urls_nuxt --format openapi-json --file nuxt/openapi/schema.json
+        git diff --exit-code -- nuxt/openapi/schema.json
+
     - name: Run all tests
       shell: bash
       run: |

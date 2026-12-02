@@ -2,7 +2,6 @@
 
 Nuxt front end that replaces Django templates route by route. See [PLAN.md](PLAN.md).
 
-    nvm use
     npm install
     npm run dev
 
