@@ -1,35 +1,14 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
-"""Menu data for the site header, served as JSON for the Nuxt front end
+"""Menu data for the site header, served as JSON to the Nuxt front end.
 
-The menu is a tree of nodes. A node is a dict with a ``label`` and, optionally, an
-``href`` (a link), ``children`` (more nodes) and an ``id``. A node with children and no
-``href`` is a labelled group.
+A menu node is a dict with a ``label`` and optionally ``href``, ``children`` and ``id``. A node
+with children and no ``href`` is a labelled group.
 
-Anonymous content (everything every visitor sees) comes from ``site_menu()``,
-``anon_user_menu()``, ``footer_links()`` and ``group_menu()``. Items that depend on the
-signed-in user come from ``user_items()`` and ``authenticated_user_menu()``, so that all
-role logic stays in Django.
-
-Node ids
---------
-Ids mark the places where per-user items are appended (to the end of that node's
-``children``) and where the group flyouts attach.
-
-``groups``                  Groups menu
-``groups.<acronym>``        One parent in the Groups menu (area, IAB, IRTF, ...); the key
-                            into ``group_menu()``
-``groups.other``            Groups > By area/parent > Other
-``documents``               Documents menu. Per-user items appended here: My tracked
-                            docs, RFC status changes, IESG, IRSG ballot status, Manage,
-                            Review Teams, NomComs
-``meetings``                Meetings menu. Per-user items: Request an interim meeting,
-                            Manage
-``other``                   Other menu. Per-user items: List of other SDO groups
-``other.statistics``        Other > Statistics. Per-user items: Reviews, Annual report
-                            inputs
-``user``                    User menu. Replaced as a whole by ``authenticated_user_menu()``
-                            for signed-in users
-``user.subscriptions``      User > List subscriptions
+The anonymous builders (``site_menu``, ``anon_user_menu``, ``footer_links``, ``group_menu``) must
+not depend on the user. ``user_items`` and ``authenticated_user_menu`` hold all role logic.
+``user_items`` returns nodes keyed by the ``id`` of the node they are appended to, so a node needs
+an ``id`` wherever per-user items attach. ``group_menu`` is keyed by the ``groups.<acronym>`` ids
+of the Groups menu parents.
 """
 
 from django.urls import reverse as urlreverse
@@ -51,7 +30,7 @@ from ietf.name.models import GroupTypeName
 
 
 def node(label, href=None, children=None, id=None):
-    """Build a menu node, leaving out the optional keys that have no value"""
+    """Builds a menu node, omitting optional keys that have no value."""
     n = {"label": label}
     if href is not None:
         n["href"] = href
@@ -63,23 +42,23 @@ def node(label, href=None, children=None, id=None):
 
 
 def link(label, url_name, **kwargs):
-    """A link node whose href is the reverse() of a URL name"""
+    """Link node whose href is the reverse() of ``url_name``."""
     return node(label, href=urlreverse(url_name, kwargs=kwargs or None))
 
 
 def group(label, *children, id=None):
-    """A labelled group of nodes"""
+    """Labelled group of nodes."""
     return node(label, children=list(children), id=id)
 
 
 def username_part(user):
-    """The username as shown in the menu: the part before any '@'"""
+    """Username without the domain part ('@' and after)."""
     return user.username.split("@")[0]
 
 
 def _groups_menu():
     parent_nodes = []
-    for p in parents.all():  # .all() so that this is not the module-level cached result
+    for p in parents.all():  # .all() avoids the queryset result cached at module level
         annotate_menu_parent(p)
         if p.acronym == "iab":
             parent_nodes.append(
@@ -199,7 +178,7 @@ def _other_menu():
 
 
 def site_menu():
-    """The anonymous top-level menus"""
+    """Anonymous top-level menus."""
     return [_groups_menu(), _documents_menu(), _meetings_menu(), _other_menu()]
 
 
@@ -217,7 +196,7 @@ def _subscriptions_menu():
 
 
 def anon_user_menu():
-    """The User menu as seen by someone who is not signed in"""
+    """User menu for an anonymous visitor."""
     return group(
         "User",
         link("Sign in", "ietf.ietfauth.views.login"),
@@ -255,12 +234,12 @@ def footer_info(bugreport_email):
 
 
 def group_menu():
-    """The groups under each parent in the Groups menu, keyed by parent node id
+    """Groups under each Groups menu parent, keyed by parent node id.
 
-    Each value is a list of labelled groups, one per group type, whose children are
-    links labelled "acronym — name".
+    Each value is a list of labelled groups, one per group type, with links labelled
+    "acronym — name".
     """
-    # The IAB itself leads its own list, ahead of the groups it parents.
+    # The IAB group is listed first in its own flyout.
     iab = Group.objects.get(acronym="iab")
     by_parent = {
         f"groups.{iab.acronym}": {
@@ -293,9 +272,9 @@ def group_menu():
 
 
 def user_items(user):
-    """Items to append to nodes of the site menu for a signed-in user
+    """Per-user nodes to append to the site menu, as {node id: [nodes]}.
 
-    Returns {node id: [nodes]}. Ids with nothing to add are left out.
+    Ids with nothing to add are omitted.
     """
     items = {}
     if not (user and user.is_authenticated):
@@ -401,10 +380,9 @@ def user_items(user):
 
 
 def authenticated_user_menu(user):
-    """The User menu for a signed-in user, replacing the anonymous one
+    """User menu for a signed-in user, replacing the anonymous one.
 
-    Sign out is not included: it is a POST that needs a CSRF token, so it is served
-    separately.
+    Sign out is excluded because it is a POST that needs a CSRF token (see MyHeaderView).
     """
     person = getattr(user, "person", None)
     children = [link("Account info", "ietf.ietfauth.views.profile")]

@@ -3,10 +3,8 @@
 import * as z from 'zod';
 
 /**
- * A node in a menu tree
- *
- * A node with an href is a link. A node with children and no href is a labelled group.
- * The tree is recursive; consumers render it to a limited depth.
+ * Menu tree node. With ``href`` it is a link. With ``children`` and no ``href`` it is a
+ * labelled group. The tree is recursive.
  */
 export const zMenuNode = z.object({
     label: z.string(),
@@ -25,7 +23,7 @@ export const zFooter = z.object({
 });
 
 /**
- * Group flyouts, keyed by the id of the parent node in the site menu
+ * Group menus keyed by the id of the parent node in the site menu.
  */
 export const zGroupMenuResponse = z.record(z.string(), z.array(zMenuNode));
 
@@ -35,7 +33,7 @@ export const zSignOut = z.object({
 });
 
 /**
- * Header data that depends on who is signed in. Never shared between users.
+ * Header data for the signed-in user. Never shared between users.
  */
 export const zMyHeaderResponse = z.object({
     authenticated: z.boolean(),
@@ -47,7 +45,7 @@ export const zMyHeaderResponse = z.object({
 });
 
 /**
- * Site-wide header and footer data, identical for every visitor
+ * Header and footer data that is identical for every visitor.
  */
 export const zSiteResponse = z.object({
     menu: z.array(zMenuNode),

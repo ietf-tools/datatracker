@@ -1,5 +1,5 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
-"""Site header APIs: anonymous site and group menu data, and per-user menu data"""
+"""Site header APIs: anonymous site and group menu data, and per-user menu data."""
 
 from django.conf import settings
 from django.middleware.csrf import get_token
@@ -24,14 +24,14 @@ ANON_MAX_AGE = 30 * 60
 
 
 class AnonymousHeaderAPIView(APIView):
-    """Base for anonymous, publicly cacheable views
+    """Base for anonymous views that shared caches may store.
 
     No authentication is attempted, so the response cannot depend on the user.
     """
 
     authentication_classes: list[type] = []
     permission_classes = [AllowAny]
-    # Plain schema, without the standardized error responses: these views take no input
+    # Plain AutoSchema. These views take no input, so they need no standard error responses.
     schema = AutoSchema()
 
 
@@ -39,8 +39,8 @@ class AnonymousHeaderAPIView(APIView):
 @extend_schema(
     responses=SiteResponseSerializer,
     description=(
-        "Menus and footer data that are the same for every visitor, so the "
-        "response can be cached for everyone."
+        "Menus and footer data that are identical for every visitor, so shared caches "
+        "may store the response."
     ),
 )
 class SiteView(AnonymousHeaderAPIView):
@@ -57,8 +57,8 @@ class SiteView(AnonymousHeaderAPIView):
 @extend_schema(
     responses=GroupMenuResponseSerializer,
     description=(
-        "The groups under each parent in the site menu's Groups menu, keyed by "
-        "the id of the parent node. The same for every visitor."
+        "The groups under each parent in the Groups menu, keyed by parent node id. "
+        "Identical for every visitor."
     ),
 )
 class GroupMenuView(AnonymousHeaderAPIView):
@@ -70,8 +70,8 @@ class GroupMenuView(AnonymousHeaderAPIView):
 @extend_schema(
     responses=MyHeaderResponseSerializer,
     description=(
-        "Menu items and details that depend on who is signed in. Never cached "
-        "or shared. A visitor who is not signed in gets authenticated=false."
+        "Menu items and details that depend on the signed-in user. Not cached. "
+        "An anonymous visitor gets authenticated=false."
     ),
 )
 class MyHeaderView(APIView):

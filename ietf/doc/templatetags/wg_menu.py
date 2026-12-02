@@ -61,7 +61,7 @@ parents = Group.objects.filter(
 
 
 def annotate_menu_parent(p):
-    """Set short_name and menu_url on a parent group for use in the site menu"""
+    """Sets short_name and menu_url on a menu parent group."""
     p.short_name = parent_short_names.get(p.acronym) or p.name
     if p.short_name.endswith(" Area"):
         p.short_name = p.short_name[: -len(" Area")]

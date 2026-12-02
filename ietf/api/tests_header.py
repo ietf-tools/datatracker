@@ -1,5 +1,5 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
-"""Tests for the site header APIs: anonymous site and group menu data, per-user menu data"""
+"""Tests for the site header APIs."""
 
 from urllib.parse import quote
 import json
@@ -17,7 +17,7 @@ NODE_KEYS = {"label", "href", "id", "children"}
 
 
 def collect_nodes(nodes):
-    """Yield every node in a list of menu nodes, depth first"""
+    """Yields every node in a list of menu nodes, depth first."""
     for n in nodes:
         yield n
         yield from collect_nodes(n.get("children", []))
@@ -35,7 +35,7 @@ class HeaderApiTestCase(TestCase):
     client_class = APIClient
 
     def assertNodes(self, nodes):
-        """Every node has a string label and nothing but the known optional keys"""
+        """Every node has a string label and only the known optional keys."""
         self.assertIsInstance(nodes, list)
         for n in collect_nodes(nodes):
             self.assertIsInstance(n["label"], str)
@@ -102,7 +102,7 @@ class SiteApiTests(HeaderApiTestCase):
         self.assertIn("groups.tst", ids)  # a parent that is not a fixed name
 
     def test_anonymous_content_only(self):
-        """Items that depend on the user must not be in the anonymous data"""
+        """Per-user items are not in the anonymous data."""
         text = self.client.get(self.url).content.decode()
         for label in (
             "My tracked docs",
@@ -116,7 +116,7 @@ class SiteApiTests(HeaderApiTestCase):
             self.assertNotIn(label, text)
 
     def test_no_group_lists(self):
-        """The per-parent group lists are served separately"""
+        """The per-parent group lists are served by a separate endpoint."""
         parent = next(
             n
             for n in collect_nodes(self.client.get(self.url).json()["menu"])
@@ -133,7 +133,7 @@ class SiteApiTests(HeaderApiTestCase):
         self.assertNotIn("X-Datatracker-Is-Authenticated", r.headers)
 
     def test_identical_for_every_user(self):
-        # create the people first: a role in a new area would add a menu parent
+        # Create the people first. A role in a new area adds a menu parent.
         ad = self.person_with_role("ad", group__type_id="area", group__state_id="active")
         secretariat = self.person_with_role("secr", group__acronym="secretariat")
         anonymous = self.client.get(self.url)
@@ -186,7 +186,7 @@ class GroupMenuApiTests(HeaderApiTestCase):
         self.assertEqual(len(wgs["children"]), 1)
         child = wgs["children"][0]
         self.assertEqual(child["href"], urlreverse("ietf.group.views.group_home", kwargs={"group_type": "wg", "acronym": "wgone"}))
-        # labels are plain text, not HTML-escaped
+        # Labels are plain text, not HTML-escaped.
         self.assertEqual(child["label"], "wgone — WG One & Co")
 
     def test_iab_leads_its_own_list(self):
@@ -267,13 +267,13 @@ class MyHeaderApiTests(HeaderApiTestCase):
             urlreverse("django.contrib.auth.views.logout"),
         )
         self.assertTrue(data["sign_out"]["csrf_token"])
-        # items every signed-in user gets
+        # Items every signed-in user gets.
         self.assertEqual(
             {n["label"] for n in data["items"]["documents"]},
             {"My tracked docs", "IESG", "IRSG ballot status"},
         )
         self.assertEqual([n["label"] for n in data["items"]["other.statistics"]], ["Reviews"])
-        # but none of the role-gated ones
+        # No role-gated items.
         self.assertNotIn("meetings", data["items"])
         self.assertNotIn("other", data["items"])
         user_labels = labels([data["user_menu"]])
@@ -305,7 +305,7 @@ class MyHeaderApiTests(HeaderApiTestCase):
             [n["label"] for n in ad_menu["children"]],
             ["My docs", "Next telechat", "Discusses", "Milestone review", "Last Call docs"],
         )
-        # The href is URL-encoded; the random test person may have a non-ASCII name
+        # The href is URL-encoded, and the random test person may have a non-ASCII name.
         self.assertIn(quote(person.full_name_as_key()), ad_menu["children"][0]["href"])
         self.assertNotIn("IETF secretariat", labels([data["user_menu"]]))
 
@@ -331,7 +331,7 @@ class MyHeaderApiTests(HeaderApiTestCase):
         self.assertIn("mywg wg meetings", labels(meetings))
 
     def test_query_count_does_not_grow_with_roles(self):
-        """Each extra group the user chairs should cost at most a handful of queries"""
+        """Each extra group the user chairs adds at most a few queries."""
         person = self.person_with_role(
             "chair", group=GroupFactory(type_id="wg", state_id="active")
         )

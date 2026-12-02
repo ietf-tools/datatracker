@@ -9,7 +9,7 @@
         "/api/anon/v1/_site.json": {
             "get": {
                 "operationId": "anon_v1__site.json_retrieve",
-                "description": "Menus and footer data that are the same for every visitor, so the response can be cached for everyone.",
+                "description": "Menus and footer data that are identical for every visitor, so shared caches may store the response.",
                 "tags": [
                     "anon"
                 ],
@@ -33,7 +33,7 @@
         "/api/anon/v1/group-menu.json": {
             "get": {
                 "operationId": "anon_v1_group_menu.json_retrieve",
-                "description": "The groups under each parent in the site menu's Groups menu, keyed by the id of the parent node. The same for every visitor.",
+                "description": "The groups under each parent in the Groups menu, keyed by parent node id. Identical for every visitor.",
                 "tags": [
                     "anon"
                 ],
@@ -57,7 +57,7 @@
         "/api/my/v1/header.json": {
             "get": {
                 "operationId": "my_v1_header.json_retrieve",
-                "description": "Menu items and details that depend on who is signed in. Never cached or shared. A visitor who is not signed in gets authenticated=false.",
+                "description": "Menu items and details that depend on the signed-in user. Not cached. An anonymous visitor gets authenticated=false.",
                 "tags": [
                     "my"
                 ],
@@ -121,7 +121,7 @@
             },
             "GroupMenuResponse": {
                 "type": "object",
-                "description": "Group flyouts, keyed by the id of the parent node in the site menu",
+                "description": "Group menus keyed by the id of the parent node in the site menu.",
                 "additionalProperties": {
                     "type": "array",
                     "items": {
@@ -131,7 +131,7 @@
             },
             "MenuNode": {
                 "type": "object",
-                "description": "A node in a menu tree\n\nA node with an href is a link. A node with children and no href is a labelled group.\nThe tree is recursive; consumers render it to a limited depth.",
+                "description": "Menu tree node. With ``href`` it is a link. With ``children`` and no ``href`` it is a\nlabelled group. The tree is recursive.",
                 "properties": {
                     "label": {
                         "type": "string",
@@ -143,7 +143,7 @@
                     },
                     "id": {
                         "type": "string",
-                        "description": "Stable identifier, present where per-user items attach"
+                        "description": "Identifier of a node that per-user items can be appended to"
                     },
                     "children": {
                         "type": "array",
@@ -158,7 +158,7 @@
             },
             "MyHeaderResponse": {
                 "type": "object",
-                "description": "Header data that depends on who is signed in. Never shared between users.",
+                "description": "Header data for the signed-in user. Never shared between users.",
                 "properties": {
                     "authenticated": {
                         "type": "boolean"
@@ -227,7 +227,7 @@
             },
             "SiteResponse": {
                 "type": "object",
-                "description": "Site-wide header and footer data, identical for every visitor",
+                "description": "Header and footer data that is identical for every visitor.",
                 "properties": {
                     "menu": {
                         "type": "array",

@@ -1,5 +1,5 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
-"""Serializers for the site header APIs (see ietf.api.header_menu)"""
+"""Serializers for the site header APIs (see ietf.api.header_menu)."""
 
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.utils import extend_schema_field
@@ -10,24 +10,21 @@ from rest_framework import serializers
     {"type": "array", "items": {"$ref": "#/components/schemas/MenuNode"}}
 )
 class MenuNodeListField(serializers.Field):
-    """A list of MenuNodes: the recursive part of MenuNodeSerializer"""
+    """Recursive ``children`` field of MenuNodeSerializer, typed as a list of MenuNode."""
 
     def to_representation(self, value):
         return MenuNodeSerializer(value, many=True).data
 
 
 class MenuNodeSerializer(serializers.Serializer):
-    """A node in a menu tree
-
-    A node with an href is a link. A node with children and no href is a labelled group.
-    The tree is recursive; consumers render it to a limited depth.
-    """
+    """Menu tree node. With ``href`` it is a link. With ``children`` and no ``href`` it is a
+    labelled group. The tree is recursive."""
 
     label = serializers.CharField(help_text="Text of the link or group")
     href = serializers.CharField(required=False, help_text="Link destination")
     id = serializers.CharField(
         required=False,
-        help_text="Stable identifier, present where per-user items attach",
+        help_text="Identifier of a node that per-user items can be appended to",
     )
     children = MenuNodeListField(required=False)
 
@@ -42,7 +39,7 @@ class FooterSerializer(serializers.Serializer):
 
 
 class SiteResponseSerializer(serializers.Serializer):
-    """Site-wide header and footer data, identical for every visitor"""
+    """Header and footer data that is identical for every visitor."""
 
     menu = MenuNodeSerializer(many=True)
     user_menu = MenuNodeSerializer()
@@ -50,7 +47,7 @@ class SiteResponseSerializer(serializers.Serializer):
 
 
 class GroupMenuResponseSerializer(serializers.Serializer):
-    """Group flyouts, keyed by the id of the parent node in the site menu"""
+    """Group menus keyed by the id of the parent node in the site menu."""
 
     def to_representation(self, instance):
         return {
@@ -60,7 +57,7 @@ class GroupMenuResponseSerializer(serializers.Serializer):
 
 
 class GroupMenuResponseSchema(OpenApiSerializerExtension):
-    """Describe GroupMenuResponse as an object with arbitrary keys, each a list of MenuNodes"""
+    """Describes GroupMenuResponse as an object with arbitrary keys, each a list of MenuNode."""
 
     target_class = "ietf.api.serializers_header.GroupMenuResponseSerializer"
 
@@ -68,7 +65,7 @@ class GroupMenuResponseSchema(OpenApiSerializerExtension):
         menu_node = auto_schema.resolve_serializer(MenuNodeSerializer, direction)
         return {
             "type": "object",
-            "description": "Group flyouts, keyed by the id of the parent node in the site menu",
+            "description": "Group menus keyed by the id of the parent node in the site menu.",
             "additionalProperties": {"type": "array", "items": menu_node.ref},
         }
 
@@ -79,7 +76,7 @@ class SignOutSerializer(serializers.Serializer):
 
 
 class MyHeaderResponseSerializer(serializers.Serializer):
-    """Header data that depends on who is signed in. Never shared between users."""
+    """Header data for the signed-in user. Never shared between users."""
 
     authenticated = serializers.BooleanField()
     username = serializers.CharField(allow_null=True)

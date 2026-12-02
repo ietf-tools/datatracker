@@ -102,12 +102,12 @@ ANONYMOUS_API_PREFIX = "/api/anon/"
 
 
 def anonymous_api_middleware(get_response):
-    """Middleware that keeps /api/anon/ responses identical for every user
+    """Strips session state from /api/anon/ responses so shared caches can serve every user.
 
-    These responses are cached for everyone. They never read the session, but because
-    SESSION_SAVE_EVERY_REQUEST is on, a request that carries a session cookie would
-    otherwise get "Vary: Cookie" and a refreshed session cookie. Strip both. Must come
-    before SessionMiddleware in MIDDLEWARE so that it sees the response afterwards.
+    These views do not read the session. SESSION_SAVE_EVERY_REQUEST still adds ``Vary: Cookie``
+    and a refreshed session cookie to any request that carries a session cookie. This middleware
+    removes both. It must precede SessionMiddleware in MIDDLEWARE so that it sees the response
+    after SessionMiddleware has modified it.
     """
 
     def strip_session_state(request):
@@ -133,7 +133,7 @@ def is_authenticated_header_middleware(get_response):
     """Middleware to add an is-authenticated header to the response"""
     def add_header(request):
         response = get_response(request)
-        # Not on the anonymous APIs: reading request.user would load the session.
+        # Skipped for the anonymous APIs, because reading request.user loads the session.
         if not request.path.startswith(ANONYMOUS_API_PREFIX):
             response["X-Datatracker-Is-Authenticated"] = "yes" if request.user.is_authenticated else "no"
         return response
