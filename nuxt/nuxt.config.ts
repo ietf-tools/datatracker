@@ -24,7 +24,14 @@ export default defineNuxtConfig({
     devProxy: {
       '/api/': { target: `${django}/api/`, changeOrigin: true },
       '/doc/select2search/': { target: `${django}/doc/select2search/`, changeOrigin: true },
-      '/status/latest.json': { target: `${django}/status/latest.json`, changeOrigin: true }
+      '/status/latest.json': { target: `${django}/status/latest.json`, changeOrigin: true },
+      // Django-rendered sign-in pages and their assets. Django rejects a POST whose Origin differs
+      // from its Host (CSRF), so the Origin is rewritten to Django's. autoRewrite points redirects
+      // back at the Nuxt origin.
+      '/accounts/': { target: `${django}/accounts/`, changeOrigin: true, autoRewrite: true, headers: { Origin: django } },
+      '/group/groupmenu.json': { target: `${django}/group/groupmenu.json`, changeOrigin: true },
+      '/static/': { target: `${django}/static/`, changeOrigin: true },
+      '/_static/': { target: `${django}/_static/`, changeOrigin: true }
     }
   },
   runtimeConfig: {
