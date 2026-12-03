@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 from email.utils import parseaddr
 from io import StringIO
@@ -63,6 +64,7 @@ from ietf.submit.utils import (expirable_submissions, expire_submission, find_su
                                process_submission_xml, process_uploaded_submission, 
                                process_and_validate_submission, apply_yang_checker_to_draft, 
                                run_all_yang_model_checks, ensure_person_email_info_exists,
+                               populate_yang_model_dirs,
                                person_for_submission_entry, unattached_addresses, UnattachedAddress)
 from ietf.submit.views import access_token_is_valid, auth_token_is_valid
 from ietf.utils import tool_version
@@ -4085,6 +4087,93 @@ class YangCheckerTests(TestCase):
         checker.check_file_txt.return_value = (True, "whee", None, None, {})
         apply_yang_checker_to_draft(checker, draft)
         self.assertEqual(checker.check_file_txt.call_args, mock.call(draft.get_file_name()))
+
+
+class PopulateYangModelDirsTests(TestCase):
+    """Which files populate_yang_model_dirs() writes for the models in drafts and RFCs"""
+
+    MODEL_TEMPLATE = """
+1.  A model
+
+   <CODE BEGINS> file "{file_name}"
+   module {module_name} {{
+     namespace "urn:example:test-model";
+     prefix tm;
+   }}
+   <CODE ENDS>
+"""
+
+    def setUp(self):
+        super().setUp()
+        # Everything the function writes should be in the two model directories
+        self.scratch = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.scratch, ignore_errors=True)
+        self.draft_moddir = self.scratch / "inner" / "draftmod"
+        self.rfc_moddir = self.scratch / "inner" / "rfcmod"
+        overrides = override_settings(
+            SUBMIT_YANG_DRAFT_MODEL_DIR=str(self.draft_moddir),
+            SUBMIT_YANG_RFC_MODEL_DIR=str(self.rfc_moddir),
+        )
+        overrides.enable()
+        self.addCleanup(overrides.disable)
+
+    def populate(self, source_path, file_name, module_name="test-model", mtime=None):
+        source_path.write_text(
+            self.MODEL_TEMPLATE.format(file_name=file_name, module_name=module_name)
+        )
+        if mtime is not None:
+            os.utime(source_path, (mtime, mtime))
+        with mock.patch("ietf.submit.utils.subprocess.call") as mock_call:
+            populate_yang_model_dirs()
+        self.assertEqual(mock_call.call_count, 1)  # the copy of the draft models
+        return sorted(str(p.relative_to(self.scratch)) for p in self.scratch.rglob("*") if p.is_file())
+
+    def test_draft_model(self):
+        draft_path = Path(settings.INTERNET_DRAFT_PATH) / "draft-test-model-00.txt"
+        self.assertEqual(
+            self.populate(draft_path, "test-model@2024-01-01.yang"),
+            ["inner/draftmod/test-model@2024-01-01.yang"],
+        )
+        self.assertAlmostEqual(
+            (self.draft_moddir / "test-model@2024-01-01.yang").stat().st_mtime,
+            draft_path.stat().st_mtime,
+            places=3,
+        )
+        # example models are not kept
+        self.assertEqual(self.populate(draft_path, "example-model.yang", "example-model"), [])
+
+    def test_draft_model_with_unusable_file_name(self):
+        draft_path = Path(settings.INTERNET_DRAFT_PATH) / "draft-test-model-00.txt"
+        for file_name in [
+            "../outside.yang",
+            "../../outside.yang",
+            "sub/dir.yang",
+            "with space.yang",
+            "test-model.yang.txt",
+            str(self.scratch / "absolute.yang"),
+        ]:
+            with self.subTest(file_name=file_name):
+                self.assertEqual(self.populate(draft_path, file_name), [])
+
+    def test_quotes_are_removed_from_file_name(self):
+        draft_path = Path(settings.INTERNET_DRAFT_PATH) / "draft-test-model-00.txt"
+        self.assertEqual(
+            self.populate(draft_path, 'test-"model".yang'),
+            ["inner/draftmod/test-model.yang"],
+        )
+        self.assertEqual(self.populate(draft_path, '"../outside".yang'), [])
+
+    def test_rfc_model(self):
+        rfc_path = Path(settings.RFC_PATH) / "rfc9999.txt"
+        self.assertEqual(
+            self.populate(rfc_path, "ietf-test-model.yang", "ietf-test-model"),
+            ["inner/rfcmod/ietf-test-model.yang"],
+        )
+        # An RFC is only read if it is newer than the newest file in the directory
+        self.assertEqual(
+            self.populate(rfc_path, "../outside.yang", "ietf-other-model", mtime=time.time() + 60),
+            ["inner/rfcmod/ietf-test-model.yang"],
+        )
 
 
 class SubmissionPersonMatchingTests(BaseSubmitTestCase):
