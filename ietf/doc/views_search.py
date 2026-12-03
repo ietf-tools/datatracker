@@ -48,7 +48,7 @@ from django import forms
 from django.conf import settings
 from django.core.cache import cache, caches
 from django.urls import reverse as urlreverse
-from django.db.models import Count, Model, Q
+from django.db.models import Count, F, Model, Q
 from django.http import Http404, HttpResponseBadRequest, HttpResponse, HttpResponseRedirect, QueryDict
 from django.shortcuts import render
 from django.utils import timezone
@@ -1076,7 +1076,7 @@ def ajax_select2_search_docs(request, model_name, doc_type): # TODO - remove mod
         for t in q:
             qs = qs.filter(name__icontains=t)
 
-        objs = qs.distinct().order_by("name")[:20]
+        objs = qs.distinct().order_by(F("rfc_number").asc(nulls_last=True), "name")[:20]
 
     return HttpResponse(select2_id_doc_name_json(model, objs), content_type='application/json')
 

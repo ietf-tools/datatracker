@@ -115,6 +115,13 @@ IESG_STATCHG_CONFLREV_ACTIVE_STATES = ("iesgeval", "defer")
 IESG_SUBSTATE_TAGS = ('ad-f-up', 'need-rev', 'extpty')
 
 
+def document_name_key(document):
+    """Sort key for document names that orders RFCs by RFC number."""
+    if document.rfc_number is not None:
+        return (0, document.rfc_number, document.name)
+    return (1, 0, document.name)
+
+
 def validate_doc_keywords(value):
     if (
         not isinstance(value, list | tuple | set) 

@@ -273,7 +273,7 @@ class Person(models.Model):
         return Document.objects.filter(documentauthor__person=self, type='draft').exists()
 
     def rfcs(self):
-        from ietf.doc.models import Document
+        from ietf.doc.models import Document, document_name_key
         # When RfcAuthors are populated, this may over-return if an author is dropped
         # from the author list between the final draft and the published RFC. Should
         # ignore DocumentAuthors when an RfcAuthor exists for a draft.
@@ -291,7 +291,7 @@ class Person(models.Model):
                 type="rfc", rfcauthor__person=self
             ).values_list("pk", flat=True)
         )
-        return sorted(Document.objects.filter(pk__in=ids), key=lambda d: d.name)
+        return sorted(Document.objects.filter(pk__in=ids), key=document_name_key)
 
     def active_drafts(self):
         from ietf.doc.models import Document
