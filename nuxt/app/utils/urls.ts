@@ -27,12 +27,12 @@ export const API_SITE_PATH = `${API_PREFIX}anon/v1/_site.json`
 export const API_GROUP_MENU_PATH = `${API_PREFIX}anon/v1/group-menu.json`
 export const API_HOME_PATH = `${API_PREFIX}anon/v1/home.json`
 export const API_MY_HEADER_PATH = `${API_PREFIX}my/v1/header.json`
-export const API_PROFILE_PATH = `${API_PREFIX}my/v1/profile.json`
-export const API_PROFILE_DETAILS_PATH = `${API_PREFIX}my/v1/profile/details/`
-export const API_PROFILE_ASCII_SUGGESTION_PATH = `${API_PREFIX}my/v1/profile/ascii-suggestion/`
-export const API_PROFILE_EMAILS_PATH = `${API_PREFIX}my/v1/profile/emails/`
-export const API_PROFILE_NEW_EMAIL_PATH = `${API_PREFIX}my/v1/profile/new-email/`
-export const API_PROFILE_ROLES_PATH = `${API_PREFIX}my/v1/profile/roles/`
+export const API_PROFILE_PATH = `${API_PREFIX}my/v1/accounts/profile.json`
+export const API_PROFILE_DETAILS_PATH = `${API_PREFIX}my/v1/accounts/profile/details/`
+export const API_PROFILE_ASCII_SUGGESTION_PATH = `${API_PREFIX}my/v1/accounts/profile/ascii-suggestion/`
+export const API_PROFILE_EMAILS_PATH = `${API_PREFIX}my/v1/accounts/profile/emails/`
+export const API_PROFILE_NEW_EMAIL_PATH = `${API_PREFIX}my/v1/accounts/profile/new-email/`
+export const API_PROFILE_ROLES_PATH = `${API_PREFIX}my/v1/accounts/profile/roles/`
 
 // Images served from public/
 export const IETF_LOGO_SRC = '/ietf-logo.svg'

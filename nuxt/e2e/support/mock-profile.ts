@@ -37,7 +37,7 @@ export const mockProfile = async (page: Page, options: { signedIn?: boolean } = 
   }
 
   await page.route(`**${API_MY_HEADER_PATH}`, (route) => json(route, 200, options.signedIn === false ? myAnonymous : myAd))
-  await page.route('**/api/my/v1/profile**', async (route) => {
+  await page.route(`**${API_PROFILE_PATH.replace(/\.json$/, '')}**`, async (route) => {
     const request = route.request()
     const method = request.method()
     const path = new URL(request.url()).pathname

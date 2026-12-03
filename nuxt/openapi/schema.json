@@ -78,36 +78,9 @@
                 }
             }
         },
-        "/api/my/v1/header.json": {
+        "/api/my/v1/accounts/profile.json": {
             "get": {
-                "operationId": "my_v1_header.json_retrieve",
-                "description": "Menu items and details that depend on the signed-in user. Not cached. An anonymous visitor gets authenticated=false.",
-                "tags": [
-                    "my"
-                ],
-                "security": [
-                    {
-                        "cookieAuth": []
-                    },
-                    {}
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MyHeaderResponse"
-                                }
-                            }
-                        },
-                        "description": ""
-                    }
-                }
-            }
-        },
-        "/api/my/v1/profile.json": {
-            "get": {
-                "operationId": "my_v1_profile.json_retrieve",
+                "operationId": "my_v1_accounts_profile.json_retrieve",
                 "description": "Everything the profile page shows. Never shared between users.",
                 "tags": [
                     "my"
@@ -122,7 +95,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MyV1Profile.jsonRetrieveErrorResponse400"
+                                    "$ref": "#/components/schemas/MyV1AccountsProfile.jsonRetrieveErrorResponse400"
                                 }
                             }
                         },
@@ -165,9 +138,9 @@
                 }
             }
         },
-        "/api/my/v1/profile/ascii-suggestion/": {
+        "/api/my/v1/accounts/profile/ascii-suggestion/": {
             "get": {
-                "operationId": "my_v1_profile_ascii_suggestion_retrieve",
+                "operationId": "my_v1_accounts_profile_ascii_suggestion_retrieve",
                 "description": "The Latin-only form of a name, for the ASCII name field.",
                 "parameters": [
                     {
@@ -193,7 +166,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MyV1ProfileAsciiSuggestionRetrieveErrorResponse400"
+                                    "$ref": "#/components/schemas/MyV1AccountsProfileAsciiSuggestionRetrieveErrorResponse400"
                                 }
                             }
                         },
@@ -236,9 +209,9 @@
                 }
             }
         },
-        "/api/my/v1/profile/details/": {
+        "/api/my/v1/accounts/profile/details/": {
             "patch": {
-                "operationId": "my_v1_profile_details_partial_update",
+                "operationId": "my_v1_accounts_profile_details_partial_update",
                 "description": "Change the personal details. Only the fields sent change.",
                 "tags": [
                     "my"
@@ -262,7 +235,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateErrorResponse400"
+                                    "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateErrorResponse400"
                                 }
                             }
                         },
@@ -305,9 +278,9 @@
                 }
             }
         },
-        "/api/my/v1/profile/emails/": {
+        "/api/my/v1/accounts/profile/emails/": {
             "put": {
-                "operationId": "my_v1_profile_emails_update",
+                "operationId": "my_v1_accounts_profile_emails_update",
                 "description": "Set which addresses are active and which is primary. A primary address is always active, and exactly one address is primary.",
                 "tags": [
                     "my"
@@ -332,7 +305,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateErrorResponse400"
+                                    "$ref": "#/components/schemas/MyV1AccountsProfileEmailsUpdateErrorResponse400"
                                 }
                             }
                         },
@@ -375,9 +348,9 @@
                 }
             }
         },
-        "/api/my/v1/profile/new-email/": {
+        "/api/my/v1/accounts/profile/new-email/": {
             "post": {
-                "operationId": "my_v1_profile_new_email_create",
+                "operationId": "my_v1_accounts_profile_new_email_create",
                 "description": "Ask for confirmation of new addresses. A confirmation is sent to each address, or an alert when the address already exists, and the response does not say which.",
                 "tags": [
                     "my"
@@ -402,7 +375,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateErrorResponse400"
+                                    "$ref": "#/components/schemas/MyV1AccountsProfileNewEmailCreateErrorResponse400"
                                 }
                             }
                         },
@@ -445,9 +418,9 @@
                 }
             }
         },
-        "/api/my/v1/profile/roles/": {
+        "/api/my/v1/accounts/profile/roles/": {
             "put": {
-                "operationId": "my_v1_profile_roles_update",
+                "operationId": "my_v1_accounts_profile_roles_update",
                 "description": "Set the email of each listed role. Roles that are not listed are unchanged.",
                 "tags": [
                     "my"
@@ -472,7 +445,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MyV1ProfileRolesUpdateErrorResponse400"
+                                    "$ref": "#/components/schemas/MyV1AccountsProfileRolesUpdateErrorResponse400"
                                 }
                             }
                         },
@@ -507,6 +480,33 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/RolesResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/my/v1/header.json": {
+            "get": {
+                "operationId": "my_v1_header.json_retrieve",
+                "description": "Menu items and details that depend on the signed-in user. Not cached. An anonymous visitor gets authenticated=false.",
+                "tags": [
+                    "my"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    },
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyHeaderResponse"
                                 }
                             }
                         },
@@ -822,7 +822,7 @@
                     "username"
                 ]
             },
-            "MyV1Profile.jsonRetrieveErrorResponse400": {
+            "MyV1AccountsProfile.jsonRetrieveErrorResponse400": {
                 "oneOf": [
                     {
                         "$ref": "#/components/schemas/ParseErrorResponse"
@@ -835,7 +835,7 @@
                     }
                 }
             },
-            "MyV1ProfileAsciiSuggestionRetrieveErrorResponse400": {
+            "MyV1AccountsProfileAsciiSuggestionRetrieveErrorResponse400": {
                 "oneOf": [
                     {
                         "$ref": "#/components/schemas/ParseErrorResponse"
@@ -848,7 +848,7 @@
                     }
                 }
             },
-            "MyV1ProfileDetailsPartialUpdateAsciiErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdateAsciiErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -879,7 +879,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdateAsciiShortErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -909,7 +909,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdateBiographyErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdateBiographyErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -939,55 +939,55 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdateError": {
+            "MyV1AccountsProfileDetailsPartialUpdateError": {
                 "oneOf": [
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateNonFieldErrorsErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateNameErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateNameErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePlainErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdatePlainErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateAsciiErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateAsciiErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateAsciiShortErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdatePronounsSelectableErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdatePronounsFreetextErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateBiographyErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateBiographyErrorComponent"
                     }
                 ],
                 "discriminator": {
                     "propertyName": "attr",
                     "mapping": {
-                        "non_field_errors": "#/components/schemas/MyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent",
-                        "name": "#/components/schemas/MyV1ProfileDetailsPartialUpdateNameErrorComponent",
-                        "plain": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePlainErrorComponent",
-                        "ascii": "#/components/schemas/MyV1ProfileDetailsPartialUpdateAsciiErrorComponent",
-                        "ascii_short": "#/components/schemas/MyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent",
-                        "pronouns_selectable": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent",
-                        "pronouns_selectable.INDEX": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent",
-                        "pronouns_freetext": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent",
-                        "biography": "#/components/schemas/MyV1ProfileDetailsPartialUpdateBiographyErrorComponent"
+                        "non_field_errors": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateNonFieldErrorsErrorComponent",
+                        "name": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateNameErrorComponent",
+                        "plain": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdatePlainErrorComponent",
+                        "ascii": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateAsciiErrorComponent",
+                        "ascii_short": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateAsciiShortErrorComponent",
+                        "pronouns_selectable": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdatePronounsSelectableErrorComponent",
+                        "pronouns_selectable.INDEX": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent",
+                        "pronouns_freetext": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdatePronounsFreetextErrorComponent",
+                        "biography": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateBiographyErrorComponent"
                     }
                 }
             },
-            "MyV1ProfileDetailsPartialUpdateErrorResponse400": {
+            "MyV1AccountsProfileDetailsPartialUpdateErrorResponse400": {
                 "oneOf": [
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateValidationError"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateValidationError"
                     },
                     {
                         "$ref": "#/components/schemas/ParseErrorResponse"
@@ -996,12 +996,12 @@
                 "discriminator": {
                     "propertyName": "type",
                     "mapping": {
-                        "validation_error": "#/components/schemas/MyV1ProfileDetailsPartialUpdateValidationError",
+                        "validation_error": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateValidationError",
                         "client_error": "#/components/schemas/ParseErrorResponse"
                     }
                 }
             },
-            "MyV1ProfileDetailsPartialUpdateNameErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdateNameErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1034,7 +1034,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdateNonFieldErrorsErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1062,7 +1062,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdatePlainErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdatePlainErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1093,7 +1093,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdatePronounsFreetextErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1123,7 +1123,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdatePronounsSelectableErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1151,7 +1151,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent": {
+            "MyV1AccountsProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1180,7 +1180,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileDetailsPartialUpdateValidationError": {
+            "MyV1AccountsProfileDetailsPartialUpdateValidationError": {
                 "type": "object",
                 "properties": {
                     "type": {
@@ -1189,7 +1189,7 @@
                     "errors": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateError"
+                            "$ref": "#/components/schemas/MyV1AccountsProfileDetailsPartialUpdateError"
                         }
                     }
                 },
@@ -1198,7 +1198,7 @@
                     "type"
                 ]
             },
-            "MyV1ProfileEmailsUpdateActiveEmailsErrorComponent": {
+            "MyV1AccountsProfileEmailsUpdateActiveEmailsErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1227,7 +1227,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileEmailsUpdateActiveEmailsINDEXErrorComponent": {
+            "MyV1AccountsProfileEmailsUpdateActiveEmailsINDEXErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1259,35 +1259,35 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileEmailsUpdateError": {
+            "MyV1AccountsProfileEmailsUpdateError": {
                 "oneOf": [
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileEmailsUpdateNonFieldErrorsErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdatePrimaryEmailErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileEmailsUpdatePrimaryEmailErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateActiveEmailsErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileEmailsUpdateActiveEmailsErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateActiveEmailsINDEXErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileEmailsUpdateActiveEmailsINDEXErrorComponent"
                     }
                 ],
                 "discriminator": {
                     "propertyName": "attr",
                     "mapping": {
-                        "non_field_errors": "#/components/schemas/MyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent",
-                        "primary_email": "#/components/schemas/MyV1ProfileEmailsUpdatePrimaryEmailErrorComponent",
-                        "active_emails": "#/components/schemas/MyV1ProfileEmailsUpdateActiveEmailsErrorComponent",
-                        "active_emails.INDEX": "#/components/schemas/MyV1ProfileEmailsUpdateActiveEmailsINDEXErrorComponent"
+                        "non_field_errors": "#/components/schemas/MyV1AccountsProfileEmailsUpdateNonFieldErrorsErrorComponent",
+                        "primary_email": "#/components/schemas/MyV1AccountsProfileEmailsUpdatePrimaryEmailErrorComponent",
+                        "active_emails": "#/components/schemas/MyV1AccountsProfileEmailsUpdateActiveEmailsErrorComponent",
+                        "active_emails.INDEX": "#/components/schemas/MyV1AccountsProfileEmailsUpdateActiveEmailsINDEXErrorComponent"
                     }
                 }
             },
-            "MyV1ProfileEmailsUpdateErrorResponse400": {
+            "MyV1AccountsProfileEmailsUpdateErrorResponse400": {
                 "oneOf": [
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateValidationError"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileEmailsUpdateValidationError"
                     },
                     {
                         "$ref": "#/components/schemas/ParseErrorResponse"
@@ -1296,12 +1296,12 @@
                 "discriminator": {
                     "propertyName": "type",
                     "mapping": {
-                        "validation_error": "#/components/schemas/MyV1ProfileEmailsUpdateValidationError",
+                        "validation_error": "#/components/schemas/MyV1AccountsProfileEmailsUpdateValidationError",
                         "client_error": "#/components/schemas/ParseErrorResponse"
                     }
                 }
             },
-            "MyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent": {
+            "MyV1AccountsProfileEmailsUpdateNonFieldErrorsErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1329,7 +1329,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileEmailsUpdatePrimaryEmailErrorComponent": {
+            "MyV1AccountsProfileEmailsUpdatePrimaryEmailErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1360,7 +1360,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileEmailsUpdateValidationError": {
+            "MyV1AccountsProfileEmailsUpdateValidationError": {
                 "type": "object",
                 "properties": {
                     "type": {
@@ -1369,7 +1369,7 @@
                     "errors": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateError"
+                            "$ref": "#/components/schemas/MyV1AccountsProfileEmailsUpdateError"
                         }
                     }
                 },
@@ -1378,7 +1378,7 @@
                     "type"
                 ]
             },
-            "MyV1ProfileNewEmailCreateAddressesErrorComponent": {
+            "MyV1AccountsProfileNewEmailCreateAddressesErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1408,7 +1408,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileNewEmailCreateAddressesINDEXErrorComponent": {
+            "MyV1AccountsProfileNewEmailCreateAddressesINDEXErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1440,31 +1440,31 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileNewEmailCreateError": {
+            "MyV1AccountsProfileNewEmailCreateError": {
                 "oneOf": [
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileNewEmailCreateNonFieldErrorsErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateAddressesErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileNewEmailCreateAddressesErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateAddressesINDEXErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileNewEmailCreateAddressesINDEXErrorComponent"
                     }
                 ],
                 "discriminator": {
                     "propertyName": "attr",
                     "mapping": {
-                        "non_field_errors": "#/components/schemas/MyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent",
-                        "addresses": "#/components/schemas/MyV1ProfileNewEmailCreateAddressesErrorComponent",
-                        "addresses.INDEX": "#/components/schemas/MyV1ProfileNewEmailCreateAddressesINDEXErrorComponent"
+                        "non_field_errors": "#/components/schemas/MyV1AccountsProfileNewEmailCreateNonFieldErrorsErrorComponent",
+                        "addresses": "#/components/schemas/MyV1AccountsProfileNewEmailCreateAddressesErrorComponent",
+                        "addresses.INDEX": "#/components/schemas/MyV1AccountsProfileNewEmailCreateAddressesINDEXErrorComponent"
                     }
                 }
             },
-            "MyV1ProfileNewEmailCreateErrorResponse400": {
+            "MyV1AccountsProfileNewEmailCreateErrorResponse400": {
                 "oneOf": [
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateValidationError"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileNewEmailCreateValidationError"
                     },
                     {
                         "$ref": "#/components/schemas/ParseErrorResponse"
@@ -1473,12 +1473,12 @@
                 "discriminator": {
                     "propertyName": "type",
                     "mapping": {
-                        "validation_error": "#/components/schemas/MyV1ProfileNewEmailCreateValidationError",
+                        "validation_error": "#/components/schemas/MyV1AccountsProfileNewEmailCreateValidationError",
                         "client_error": "#/components/schemas/ParseErrorResponse"
                     }
                 }
             },
-            "MyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent": {
+            "MyV1AccountsProfileNewEmailCreateNonFieldErrorsErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1506,7 +1506,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileNewEmailCreateValidationError": {
+            "MyV1AccountsProfileNewEmailCreateValidationError": {
                 "type": "object",
                 "properties": {
                     "type": {
@@ -1515,7 +1515,7 @@
                     "errors": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateError"
+                            "$ref": "#/components/schemas/MyV1AccountsProfileNewEmailCreateError"
                         }
                     }
                 },
@@ -1524,39 +1524,39 @@
                     "type"
                 ]
             },
-            "MyV1ProfileRolesUpdateError": {
+            "MyV1AccountsProfileRolesUpdateError": {
                 "oneOf": [
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateNonFieldErrorsErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileRolesUpdateNonFieldErrorsErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileRolesUpdateRolesNonFieldErrorsErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXIdErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileRolesUpdateRolesINDEXIdErrorComponent"
                     },
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXEmailErrorComponent"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileRolesUpdateRolesINDEXEmailErrorComponent"
                     }
                 ],
                 "discriminator": {
                     "propertyName": "attr",
                     "mapping": {
-                        "non_field_errors": "#/components/schemas/MyV1ProfileRolesUpdateNonFieldErrorsErrorComponent",
-                        "roles.non_field_errors": "#/components/schemas/MyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent",
-                        "roles.INDEX.non_field_errors": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent",
-                        "roles.INDEX.id": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXIdErrorComponent",
-                        "roles.INDEX.email": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXEmailErrorComponent"
+                        "non_field_errors": "#/components/schemas/MyV1AccountsProfileRolesUpdateNonFieldErrorsErrorComponent",
+                        "roles.non_field_errors": "#/components/schemas/MyV1AccountsProfileRolesUpdateRolesNonFieldErrorsErrorComponent",
+                        "roles.INDEX.non_field_errors": "#/components/schemas/MyV1AccountsProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent",
+                        "roles.INDEX.id": "#/components/schemas/MyV1AccountsProfileRolesUpdateRolesINDEXIdErrorComponent",
+                        "roles.INDEX.email": "#/components/schemas/MyV1AccountsProfileRolesUpdateRolesINDEXEmailErrorComponent"
                     }
                 }
             },
-            "MyV1ProfileRolesUpdateErrorResponse400": {
+            "MyV1AccountsProfileRolesUpdateErrorResponse400": {
                 "oneOf": [
                     {
-                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateValidationError"
+                        "$ref": "#/components/schemas/MyV1AccountsProfileRolesUpdateValidationError"
                     },
                     {
                         "$ref": "#/components/schemas/ParseErrorResponse"
@@ -1565,12 +1565,12 @@
                 "discriminator": {
                     "propertyName": "type",
                     "mapping": {
-                        "validation_error": "#/components/schemas/MyV1ProfileRolesUpdateValidationError",
+                        "validation_error": "#/components/schemas/MyV1AccountsProfileRolesUpdateValidationError",
                         "client_error": "#/components/schemas/ParseErrorResponse"
                     }
                 }
             },
-            "MyV1ProfileRolesUpdateNonFieldErrorsErrorComponent": {
+            "MyV1AccountsProfileRolesUpdateNonFieldErrorsErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1598,7 +1598,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileRolesUpdateRolesINDEXEmailErrorComponent": {
+            "MyV1AccountsProfileRolesUpdateRolesINDEXEmailErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1630,7 +1630,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileRolesUpdateRolesINDEXIdErrorComponent": {
+            "MyV1AccountsProfileRolesUpdateRolesINDEXIdErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1660,7 +1660,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent": {
+            "MyV1AccountsProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1689,7 +1689,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent": {
+            "MyV1AccountsProfileRolesUpdateRolesNonFieldErrorsErrorComponent": {
                 "type": "object",
                 "properties": {
                     "attr": {
@@ -1718,7 +1718,7 @@
                     "detail"
                 ]
             },
-            "MyV1ProfileRolesUpdateValidationError": {
+            "MyV1AccountsProfileRolesUpdateValidationError": {
                 "type": "object",
                 "properties": {
                     "type": {
@@ -1727,7 +1727,7 @@
                     "errors": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/MyV1ProfileRolesUpdateError"
+                            "$ref": "#/components/schemas/MyV1AccountsProfileRolesUpdateError"
                         }
                     }
                 },

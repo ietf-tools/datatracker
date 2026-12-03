@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { mockProfile } from './support/mock-profile'
-import { API_PROFILE_EMAILS_PATH, API_PROFILE_NEW_EMAIL_PATH, PROFILE_PATH } from '../app/utils/urls'
+import { API_PROFILE_DETAILS_PATH, API_PROFILE_EMAILS_PATH, API_PROFILE_NEW_EMAIL_PATH, API_PROFILE_PATH, PROFILE_PATH } from '../app/utils/urls'
 
 const axe = (page: Page) => new AxeBuilder({ page }).exclude('devframes-onboard').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
 
@@ -49,7 +49,7 @@ test('saving emails sends the CSRF token and confirms', async ({ page }) => {
 test('a failed save shows a focused error summary linked to the field', async ({ page }) => {
   const mock = await mockProfile(page)
   await open(page)
-  mock.failNext('/api/my/v1/profile/details/', [{ code: 'invalid', detail: 'Enter a valid name.', attr: 'name' }])
+  mock.failNext(API_PROFILE_DETAILS_PATH, [{ code: 'invalid', detail: 'Enter a valid name.', attr: 'name' }])
   await page.getByRole('button', { name: 'Save personal details' }).click()
   const summary = page.getByRole('alert').filter({ hasText: 'There is a problem' })
   await expect(summary).toBeFocused()
@@ -194,7 +194,7 @@ test('a textarea resizes vertically only and keeps a minimum height', async ({ p
 
 test('while the profile loads a centered spinner is shown', async ({ page }) => {
   await mockProfile(page)
-  await page.route('**/api/my/v1/profile.json', async (route) => {
+  await page.route(`**${API_PROFILE_PATH}`, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500))
     await route.fallback()
   })
@@ -217,13 +217,13 @@ test('the sign-in check and the profile load show their spinner in the same plac
       await route.fallback()
     })
   await delay('**/api/my/v1/header.json')
-  await delay('**/api/my/v1/profile.json')
+  await delay(`**${API_PROFILE_PATH}`)
   await page.goto(PROFILE_PATH)
   const spinner = page.locator('main [data-spinner]')
   await expect(spinner).toBeVisible()
   const first = await spinner.boundingBox()
   // The profile request starts after the sign-in check, so the second spinner is showing.
-  await page.waitForRequest('**/api/my/v1/profile.json')
+  await page.waitForRequest(`**${API_PROFILE_PATH}`)
   await expect(spinner).toBeVisible()
   const second = await spinner.boundingBox()
   expect(second).toEqual(first)

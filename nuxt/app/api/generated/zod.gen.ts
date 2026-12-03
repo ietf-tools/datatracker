@@ -67,7 +67,7 @@ export const zFooter = z.object({
  */
 export const zGroupMenuResponse = z.record(z.string(), z.array(zMenuNode));
 
-export const zMyV1ProfileDetailsPartialUpdateAsciiErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdateAsciiErrorComponent = z.object({
     attr: z.enum(['ascii']),
     code: z.enum([
         'invalid',
@@ -79,7 +79,7 @@ export const zMyV1ProfileDetailsPartialUpdateAsciiErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdateAsciiShortErrorComponent = z.object({
     attr: z.enum(['ascii_short']),
     code: z.enum([
         'invalid',
@@ -90,7 +90,7 @@ export const zMyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent = z.object
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdateBiographyErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdateBiographyErrorComponent = z.object({
     attr: z.enum(['biography']),
     code: z.enum([
         'invalid',
@@ -101,7 +101,7 @@ export const zMyV1ProfileDetailsPartialUpdateBiographyErrorComponent = z.object(
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdateNameErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdateNameErrorComponent = z.object({
     attr: z.enum(['name']),
     code: z.enum([
         'blank',
@@ -115,13 +115,13 @@ export const zMyV1ProfileDetailsPartialUpdateNameErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdateNonFieldErrorsErrorComponent = z.object({
     attr: z.enum(['non_field_errors']),
     code: z.enum(['invalid', 'null']),
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdatePlainErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdatePlainErrorComponent = z.object({
     attr: z.enum(['plain']),
     code: z.enum([
         'invalid',
@@ -133,7 +133,7 @@ export const zMyV1ProfileDetailsPartialUpdatePlainErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdatePronounsFreetextErrorComponent = z.object({
     attr: z.enum(['pronouns_freetext']),
     code: z.enum([
         'invalid',
@@ -144,13 +144,13 @@ export const zMyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent = z.
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdatePronounsSelectableErrorComponent = z.object({
     attr: z.enum(['pronouns_selectable']),
     code: z.enum(['not_a_list', 'null']),
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdatePronounsSelectableIndexErrorComponent = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdatePronounsSelectableIndexErrorComponent = z.object({
     attr: z.enum(['pronouns_selectable.INDEX']),
     code: z.enum([
         'invalid_choice',
@@ -160,19 +160,19 @@ export const zMyV1ProfileDetailsPartialUpdatePronounsSelectableIndexErrorCompone
     detail: z.string()
 });
 
-export const zMyV1ProfileDetailsPartialUpdateError = z.discriminatedUnion('attr', [
-    zMyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
-    zMyV1ProfileDetailsPartialUpdateNameErrorComponent.extend({ attr: z.literal('name') }),
-    zMyV1ProfileDetailsPartialUpdatePlainErrorComponent.extend({ attr: z.literal('plain') }),
-    zMyV1ProfileDetailsPartialUpdateAsciiErrorComponent.extend({ attr: z.literal('ascii') }),
-    zMyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent.extend({ attr: z.literal('ascii_short') }),
-    zMyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent.extend({ attr: z.literal('pronouns_selectable') }),
-    zMyV1ProfileDetailsPartialUpdatePronounsSelectableIndexErrorComponent.extend({ attr: z.literal('pronouns_selectable.INDEX') }),
-    zMyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent.extend({ attr: z.literal('pronouns_freetext') }),
-    zMyV1ProfileDetailsPartialUpdateBiographyErrorComponent.extend({ attr: z.literal('biography') })
+export const zMyV1AccountsProfileDetailsPartialUpdateError = z.discriminatedUnion('attr', [
+    zMyV1AccountsProfileDetailsPartialUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
+    zMyV1AccountsProfileDetailsPartialUpdateNameErrorComponent.extend({ attr: z.literal('name') }),
+    zMyV1AccountsProfileDetailsPartialUpdatePlainErrorComponent.extend({ attr: z.literal('plain') }),
+    zMyV1AccountsProfileDetailsPartialUpdateAsciiErrorComponent.extend({ attr: z.literal('ascii') }),
+    zMyV1AccountsProfileDetailsPartialUpdateAsciiShortErrorComponent.extend({ attr: z.literal('ascii_short') }),
+    zMyV1AccountsProfileDetailsPartialUpdatePronounsSelectableErrorComponent.extend({ attr: z.literal('pronouns_selectable') }),
+    zMyV1AccountsProfileDetailsPartialUpdatePronounsSelectableIndexErrorComponent.extend({ attr: z.literal('pronouns_selectable.INDEX') }),
+    zMyV1AccountsProfileDetailsPartialUpdatePronounsFreetextErrorComponent.extend({ attr: z.literal('pronouns_freetext') }),
+    zMyV1AccountsProfileDetailsPartialUpdateBiographyErrorComponent.extend({ attr: z.literal('biography') })
 ]);
 
-export const zMyV1ProfileEmailsUpdateActiveEmailsErrorComponent = z.object({
+export const zMyV1AccountsProfileEmailsUpdateActiveEmailsErrorComponent = z.object({
     attr: z.enum(['active_emails']),
     code: z.enum([
         'not_a_list',
@@ -182,7 +182,7 @@ export const zMyV1ProfileEmailsUpdateActiveEmailsErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileEmailsUpdateActiveEmailsIndexErrorComponent = z.object({
+export const zMyV1AccountsProfileEmailsUpdateActiveEmailsIndexErrorComponent = z.object({
     attr: z.enum(['active_emails.INDEX']),
     code: z.enum([
         'blank',
@@ -195,13 +195,13 @@ export const zMyV1ProfileEmailsUpdateActiveEmailsIndexErrorComponent = z.object(
     detail: z.string()
 });
 
-export const zMyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent = z.object({
+export const zMyV1AccountsProfileEmailsUpdateNonFieldErrorsErrorComponent = z.object({
     attr: z.enum(['non_field_errors']),
     code: z.enum(['invalid', 'null']),
     detail: z.string()
 });
 
-export const zMyV1ProfileEmailsUpdatePrimaryEmailErrorComponent = z.object({
+export const zMyV1AccountsProfileEmailsUpdatePrimaryEmailErrorComponent = z.object({
     attr: z.enum(['primary_email']),
     code: z.enum([
         'invalid',
@@ -213,14 +213,14 @@ export const zMyV1ProfileEmailsUpdatePrimaryEmailErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileEmailsUpdateError = z.discriminatedUnion('attr', [
-    zMyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
-    zMyV1ProfileEmailsUpdatePrimaryEmailErrorComponent.extend({ attr: z.literal('primary_email') }),
-    zMyV1ProfileEmailsUpdateActiveEmailsErrorComponent.extend({ attr: z.literal('active_emails') }),
-    zMyV1ProfileEmailsUpdateActiveEmailsIndexErrorComponent.extend({ attr: z.literal('active_emails.INDEX') })
+export const zMyV1AccountsProfileEmailsUpdateError = z.discriminatedUnion('attr', [
+    zMyV1AccountsProfileEmailsUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
+    zMyV1AccountsProfileEmailsUpdatePrimaryEmailErrorComponent.extend({ attr: z.literal('primary_email') }),
+    zMyV1AccountsProfileEmailsUpdateActiveEmailsErrorComponent.extend({ attr: z.literal('active_emails') }),
+    zMyV1AccountsProfileEmailsUpdateActiveEmailsIndexErrorComponent.extend({ attr: z.literal('active_emails.INDEX') })
 ]);
 
-export const zMyV1ProfileNewEmailCreateAddressesErrorComponent = z.object({
+export const zMyV1AccountsProfileNewEmailCreateAddressesErrorComponent = z.object({
     attr: z.enum(['addresses']),
     code: z.enum([
         'empty',
@@ -231,7 +231,7 @@ export const zMyV1ProfileNewEmailCreateAddressesErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileNewEmailCreateAddressesIndexErrorComponent = z.object({
+export const zMyV1AccountsProfileNewEmailCreateAddressesIndexErrorComponent = z.object({
     attr: z.enum(['addresses.INDEX']),
     code: z.enum([
         'blank',
@@ -244,25 +244,25 @@ export const zMyV1ProfileNewEmailCreateAddressesIndexErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent = z.object({
+export const zMyV1AccountsProfileNewEmailCreateNonFieldErrorsErrorComponent = z.object({
     attr: z.enum(['non_field_errors']),
     code: z.enum(['invalid', 'null']),
     detail: z.string()
 });
 
-export const zMyV1ProfileNewEmailCreateError = z.discriminatedUnion('attr', [
-    zMyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
-    zMyV1ProfileNewEmailCreateAddressesErrorComponent.extend({ attr: z.literal('addresses') }),
-    zMyV1ProfileNewEmailCreateAddressesIndexErrorComponent.extend({ attr: z.literal('addresses.INDEX') })
+export const zMyV1AccountsProfileNewEmailCreateError = z.discriminatedUnion('attr', [
+    zMyV1AccountsProfileNewEmailCreateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
+    zMyV1AccountsProfileNewEmailCreateAddressesErrorComponent.extend({ attr: z.literal('addresses') }),
+    zMyV1AccountsProfileNewEmailCreateAddressesIndexErrorComponent.extend({ attr: z.literal('addresses.INDEX') })
 ]);
 
-export const zMyV1ProfileRolesUpdateNonFieldErrorsErrorComponent = z.object({
+export const zMyV1AccountsProfileRolesUpdateNonFieldErrorsErrorComponent = z.object({
     attr: z.enum(['non_field_errors']),
     code: z.enum(['invalid', 'null']),
     detail: z.string()
 });
 
-export const zMyV1ProfileRolesUpdateRolesIndexEmailErrorComponent = z.object({
+export const zMyV1AccountsProfileRolesUpdateRolesIndexEmailErrorComponent = z.object({
     attr: z.enum(['roles.INDEX.email']),
     code: z.enum([
         'blank',
@@ -275,7 +275,7 @@ export const zMyV1ProfileRolesUpdateRolesIndexEmailErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileRolesUpdateRolesIndexIdErrorComponent = z.object({
+export const zMyV1AccountsProfileRolesUpdateRolesIndexIdErrorComponent = z.object({
     attr: z.enum(['roles.INDEX.id']),
     code: z.enum([
         'invalid',
@@ -286,7 +286,7 @@ export const zMyV1ProfileRolesUpdateRolesIndexIdErrorComponent = z.object({
     detail: z.string()
 });
 
-export const zMyV1ProfileRolesUpdateRolesIndexNonFieldErrorsErrorComponent = z.object({
+export const zMyV1AccountsProfileRolesUpdateRolesIndexNonFieldErrorsErrorComponent = z.object({
     attr: z.enum(['roles.INDEX.non_field_errors']),
     code: z.enum([
         'invalid',
@@ -296,7 +296,7 @@ export const zMyV1ProfileRolesUpdateRolesIndexNonFieldErrorsErrorComponent = z.o
     detail: z.string()
 });
 
-export const zMyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent = z.object({
+export const zMyV1AccountsProfileRolesUpdateRolesNonFieldErrorsErrorComponent = z.object({
     attr: z.enum(['roles.non_field_errors']),
     code: z.enum([
         'not_a_list',
@@ -306,12 +306,12 @@ export const zMyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent = z.object
     detail: z.string()
 });
 
-export const zMyV1ProfileRolesUpdateError = z.discriminatedUnion('attr', [
-    zMyV1ProfileRolesUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
-    zMyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent.extend({ attr: z.literal('roles.non_field_errors') }),
-    zMyV1ProfileRolesUpdateRolesIndexNonFieldErrorsErrorComponent.extend({ attr: z.literal('roles.INDEX.non_field_errors') }),
-    zMyV1ProfileRolesUpdateRolesIndexIdErrorComponent.extend({ attr: z.literal('roles.INDEX.id') }),
-    zMyV1ProfileRolesUpdateRolesIndexEmailErrorComponent.extend({ attr: z.literal('roles.INDEX.email') })
+export const zMyV1AccountsProfileRolesUpdateError = z.discriminatedUnion('attr', [
+    zMyV1AccountsProfileRolesUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
+    zMyV1AccountsProfileRolesUpdateRolesNonFieldErrorsErrorComponent.extend({ attr: z.literal('roles.non_field_errors') }),
+    zMyV1AccountsProfileRolesUpdateRolesIndexNonFieldErrorsErrorComponent.extend({ attr: z.literal('roles.INDEX.non_field_errors') }),
+    zMyV1AccountsProfileRolesUpdateRolesIndexIdErrorComponent.extend({ attr: z.literal('roles.INDEX.id') }),
+    zMyV1AccountsProfileRolesUpdateRolesIndexEmailErrorComponent.extend({ attr: z.literal('roles.INDEX.email') })
 ]);
 
 export const zNewEmailsChangeRequest = z.object({
@@ -361,9 +361,9 @@ export const zParseErrorResponse = z.object({
     errors: z.array(zParseError)
 });
 
-export const zMyV1ProfileJsonRetrieveErrorResponse400 = zParseErrorResponse;
+export const zMyV1AccountsProfileJsonRetrieveErrorResponse400 = zParseErrorResponse;
 
-export const zMyV1ProfileAsciiSuggestionRetrieveErrorResponse400 = zParseErrorResponse;
+export const zMyV1AccountsProfileAsciiSuggestionRetrieveErrorResponse400 = zParseErrorResponse;
 
 export const zProfileDetails = z.object({
     name: z.string(),
@@ -486,43 +486,43 @@ export const zSiteResponse = z.object({
  */
 export const zValidationErrorEnum = z.enum(['validation_error']);
 
-export const zMyV1ProfileDetailsPartialUpdateValidationError = z.object({
+export const zMyV1AccountsProfileDetailsPartialUpdateValidationError = z.object({
     type: zValidationErrorEnum,
-    errors: z.array(zMyV1ProfileDetailsPartialUpdateError)
+    errors: z.array(zMyV1AccountsProfileDetailsPartialUpdateError)
 });
 
-export const zMyV1ProfileDetailsPartialUpdateErrorResponse400 = z.discriminatedUnion('type', [
-    zMyV1ProfileDetailsPartialUpdateValidationError.extend({ type: z.literal('validation_error') }),
+export const zMyV1AccountsProfileDetailsPartialUpdateErrorResponse400 = z.discriminatedUnion('type', [
+    zMyV1AccountsProfileDetailsPartialUpdateValidationError.extend({ type: z.literal('validation_error') }),
     zParseErrorResponse.extend({ type: z.literal('client_error') })
 ]);
 
-export const zMyV1ProfileEmailsUpdateValidationError = z.object({
+export const zMyV1AccountsProfileEmailsUpdateValidationError = z.object({
     type: zValidationErrorEnum,
-    errors: z.array(zMyV1ProfileEmailsUpdateError)
+    errors: z.array(zMyV1AccountsProfileEmailsUpdateError)
 });
 
-export const zMyV1ProfileEmailsUpdateErrorResponse400 = z.discriminatedUnion('type', [
-    zMyV1ProfileEmailsUpdateValidationError.extend({ type: z.literal('validation_error') }),
+export const zMyV1AccountsProfileEmailsUpdateErrorResponse400 = z.discriminatedUnion('type', [
+    zMyV1AccountsProfileEmailsUpdateValidationError.extend({ type: z.literal('validation_error') }),
     zParseErrorResponse.extend({ type: z.literal('client_error') })
 ]);
 
-export const zMyV1ProfileNewEmailCreateValidationError = z.object({
+export const zMyV1AccountsProfileNewEmailCreateValidationError = z.object({
     type: zValidationErrorEnum,
-    errors: z.array(zMyV1ProfileNewEmailCreateError)
+    errors: z.array(zMyV1AccountsProfileNewEmailCreateError)
 });
 
-export const zMyV1ProfileNewEmailCreateErrorResponse400 = z.discriminatedUnion('type', [
-    zMyV1ProfileNewEmailCreateValidationError.extend({ type: z.literal('validation_error') }),
+export const zMyV1AccountsProfileNewEmailCreateErrorResponse400 = z.discriminatedUnion('type', [
+    zMyV1AccountsProfileNewEmailCreateValidationError.extend({ type: z.literal('validation_error') }),
     zParseErrorResponse.extend({ type: z.literal('client_error') })
 ]);
 
-export const zMyV1ProfileRolesUpdateValidationError = z.object({
+export const zMyV1AccountsProfileRolesUpdateValidationError = z.object({
     type: zValidationErrorEnum,
-    errors: z.array(zMyV1ProfileRolesUpdateError)
+    errors: z.array(zMyV1AccountsProfileRolesUpdateError)
 });
 
-export const zMyV1ProfileRolesUpdateErrorResponse400 = z.discriminatedUnion('type', [
-    zMyV1ProfileRolesUpdateValidationError.extend({ type: z.literal('validation_error') }),
+export const zMyV1AccountsProfileRolesUpdateErrorResponse400 = z.discriminatedUnion('type', [
+    zMyV1AccountsProfileRolesUpdateValidationError.extend({ type: z.literal('validation_error') }),
     zParseErrorResponse.extend({ type: z.literal('client_error') })
 ]);
 
@@ -584,28 +584,28 @@ export const zAnonV1GroupMenuJsonRetrieveResponse = zGroupMenuResponse;
 
 export const zAnonV1HomeJsonRetrieveResponse = zHomeResponse;
 
-export const zMyV1HeaderJsonRetrieveResponse = zMyHeaderResponse;
+export const zMyV1AccountsProfileJsonRetrieveResponse = zProfileResponse;
 
-export const zMyV1ProfileJsonRetrieveResponse = zProfileResponse;
-
-export const zMyV1ProfileAsciiSuggestionRetrieveQuery = z.object({
+export const zMyV1AccountsProfileAsciiSuggestionRetrieveQuery = z.object({
     name: z.string().min(1)
 });
 
-export const zMyV1ProfileAsciiSuggestionRetrieveResponse = zAsciiSuggestion;
+export const zMyV1AccountsProfileAsciiSuggestionRetrieveResponse = zAsciiSuggestion;
 
-export const zMyV1ProfileDetailsPartialUpdateBody = zPatchedProfileDetailsChangeRequest;
+export const zMyV1AccountsProfileDetailsPartialUpdateBody = zPatchedProfileDetailsChangeRequest;
 
-export const zMyV1ProfileDetailsPartialUpdateResponse = zProfileDetails;
+export const zMyV1AccountsProfileDetailsPartialUpdateResponse = zProfileDetails;
 
-export const zMyV1ProfileEmailsUpdateBody = zEmailsChangeRequest;
+export const zMyV1AccountsProfileEmailsUpdateBody = zEmailsChangeRequest;
 
-export const zMyV1ProfileEmailsUpdateResponse = zEmailsResponse;
+export const zMyV1AccountsProfileEmailsUpdateResponse = zEmailsResponse;
 
-export const zMyV1ProfileNewEmailCreateBody = zNewEmailsChangeRequest;
+export const zMyV1AccountsProfileNewEmailCreateBody = zNewEmailsChangeRequest;
 
-export const zMyV1ProfileNewEmailCreateResponse = zNewEmailsResponse;
+export const zMyV1AccountsProfileNewEmailCreateResponse = zNewEmailsResponse;
 
-export const zMyV1ProfileRolesUpdateBody = zRolesChangeRequest;
+export const zMyV1AccountsProfileRolesUpdateBody = zRolesChangeRequest;
 
-export const zMyV1ProfileRolesUpdateResponse = zRolesResponse;
+export const zMyV1AccountsProfileRolesUpdateResponse = zRolesResponse;
+
+export const zMyV1HeaderJsonRetrieveResponse = zMyHeaderResponse;
