@@ -148,3 +148,15 @@ test('the deactivation notice sits beside the add-email button, and checkable co
     expect(await control.evaluate((el) => getComputedStyle(el).cursor)).toBe('pointer')
   }
 })
+
+test('description terms have a fixed width, and values start at the same place in every row', async ({ page }) => {
+  await mockProfile(page)
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await open(page)
+  const terms = page.locator('#signin dt')
+  const widths = await terms.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+  expect(widths[0]).toBeLessThanOrEqual(192)
+  expect(new Set(widths).size).toBe(1)
+  const starts = await page.locator('#signin dd').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
+  expect(new Set(starts).size).toBe(1)
+})
