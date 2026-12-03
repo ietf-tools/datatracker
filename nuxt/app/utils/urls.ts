@@ -7,6 +7,7 @@ export const SITE_MENU_PATH = '/site-menu'
 // Django routes
 export const ACCOUNTS_PREFIX = '/accounts/'
 export const LOGIN_PATH = `${ACCOUNTS_PREFIX}login/`
+export const PROFILE_PATH = `${ACCOUNTS_PREFIX}profile/`
 export const ABOUT_PATH = '/release/about'
 export const DOC_SEARCH_PATH = '/doc/search/'
 export const DOC_SEARCH_SUGGESTIONS_PATH = '/doc/select2search/document/all/'
@@ -26,6 +27,12 @@ export const API_SITE_PATH = `${API_PREFIX}anon/v1/_site.json`
 export const API_GROUP_MENU_PATH = `${API_PREFIX}anon/v1/group-menu.json`
 export const API_HOME_PATH = `${API_PREFIX}anon/v1/home.json`
 export const API_MY_HEADER_PATH = `${API_PREFIX}my/v1/header.json`
+export const API_PROFILE_PATH = `${API_PREFIX}my/v1/profile.json`
+export const API_PROFILE_DETAILS_PATH = `${API_PREFIX}my/v1/profile/details/`
+export const API_PROFILE_ASCII_SUGGESTION_PATH = `${API_PREFIX}my/v1/profile/ascii-suggestion/`
+export const API_PROFILE_EMAILS_PATH = `${API_PREFIX}my/v1/profile/emails/`
+export const API_PROFILE_NEW_EMAIL_PATH = `${API_PREFIX}my/v1/profile/new-email/`
+export const API_PROFILE_ROLES_PATH = `${API_PREFIX}my/v1/profile/roles/`
 
 // Images served from public/
 export const IETF_LOGO_SRC = '/ietf-logo.svg'
@@ -53,6 +60,8 @@ export const FONT_STYLESHEET_URLS = [
   'https://static.ietf.org/fonts/inter/import.css',
   'https://static.ietf.org/fonts/noto-sans-mono/import.css'
 ]
+
+export const rfcPath = (number: number): string => `/doc/rfc${number}/`
 
 export const loginUrl = (next: string): string => `${LOGIN_PATH}?next=${encodeURIComponent(next)}`
 

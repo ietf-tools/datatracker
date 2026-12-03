@@ -2,6 +2,46 @@
 
 import * as z from 'zod';
 
+export const zAsciiSuggestion = z.object({
+    ascii: z.string(),
+    differs: z.boolean()
+});
+
+/**
+ * * `client_error` - Client Error
+ */
+export const zClientErrorEnum = z.enum(['client_error']);
+
+/**
+ * Which addresses are active and which is primary. The context MUST hold the person.
+ */
+export const zEmailsChangeRequest = z.object({
+    primary_email: z.string(),
+    active_emails: z.array(z.string().min(1))
+});
+
+/**
+ * * `not_found` - Not Found
+ */
+export const zErrorCode404Enum = z.enum(['not_found']);
+
+export const zError404 = z.object({
+    code: zErrorCode404Enum,
+    detail: z.string(),
+    attr: z.string().nullable()
+});
+
+export const zErrorResponse404 = z.object({
+    type: zClientErrorEnum,
+    errors: z.array(zError404)
+});
+
+export const zExternalResource = z.object({
+    name: z.string(),
+    value: z.string(),
+    display_name: z.string()
+});
+
 /**
  * Menu tree node. With ``href`` it is a link. With ``children`` and no ``href`` it is a
  * labelled group. The tree is recursive.
@@ -27,6 +67,261 @@ export const zFooter = z.object({
  */
 export const zGroupMenuResponse = z.record(z.string(), z.array(zMenuNode));
 
+export const zMyV1ProfileDetailsPartialUpdateAsciiErrorComponent = z.object({
+    attr: z.enum(['ascii']),
+    code: z.enum([
+        'invalid',
+        'max_length',
+        'null',
+        'null_characters_not_allowed',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent = z.object({
+    attr: z.enum(['ascii_short']),
+    code: z.enum([
+        'invalid',
+        'max_length',
+        'null_characters_not_allowed',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdateBiographyErrorComponent = z.object({
+    attr: z.enum(['biography']),
+    code: z.enum([
+        'invalid',
+        'null',
+        'null_characters_not_allowed',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdateNameErrorComponent = z.object({
+    attr: z.enum(['name']),
+    code: z.enum([
+        'blank',
+        'invalid',
+        'max_length',
+        'null',
+        'null_characters_not_allowed',
+        'required',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent = z.object({
+    attr: z.enum(['non_field_errors']),
+    code: z.enum(['invalid', 'null']),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdatePlainErrorComponent = z.object({
+    attr: z.enum(['plain']),
+    code: z.enum([
+        'invalid',
+        'max_length',
+        'null',
+        'null_characters_not_allowed',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent = z.object({
+    attr: z.enum(['pronouns_freetext']),
+    code: z.enum([
+        'invalid',
+        'max_length',
+        'null_characters_not_allowed',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent = z.object({
+    attr: z.enum(['pronouns_selectable']),
+    code: z.enum(['not_a_list', 'null']),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdatePronounsSelectableIndexErrorComponent = z.object({
+    attr: z.enum(['pronouns_selectable.INDEX']),
+    code: z.enum([
+        'invalid_choice',
+        'null',
+        'required'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileDetailsPartialUpdateError = z.discriminatedUnion('attr', [
+    zMyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
+    zMyV1ProfileDetailsPartialUpdateNameErrorComponent.extend({ attr: z.literal('name') }),
+    zMyV1ProfileDetailsPartialUpdatePlainErrorComponent.extend({ attr: z.literal('plain') }),
+    zMyV1ProfileDetailsPartialUpdateAsciiErrorComponent.extend({ attr: z.literal('ascii') }),
+    zMyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent.extend({ attr: z.literal('ascii_short') }),
+    zMyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent.extend({ attr: z.literal('pronouns_selectable') }),
+    zMyV1ProfileDetailsPartialUpdatePronounsSelectableIndexErrorComponent.extend({ attr: z.literal('pronouns_selectable.INDEX') }),
+    zMyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent.extend({ attr: z.literal('pronouns_freetext') }),
+    zMyV1ProfileDetailsPartialUpdateBiographyErrorComponent.extend({ attr: z.literal('biography') })
+]);
+
+export const zMyV1ProfileEmailsUpdateActiveEmailsErrorComponent = z.object({
+    attr: z.enum(['active_emails']),
+    code: z.enum([
+        'not_a_list',
+        'null',
+        'required'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileEmailsUpdateActiveEmailsIndexErrorComponent = z.object({
+    attr: z.enum(['active_emails.INDEX']),
+    code: z.enum([
+        'blank',
+        'invalid',
+        'null',
+        'null_characters_not_allowed',
+        'required',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent = z.object({
+    attr: z.enum(['non_field_errors']),
+    code: z.enum(['invalid', 'null']),
+    detail: z.string()
+});
+
+export const zMyV1ProfileEmailsUpdatePrimaryEmailErrorComponent = z.object({
+    attr: z.enum(['primary_email']),
+    code: z.enum([
+        'invalid',
+        'null',
+        'null_characters_not_allowed',
+        'required',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileEmailsUpdateError = z.discriminatedUnion('attr', [
+    zMyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
+    zMyV1ProfileEmailsUpdatePrimaryEmailErrorComponent.extend({ attr: z.literal('primary_email') }),
+    zMyV1ProfileEmailsUpdateActiveEmailsErrorComponent.extend({ attr: z.literal('active_emails') }),
+    zMyV1ProfileEmailsUpdateActiveEmailsIndexErrorComponent.extend({ attr: z.literal('active_emails.INDEX') })
+]);
+
+export const zMyV1ProfileNewEmailCreateAddressesErrorComponent = z.object({
+    attr: z.enum(['addresses']),
+    code: z.enum([
+        'empty',
+        'not_a_list',
+        'null',
+        'required'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileNewEmailCreateAddressesIndexErrorComponent = z.object({
+    attr: z.enum(['addresses.INDEX']),
+    code: z.enum([
+        'blank',
+        'invalid',
+        'null',
+        'null_characters_not_allowed',
+        'required',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent = z.object({
+    attr: z.enum(['non_field_errors']),
+    code: z.enum(['invalid', 'null']),
+    detail: z.string()
+});
+
+export const zMyV1ProfileNewEmailCreateError = z.discriminatedUnion('attr', [
+    zMyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
+    zMyV1ProfileNewEmailCreateAddressesErrorComponent.extend({ attr: z.literal('addresses') }),
+    zMyV1ProfileNewEmailCreateAddressesIndexErrorComponent.extend({ attr: z.literal('addresses.INDEX') })
+]);
+
+export const zMyV1ProfileRolesUpdateNonFieldErrorsErrorComponent = z.object({
+    attr: z.enum(['non_field_errors']),
+    code: z.enum(['invalid', 'null']),
+    detail: z.string()
+});
+
+export const zMyV1ProfileRolesUpdateRolesIndexEmailErrorComponent = z.object({
+    attr: z.enum(['roles.INDEX.email']),
+    code: z.enum([
+        'blank',
+        'invalid',
+        'null',
+        'null_characters_not_allowed',
+        'required',
+        'surrogate_characters_not_allowed'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileRolesUpdateRolesIndexIdErrorComponent = z.object({
+    attr: z.enum(['roles.INDEX.id']),
+    code: z.enum([
+        'invalid',
+        'max_string_length',
+        'null',
+        'required'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileRolesUpdateRolesIndexNonFieldErrorsErrorComponent = z.object({
+    attr: z.enum(['roles.INDEX.non_field_errors']),
+    code: z.enum([
+        'invalid',
+        'null',
+        'required'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent = z.object({
+    attr: z.enum(['roles.non_field_errors']),
+    code: z.enum([
+        'not_a_list',
+        'null',
+        'required'
+    ]),
+    detail: z.string()
+});
+
+export const zMyV1ProfileRolesUpdateError = z.discriminatedUnion('attr', [
+    zMyV1ProfileRolesUpdateNonFieldErrorsErrorComponent.extend({ attr: z.literal('non_field_errors') }),
+    zMyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent.extend({ attr: z.literal('roles.non_field_errors') }),
+    zMyV1ProfileRolesUpdateRolesIndexNonFieldErrorsErrorComponent.extend({ attr: z.literal('roles.INDEX.non_field_errors') }),
+    zMyV1ProfileRolesUpdateRolesIndexIdErrorComponent.extend({ attr: z.literal('roles.INDEX.id') }),
+    zMyV1ProfileRolesUpdateRolesIndexEmailErrorComponent.extend({ attr: z.literal('roles.INDEX.email') })
+]);
+
+export const zNewEmailsChangeRequest = z.object({
+    addresses: z.array(z.email().min(1))
+});
+
+export const zNewEmailsResponse = z.object({
+    requested: z.array(z.string())
+});
+
 export const zOption = z.object({
     value: z.string(),
     label: z.string()
@@ -48,6 +343,116 @@ export const zHomeResponse = z.object({
     iesg_states: z.array(zOption),
     iesg_substates: z.array(zOption),
     irtf_states: z.array(zOption)
+});
+
+/**
+ * * `parse_error` - Parse Error
+ */
+export const zParseErrorCodeEnum = z.enum(['parse_error']);
+
+export const zParseError = z.object({
+    code: zParseErrorCodeEnum,
+    detail: z.string(),
+    attr: z.string().nullable()
+});
+
+export const zParseErrorResponse = z.object({
+    type: zClientErrorEnum,
+    errors: z.array(zParseError)
+});
+
+export const zMyV1ProfileJsonRetrieveErrorResponse400 = zParseErrorResponse;
+
+export const zMyV1ProfileAsciiSuggestionRetrieveErrorResponse400 = zParseErrorResponse;
+
+export const zProfileDetails = z.object({
+    name: z.string(),
+    plain: z.string(),
+    ascii: z.string(),
+    ascii_short: z.string().nullable(),
+    pronouns_selectable: z.array(z.string()),
+    pronoun_choices: z.array(z.string()),
+    pronouns_freetext: z.string().nullable(),
+    biography: z.string(),
+    can_edit_biography: z.boolean(),
+    photo_url: z.string().nullable()
+});
+
+/**
+ * An email address of the person, without the person field of EmailSerializer.
+ */
+export const zProfileEmail = z.object({
+    address: z.email().readonly().optional(),
+    primary: z.boolean().optional(),
+    active: z.boolean().optional(),
+    origin: z.string().readonly().optional()
+});
+
+export const zEmailsResponse = z.object({
+    emails: z.array(zProfileEmail)
+});
+
+export const zProfileLinks = z.object({
+    change_username: z.string(),
+    change_password: z.string(),
+    edit_external_resources: z.string(),
+    nomcom_volunteer: z.string(),
+    public_profile: z.string().nullable(),
+    rfc8713: z.string(),
+    rfc9389: z.string()
+});
+
+/**
+ * * `he/him` - he/him
+ * * `she/her` - she/her
+ * * `they/them` - they/them
+ */
+export const zPronounsSelectableEnum = z.enum([
+    'he/him',
+    'she/her',
+    'they/them'
+]);
+
+/**
+ * Changes to the personal details. The request context MUST hold the person.
+ */
+export const zPatchedProfileDetailsChangeRequest = z.object({
+    name: z.string().min(1).max(255).optional(),
+    plain: z.string().max(64).optional(),
+    ascii: z.string().max(255).optional(),
+    ascii_short: z.string().max(32).nullish(),
+    pronouns_selectable: z.array(zPronounsSelectableEnum).optional(),
+    pronouns_freetext: z.string().max(30).nullish(),
+    biography: z.string().optional()
+});
+
+export const zRoleEmailAssignmentRequest = z.object({
+    id: z.int(),
+    email: z.string().min(1)
+});
+
+export const zRoleEmailOption = z.object({
+    value: z.string(),
+    label: z.string()
+});
+
+export const zProfileRole = z.object({
+    id: z.int(),
+    label: z.string(),
+    description: z.string(),
+    email: z.string(),
+    email_choices: z.array(zRoleEmailOption)
+});
+
+/**
+ * The email of each listed role. Roles that are not listed are unchanged. The context MUST hold the person.
+ */
+export const zRolesChangeRequest = z.object({
+    roles: z.array(zRoleEmailAssignmentRequest)
+});
+
+export const zRolesResponse = z.object({
+    roles: z.array(zProfileRole)
 });
 
 export const zSignOut = z.object({
@@ -76,6 +481,103 @@ export const zSiteResponse = z.object({
     footer: zFooter
 });
 
+/**
+ * * `validation_error` - Validation Error
+ */
+export const zValidationErrorEnum = z.enum(['validation_error']);
+
+export const zMyV1ProfileDetailsPartialUpdateValidationError = z.object({
+    type: zValidationErrorEnum,
+    errors: z.array(zMyV1ProfileDetailsPartialUpdateError)
+});
+
+export const zMyV1ProfileDetailsPartialUpdateErrorResponse400 = z.discriminatedUnion('type', [
+    zMyV1ProfileDetailsPartialUpdateValidationError.extend({ type: z.literal('validation_error') }),
+    zParseErrorResponse.extend({ type: z.literal('client_error') })
+]);
+
+export const zMyV1ProfileEmailsUpdateValidationError = z.object({
+    type: zValidationErrorEnum,
+    errors: z.array(zMyV1ProfileEmailsUpdateError)
+});
+
+export const zMyV1ProfileEmailsUpdateErrorResponse400 = z.discriminatedUnion('type', [
+    zMyV1ProfileEmailsUpdateValidationError.extend({ type: z.literal('validation_error') }),
+    zParseErrorResponse.extend({ type: z.literal('client_error') })
+]);
+
+export const zMyV1ProfileNewEmailCreateValidationError = z.object({
+    type: zValidationErrorEnum,
+    errors: z.array(zMyV1ProfileNewEmailCreateError)
+});
+
+export const zMyV1ProfileNewEmailCreateErrorResponse400 = z.discriminatedUnion('type', [
+    zMyV1ProfileNewEmailCreateValidationError.extend({ type: z.literal('validation_error') }),
+    zParseErrorResponse.extend({ type: z.literal('client_error') })
+]);
+
+export const zMyV1ProfileRolesUpdateValidationError = z.object({
+    type: zValidationErrorEnum,
+    errors: z.array(zMyV1ProfileRolesUpdateError)
+});
+
+export const zMyV1ProfileRolesUpdateErrorResponse400 = z.discriminatedUnion('type', [
+    zMyV1ProfileRolesUpdateValidationError.extend({ type: z.literal('validation_error') }),
+    zParseErrorResponse.extend({ type: z.literal('client_error') })
+]);
+
+/**
+ * * `volunteered` - volunteered
+ * * `allow` - allow
+ * * `deny` - deny
+ */
+export const zVolunteerStatusEnum = z.enum([
+    'volunteered',
+    'allow',
+    'deny'
+]);
+
+export const zNomComStatus = z.object({
+    name: z.string(),
+    volunteer_status: zVolunteerStatusEnum
+});
+
+export const zProfileResponse = z.object({
+    username: z.string(),
+    person: zProfileDetails,
+    emails: z.array(zProfileEmail),
+    roles: z.array(zProfileRole),
+    nomcom: zNomComStatus.nullable(),
+    nomcom_eligible: z.boolean(),
+    support_email: z.string(),
+    external_resources: z.array(zExternalResource),
+    links: zProfileLinks
+});
+
+/**
+ * An email address of the person, without the person field of EmailSerializer.
+ */
+export const zProfileEmailWritable = z.object({
+    primary: z.boolean().optional(),
+    active: z.boolean().optional()
+});
+
+export const zEmailsResponseWritable = z.object({
+    emails: z.array(zProfileEmailWritable)
+});
+
+export const zProfileResponseWritable = z.object({
+    username: z.string(),
+    person: zProfileDetails,
+    emails: z.array(zProfileEmailWritable),
+    roles: z.array(zProfileRole),
+    nomcom: zNomComStatus.nullable(),
+    nomcom_eligible: z.boolean(),
+    support_email: z.string(),
+    external_resources: z.array(zExternalResource),
+    links: zProfileLinks
+});
+
 export const zAnonV1SiteJsonRetrieveResponse = zSiteResponse;
 
 export const zAnonV1GroupMenuJsonRetrieveResponse = zGroupMenuResponse;
@@ -83,3 +585,27 @@ export const zAnonV1GroupMenuJsonRetrieveResponse = zGroupMenuResponse;
 export const zAnonV1HomeJsonRetrieveResponse = zHomeResponse;
 
 export const zMyV1HeaderJsonRetrieveResponse = zMyHeaderResponse;
+
+export const zMyV1ProfileJsonRetrieveResponse = zProfileResponse;
+
+export const zMyV1ProfileAsciiSuggestionRetrieveQuery = z.object({
+    name: z.string().min(1)
+});
+
+export const zMyV1ProfileAsciiSuggestionRetrieveResponse = zAsciiSuggestion;
+
+export const zMyV1ProfileDetailsPartialUpdateBody = zPatchedProfileDetailsChangeRequest;
+
+export const zMyV1ProfileDetailsPartialUpdateResponse = zProfileDetails;
+
+export const zMyV1ProfileEmailsUpdateBody = zEmailsChangeRequest;
+
+export const zMyV1ProfileEmailsUpdateResponse = zEmailsResponse;
+
+export const zMyV1ProfileNewEmailCreateBody = zNewEmailsChangeRequest;
+
+export const zMyV1ProfileNewEmailCreateResponse = zNewEmailsResponse;
+
+export const zMyV1ProfileRolesUpdateBody = zRolesChangeRequest;
+
+export const zMyV1ProfileRolesUpdateResponse = zRolesResponse;

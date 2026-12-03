@@ -1,7 +1,6 @@
 import process from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
 import {
-  ACCOUNTS_PREFIX,
   API_PREFIX,
   APPLE_TOUCH_ICON_SRC,
   DJANGO_ORIGIN_DEFAULT,
@@ -39,13 +38,12 @@ export default defineNuxtConfig({
     // Dev only. Proxies the API and the Django routes that the sign-in page uses, as the Cloudflare
     // Worker does in production.
     devProxy: {
-      [API_PREFIX]: { target: `${django}${API_PREFIX}`, changeOrigin: true },
+      // Django rejects a POST whose Origin differs from its Host (CSRF), so the Origin is Django's.
+      [API_PREFIX]: { target: `${django}${API_PREFIX}`, changeOrigin: true, headers: { Origin: django } },
       [DOC_SEARCH_SUGGESTIONS_PATH]: { target: `${django}${DOC_SEARCH_SUGGESTIONS_PATH}`, changeOrigin: true },
       [STATUS_LATEST_PATH]: { target: `${django}${STATUS_LATEST_PATH}`, changeOrigin: true },
-      // Django-rendered sign-in pages and their assets. Django rejects a POST whose Origin differs
-      // from its Host (CSRF), so the Origin is rewritten to Django's. autoRewrite points redirects
-      // back at the Nuxt origin.
-      [ACCOUNTS_PREFIX]: { target: `${django}${ACCOUNTS_PREFIX}`, changeOrigin: true, autoRewrite: true, headers: { Origin: django } },
+      // Assets of the Django-rendered pages that the dev server serves, such as the sign-in page.
+      // The /accounts/ routes are proxied by server/middleware/django-accounts.dev.ts.
       [LEGACY_GROUP_MENU_PATH]: { target: `${django}${LEGACY_GROUP_MENU_PATH}`, changeOrigin: true },
       [STATIC_PREFIX]: { target: `${django}${STATIC_PREFIX}`, changeOrigin: true },
       [SHARED_STATIC_PREFIX]: { target: `${django}${SHARED_STATIC_PREFIX}`, changeOrigin: true }
