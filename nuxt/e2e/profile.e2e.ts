@@ -191,3 +191,20 @@ test('a textarea resizes vertically only and keeps a minimum height', async ({ p
   const [height, fontSize] = await biography.evaluate((el) => [el.getBoundingClientRect().height, parseFloat(getComputedStyle(el).fontSize)])
   expect(height).toBeGreaterThanOrEqual(2 * fontSize)
 })
+
+test('while the profile loads a centered spinner is shown, labelled for screen readers', async ({ page }) => {
+  await mockProfile(page)
+  await page.route('**/api/my/v1/profile.json', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.fallback()
+  })
+  await page.goto(PROFILE_PATH)
+  const spinner = page.getByRole('status').filter({ hasText: 'Loading your profile' })
+  await expect(spinner).toBeAttached()
+  const svg = spinner.locator('svg')
+  await expect(svg).toBeVisible()
+  const [box, main] = [await svg.boundingBox(), await page.locator('main').boundingBox()]
+  expect(Math.abs(box!.x + box!.width / 2 - (main!.x + main!.width / 2))).toBeLessThanOrEqual(2)
+  expect((await axe(page).analyze()).violations).toEqual([])
+  await expect(page.getByRole('heading', { name: 'Personal details' })).toBeVisible()
+})

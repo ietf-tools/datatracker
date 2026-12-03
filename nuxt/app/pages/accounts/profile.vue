@@ -2,7 +2,7 @@
   <div>
     <PageHeader title="Your account" />
     <p v-if="loadError" role="alert">The profile could not be loaded. Reload the page to try again.</p>
-    <p v-else-if="!profile" role="status">Loading your profile…</p>
+    <LoadingSpinner v-else-if="!profile" label="Loading your profile" />
     <PageSections v-else :sections="sections">
       <ProfileSignIn :username="profile.username" :links="profile.links" />
       <ProfileEmails :emails="profile.emails" @saved="onEmailsSaved">
