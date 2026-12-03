@@ -3,26 +3,20 @@
 # Celery task definitions
 #
 import datetime
-import requests
 
 from itertools import batched
 
 from celery import shared_task, chain
 from django.conf import settings
-from django.core.files.base import ContentFile
-from django.db import transaction
 from django.db.models import IntegerField
 from django.db.models.functions import Cast
 from django.utils import timezone
 
 from ietf.utils.timezone import date_today
 
-from ietf.name.models import ProceedingsMaterialTypeName
-from ietf.person.models import Person
 from ietf.utils import log
 from .models import Meeting
 from .utils import (
-    clear_past_meetings_cache,
     generate_proceedings_content,
     resolve_materials_for_one_meeting,
     store_blobs_for_one_meeting,
@@ -31,7 +25,6 @@ from .views import generate_agenda_data
 from .utils import fetch_attendance_from_meetings, fix_missing_registrations
 from .utils import fix_mismatched_registrations
 from .utils import expire_pending_slide_proposals
-from .views_proceedings import save_proceedings_material_doc
 
 
 @shared_task
