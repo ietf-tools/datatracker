@@ -160,3 +160,9 @@ test('description terms have a fixed width, and values start at the same place i
   const starts = await page.locator('#signin dd').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
   expect(new Set(starts).size).toBe(1)
 })
+
+test('a textarea resizes vertically only', async ({ page }) => {
+  await mockProfile(page)
+  await open(page)
+  expect(await page.getByLabel('Biography').evaluate((el) => getComputedStyle(el).resize)).toBe('vertical')
+})

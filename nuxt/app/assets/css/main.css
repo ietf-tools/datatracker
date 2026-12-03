@@ -51,6 +51,11 @@
     @apply cursor-pointer;
   }
 
+  /* Horizontal resizing breaks the layout of a form card. */
+  textarea {
+    resize: vertical;
+  }
+
   /* Tailwind's default placeholder color is 50% of the text color, which fails WCAG 1.4.3. */
   ::placeholder {
     color: var(--fg-muted);
