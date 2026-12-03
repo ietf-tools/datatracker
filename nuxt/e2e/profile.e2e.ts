@@ -161,8 +161,16 @@ test('description terms have a fixed width, and values start at the same place i
   expect(new Set(starts).size).toBe(1)
 })
 
-test('a textarea resizes vertically only', async ({ page }) => {
+test('a textarea resizes vertically only and keeps a minimum height', async ({ page }) => {
   await mockProfile(page)
   await open(page)
-  expect(await page.getByLabel('Biography').evaluate((el) => getComputedStyle(el).resize)).toBe('vertical')
+  const biography = page.getByLabel('Biography')
+  expect(await biography.evaluate((el) => getComputedStyle(el).resize)).toBe('vertical')
+  // Shrinking it as far as possible leaves at least 2em.
+  await biography.evaluate((el) => {
+    el.setAttribute('rows', '1')
+    ;(el as HTMLElement).style.height = '0px'
+  })
+  const [height, fontSize] = await biography.evaluate((el) => [el.getBoundingClientRect().height, parseFloat(getComputedStyle(el).fontSize)])
+  expect(height).toBeGreaterThanOrEqual(2 * fontSize)
 })

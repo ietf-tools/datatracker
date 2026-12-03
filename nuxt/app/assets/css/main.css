@@ -51,9 +51,11 @@
     @apply cursor-pointer;
   }
 
-  /* Horizontal resizing breaks the layout of a form card. */
+  /* Horizontal resizing breaks the layout of a form card. The minimum height keeps a textarea
+     from being dragged down to nothing. */
   textarea {
     resize: vertical;
+    min-height: 2em;
   }
 
   /* Tailwind's default placeholder color is 50% of the text color, which fails WCAG 1.4.3. */
