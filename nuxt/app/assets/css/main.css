@@ -37,13 +37,17 @@
   }
 
   /* Tailwind v4 resets buttons to the default cursor. Django (Bootstrap) shows a pointer on buttons,
-     dropdown controls and menu items, so Nuxt does too. */
+     dropdown controls, menu items, checkboxes and radio buttons, so Nuxt does too. */
   button:not(:disabled),
   [role='button']:not(:disabled),
   [role='menuitem'],
   [role='option'],
   summary,
-  select {
+  select,
+  input[type='checkbox'],
+  input[type='radio'],
+  label:has(input[type='checkbox']),
+  label:has(input[type='radio']) {
     @apply cursor-pointer;
   }
 

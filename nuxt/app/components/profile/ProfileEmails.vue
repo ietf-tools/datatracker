@@ -1,13 +1,10 @@
 <template>
-  <section aria-labelledby="profile-emails-heading">
-    <h2 id="profile-emails-heading" class="mt-12 mb-4 text-2xl">Email addresses</h2>
-    <p>
-      Mail from the datatracker goes to your <b>primary</b> address. Addresses marked <b>active</b> can receive mail.
-      Clear the box for addresses that no longer work or that you do not want mail sent to. Linking more addresses to
-      your account ensures that all I-Ds you have published using different addresses are shown against your account.
-    </p>
-    <form class="grid gap-4" novalidate @submit.prevent="save">
-      <FormErrorSummary ref="summary" :items="summaryItems" />
+  <PageSection
+    id="emails"
+    title="Email addresses"
+    description="Mail from the datatracker goes to your primary address. Addresses marked active can receive mail. Clear the box for addresses that no longer work or that you do not want mail sent to. Linking more addresses to your account ensures that all I-Ds you have published using different addresses are shown against your account."
+  >
+    <FormCard ref="card" submit-label="Save email changes" :busy="saving" :status="status" :errors="summaryItems" @submit="save">
       <div class="overflow-x-auto">
         <table class="w-full border-collapse">
           <thead>
@@ -32,13 +29,7 @@
                 />
               </td>
               <td class="p-2 text-center">
-                <input
-                  v-model="active"
-                  type="checkbox"
-                  :value="email.address"
-                  :aria-label="`Active email ${email.address}`"
-                  class="size-4"
-                />
+                <input v-model="active" type="checkbox" :value="email.address" :aria-label="`Active email ${email.address}`" class="size-4" />
               </td>
               <td class="p-2" :class="active.includes(email.address) ? 'text-fg' : 'text-danger line-through'">
                 {{ email.address }}
@@ -48,29 +39,27 @@
           </tbody>
         </table>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <AppButton type="submit" variant="primary" :busy="saving">Save email changes</AppButton>
-        <StatusMessage :message="status" />
-      </div>
-      <p class="m-0 text-sm text-fg-muted">
-        Email addresses cannot be deleted, only deactivated.
-        <AddEmailDialog />
-      </p>
-    </form>
-  </section>
+      <template #footer>
+        <p class="m-0 flex flex-wrap items-center gap-2">
+          Email addresses cannot be deleted, only deactivated.
+          <AddEmailDialog />
+        </p>
+      </template>
+    </FormCard>
+  </PageSection>
 </template>
 
 <script setup lang="ts">
 import type { ProfileEmail } from '~/types/api'
 import type { ApiErrorItem } from '~/utils/apiErrors'
-import type FormErrorSummary from '~/components/form/FormErrorSummary.vue'
+import type FormCard from '~/components/layout/FormCard.vue'
 import type { SummaryItem } from '~/components/form/FormErrorSummary.vue'
 
 const props = defineProps<{ emails: ProfileEmail[] }>()
 const emit = defineEmits<{ saved: [emails: ProfileEmail[]] }>()
 
 const { saveEmails } = useProfileApi()
-const summary = ref<InstanceType<typeof FormErrorSummary> | null>(null)
+const card = ref<InstanceType<typeof FormCard> | null>(null)
 const primary = ref('')
 const active = ref<string[]>([])
 const saving = ref(false)
@@ -100,7 +89,7 @@ const save = async () => {
   saving.value = false
   if (!result.ok) {
     errors.value = result.errors
-    await summary.value?.focus()
+    await card.value?.focusErrors()
     return
   }
   emit('saved', result.data.emails)

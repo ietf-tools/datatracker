@@ -34,7 +34,7 @@
                 autocomplete="email"
                 :aria-describedby="describedBy"
                 :aria-invalid="invalid || undefined"
-                class="rounded-md border border-edge-strong bg-surface px-3 py-1.5 text-fg"
+                :class="controlClass"
               />
             </template>
           </FormField>

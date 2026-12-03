@@ -83,3 +83,68 @@ test('the page reflows at 320px without horizontal scrolling', async ({ page }) 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 })
+
+test('the "On this page" list names every section heading, in page order', async ({ page }) => {
+  await mockProfile(page)
+  await open(page)
+  const headings = await page.locator('main section > h2').allTextContents()
+  const links = await page.getByRole('navigation', { name: 'On this page' }).getByRole('link').allTextContents()
+  expect(links).toEqual(headings)
+})
+
+test('choosing a list entry scrolls to the section below the fixed header and marks it current', async ({ page }) => {
+  await mockProfile(page)
+  await page.setViewportSize({ width: 1400, height: 700 })
+  await open(page)
+  const nav = page.getByRole('navigation', { name: 'On this page' })
+  await nav.getByRole('link', { name: 'NomCom' }).click()
+  await expect(nav.getByRole('link', { name: 'NomCom' })).toHaveAttribute('aria-current', 'location')
+  const headingTop = await page.locator('#nomcom-heading').evaluate((el) => el.getBoundingClientRect().top)
+  const headerBottom = await page.locator('header').first().evaluate((el) => el.getBoundingClientRect().bottom)
+  expect(headingTop).toBeGreaterThanOrEqual(headerBottom)
+})
+
+test('the list stays in view while scrolling on a wide screen', async ({ page }) => {
+  await mockProfile(page)
+  await page.setViewportSize({ width: 1400, height: 700 })
+  await open(page)
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect(page.getByRole('navigation', { name: 'On this page' }).getByRole('link').first()).toBeInViewport()
+})
+
+test('on a narrow screen the list is a disclosure above the content', async ({ page }) => {
+  await mockProfile(page)
+  await page.setViewportSize({ width: 400, height: 800 })
+  await open(page)
+  const toggle = page.getByRole('button', { name: 'On this page' })
+  const link = page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'NomCom' })
+  await expect(link).toBeHidden()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await link.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('#nomcom-heading')).toBeInViewport()
+})
+
+test('scrolling by hand marks the section in view as current', async ({ page }) => {
+  await mockProfile(page)
+  await page.setViewportSize({ width: 1400, height: 700 })
+  await open(page)
+  const nav = page.getByRole('navigation', { name: 'On this page' })
+  await page.locator('#details').scrollIntoViewIfNeeded()
+  await page.mouse.wheel(0, 200)
+  await expect(nav.getByRole('link', { name: 'Personal details' })).toHaveAttribute('aria-current', 'location')
+})
+
+test('the deactivation notice sits beside the add-email button, and checkable controls show a pointer', async ({ page }) => {
+  await mockProfile(page)
+  await open(page)
+  const add = page.getByRole('button', { name: 'Add another email address' })
+  const notice = page.getByText('Email addresses cannot be deleted, only deactivated.')
+  const [addBox, noticeBox] = [await add.boundingBox(), await notice.boundingBox()]
+  expect(Math.abs(addBox!.y + addBox!.height / 2 - (noticeBox!.y + noticeBox!.height / 2))).toBeLessThan(addBox!.height)
+  expect(noticeBox!.x).toBeLessThan(addBox!.x)
+  for (const control of [page.getByRole('radio').first(), page.getByRole('checkbox').first(), page.getByLabel('he/him')]) {
+    expect(await control.evaluate((el) => getComputedStyle(el).cursor)).toBe('pointer')
+  }
+})
