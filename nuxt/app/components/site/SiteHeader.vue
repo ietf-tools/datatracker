@@ -41,10 +41,9 @@ import { HOME_PATH, IETF_LOGO_NOR_SRC, IETF_LOGO_NOR_WHITE_SRC, BUG_REPORT_URL, 
 // The header is fixed, as in Django, so it stays visible. The page offset and scroll padding in
 // main.css keep content and focused elements from sitting under it (WCAG 2.4.11).
 const { data: site } = await useSite()
-const { data: mine, loaded, load } = useMyHeader()
+const { data: mine, loaded } = useMyHeader()
 const route = useRoute()
 
-onMounted(load)
 
 const menu = computed<MenuNode[]>(() => mergeMenuItems(site.value?.menu ?? [], mine.value?.items ?? {}))
 // Signed-in users get a full replacement User menu, labelled with the username. Anonymous

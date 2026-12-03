@@ -30,43 +30,25 @@ import {
 
 export type SubmitResult<T> = { ok: true; data: T } | { ok: false; errors: ApiErrorItem[] }
 
-const NOT_SIGNED_IN: ApiErrorItem = {
-  attr: null,
-  code: 'not_signed_in',
-  detail: 'You are not signed in. Reload the page and sign in again.'
-}
-
-/** The signed-in user's profile. Client-only, because it is per-user. */
+/** The signed-in user's profile. Fetched in the browser only, because it is per-user. */
 export const useProfile = () => {
-  const profile = useState<ProfileResponse | null>('profile', () => null)
-  const loadError = useState('profile-load-error', () => false)
-
-  const load = async () => {
-    loadError.value = false
-    try {
-      const data = await $fetch<unknown>(API_PROFILE_PATH)
-      profile.value = validateContract(zProfileResponse, data, API_PROFILE_PATH) as ProfileResponse
-    } catch (error) {
-      console.error('Could not load the profile', error)
-      loadError.value = true
-    }
-  }
-
-  return { profile, loadError, load }
+  const { $mine } = useNuxtApp()
+  const { data, error } = useAsyncData('profile', () => $mine<unknown>(API_PROFILE_PATH), {
+    server: false,
+    transform: (response) => validateContract(zProfileResponse, response, API_PROFILE_PATH) as ProfileResponse
+  })
+  logFailure(error, 'Could not load the profile')
+  return { profile: data, loadError: computed(() => Boolean(error.value)) }
 }
 
 /** Saves one section of the profile at a time, as the Django page does. */
 export const useProfileApi = () => {
-  const { data: header } = useMyHeader()
+  const { $mine } = useNuxtApp()
 
-  // Django enforces CSRF on every write. The token comes with the per-user header data.
+  // $mine adds the CSRF token to writes, and fails with the not-signed-in error when it has none.
   const write = async <T>(method: 'PATCH' | 'PUT' | 'POST', path: string, body: Record<string, unknown>, check: (data: unknown) => T): Promise<SubmitResult<T>> => {
-    const token = header.value?.sign_out?.csrf_token
-    if (!token) {
-      return { ok: false, errors: [NOT_SIGNED_IN] }
-    }
     try {
-      const data = await $fetch<unknown>(path, { method, body, headers: { 'X-CSRFToken': token } })
+      const data = await $mine<unknown>(path, { method, body })
       return { ok: true, data: check(data) }
     } catch (error) {
       return { ok: false, errors: parseApiErrors(error) }
@@ -87,7 +69,7 @@ export const useProfileApi = () => {
 
   const suggestAscii = async (name: string): Promise<SubmitResult<AsciiSuggestion>> => {
     try {
-      const data = await $fetch<unknown>(API_PROFILE_ASCII_SUGGESTION_PATH, { query: { name } })
+      const data = await $mine<unknown>(API_PROFILE_ASCII_SUGGESTION_PATH, { query: { name } })
       return { ok: true, data: validateContract(zAsciiSuggestion, data, API_PROFILE_ASCII_SUGGESTION_PATH) as AsciiSuggestion }
     } catch (error) {
       return { ok: false, errors: parseApiErrors(error) }

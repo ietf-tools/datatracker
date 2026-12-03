@@ -25,7 +25,7 @@ import type { ProfileDetails, ProfileEmail, ProfileRole } from '~/types/api'
 // Behind the auth layout, so this component only renders in the browser for a signed-in user.
 definePageMeta({ layout: 'auth', title: 'Your account' })
 
-const { profile, loadError, load } = useProfile()
+const { profile, loadError } = useProfile()
 const { polite } = useAnnouncer()
 // Announces once, when the first load finishes. Later saves replace the profile and MUST NOT announce.
 watch(
@@ -34,7 +34,6 @@ watch(
     if (loaded) polite('Your account loaded')
   }
 )
-onMounted(load)
 
 // Ids and titles MUST match the PageSection of each profile component, in page order. Role emails
 // is a subsection of Email addresses, and only exists for a person who holds roles.

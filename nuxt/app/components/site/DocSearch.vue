@@ -74,13 +74,13 @@ const onKeydown = (event: KeyboardEvent) => {
 
 const choose = (url: string | undefined) => {
   if (url) {
-    window.location.href = url
+    navigateTo(url, { external: true })
   }
 }
 const submit = () => {
   const term = query.value.trim()
   if (term) {
-    window.location.href = docSearchUrl(term)
+    navigateTo(docSearchUrl(term), { external: true })
   }
 }
 </script>

@@ -494,3 +494,12 @@ test.describe('menu panels stay inside a short viewport and scroll within it (Dj
     expect(await bottomOf(page.getByRole('listbox'))).toBeLessThanOrEqual(height)
   })
 })
+
+test('an unknown route shows the site error page with the header, not the Nuxt default', async ({ page }) => {
+  const response = await page.goto('/no-such-page/')
+  expect(response?.status()).toBe(404)
+  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', HOME_PATH)
+  await expect(page.locator('header').first()).toBeVisible()
+  expect((await axe(page).analyze()).violations).toEqual([])
+})

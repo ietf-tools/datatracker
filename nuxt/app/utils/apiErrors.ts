@@ -1,6 +1,13 @@
 /** One error from Django's standardized error response. `attr` is null for an error on no field. */
 export type ApiErrorItem = { attr: string | null; code: string; detail: string }
 
+/** The error for a write made without a session. */
+export const NOT_SIGNED_IN: ApiErrorItem = {
+  attr: null,
+  code: 'not_signed_in',
+  detail: 'You are not signed in. Reload the page and sign in again.'
+}
+
 const NETWORK_ERROR: ApiErrorItem = {
   attr: null,
   code: 'network_error',

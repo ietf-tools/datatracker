@@ -15,6 +15,16 @@ Django keeps the data model and the APIs. Nuxt renders the pages. Routes move fr
   - Breakpoints match Bootstrap's. A different header height or wrapping would shift the page when a user moves between Django and Nuxt pages.
   - Colors are a custom theme.
 - **Pages are built from the layout components in `app/components/layout/`.** Each component's top comment says when to use it. A page MUST use `PageHeader` for its h1. A page of several independent topics MUST use `PageSections` with one `PageSection` per topic, and a list of the sections for its "On this page" navigation. A subtopic MUST be a level 3 `PageSection` inside its parent, and the list MUST show it as a child. Every editable section MUST use `FormCard`, so each section saves on its own. Read-only content SHOULD use `Card`, `DescriptionList` or `Callout`. Form controls MUST use `controlClass` and `FormField` or `FieldGroup`. Borders that mark a control or a card SHOULD use the `edge-strong` color. Higher contrast than WCAG requires is acceptable where it makes structure clearer.
+- **Use Nuxt's native features. Code MUST NOT rewrite or replace them.** Before adding code for a framework concern, check whether Nuxt, Vue, Vue Router, Nitro or h3 already provides it, and use that. The native features include:
+  - Data: `useAsyncData`, `useFetch`, `useLazyAsyncData`, `useNuxtData`, `useState`, `useCookie`, `$fetch` and `$fetch.create`. Data that a page or component needs MUST load through `useAsyncData` or `useFetch`, with `server: false` for per-user data. Its `status` and `error` MUST replace separate loading and error flags. A component MUST NOT combine `onMounted`, `$fetch` and its own flags to do the same work.
+  - Requests: the clients in `app/plugins/api.ts`. A request that a user action starts, such as typing or submitting a form, MAY call a client directly.
+  - Navigation: `NuxtLink`, `navigateTo`, `useRoute`, `useRouter`, route middleware and `definePageMeta`.
+  - Page structure: `NuxtLayout`, `NuxtPage`, `ClientOnly`, `NuxtTime` and `useId`.
+  - Head: `useHead` and `useSeoMeta`.
+  - Accessibility: `NuxtRouteAnnouncer`, `NuxtAnnouncer` and `useAnnouncer`.
+  - Errors: `app/error.vue`, `createError`, `showError`, `clearError` and `NuxtErrorBoundary`.
+  - Server: `defineCachedEventHandler`, `routeRules`, `runtimeConfig`, Nitro `devProxy` and h3 utilities such as `proxyRequest`.
+  A custom implementation is allowed only where Nuxt has no equivalent, and the reason MUST be recorded next to it.
 - **Vue single-file components order their blocks `<template>`, `<script setup>`, `<style>`.** The order MUST be the same in every component.
 - **Tests run without Datatracker.** Tests MUST NOT need a running Django. They use mocks and recorded fixtures of Django's responses.
 - **Keep each statement simple.** A conditional expression (`?:`) SHOULD choose between two simple values. When a branch contains `await`, a type assertion, a call chain, an object literal or arithmetic, or when the expression is nested or spans lines, use `if` with an early return. `await` MUST NOT appear in a conditional expression. A type assertion that forces extra parentheses is a sign to split the statement.

@@ -52,15 +52,19 @@ const onOpenChange = (value: boolean) => {
   }
 }
 
-onMounted(async () => {
-  try {
-    const latest = await $fetch<Status>(STATUS_LATEST_PATH)
-    if (latest.hasMessage && latest.id !== undefined && !dismissedIds().includes(latest.id)) {
-      status.value = latest
+const { $api } = useNuxtApp()
+const { data: latest, error } = useAsyncData('site-status', () => $api<Status>(STATUS_LATEST_PATH), { server: false })
+logFailure(error, 'Could not load the site status')
+
+// Immediate, because the notice component is created again when the layout changes.
+watch(
+  latest,
+  (value) => {
+    if (value?.hasMessage && value.id !== undefined && !dismissedIds().includes(value.id)) {
+      status.value = value
       open.value = true
     }
-  } catch (error) {
-    console.error('Could not load the site status', error)
-  }
-})
+  },
+  { immediate: true }
+)
 </script>

@@ -22,18 +22,11 @@ import type { MenuNode } from '~/types/menu'
 // ArrowRight moves into the pane and ArrowLeft returns.
 const props = defineProps<{ nodes: MenuNode[] }>()
 
-const { data: groupMenu, load } = useGroupMenu()
+const { data: groupMenu } = useGroupMenu()
 const active = ref<MenuNode | null>(null)
 const listRef = ref<HTMLElement | null>(null)
 const paneRef = ref<HTMLElement | null>(null)
 
-onMounted(async () => {
-  try {
-    await load()
-  } catch (error) {
-    console.error('Could not load the group lists', error)
-  }
-})
 
 const activeGroups = computed(() => {
   const id = active.value?.id
