@@ -40,6 +40,10 @@ New anonymous endpoints MUST live under `/api/anon/v1/` and new per-user endpoin
 
 The Nuxt server caches the global anonymous response in memory, with the expiry policy set in `nuxt.config.ts`, so most renders do not request it. It SHOULD make at most one other request per route, and MUST NOT forward user cookies to Django. The browser calls Django on the same origin, so session cookies apply. The route-anonymous responses can later be served from a blob store.
 
+**Per-user writes.** Each write endpoint covers one section of a page, as the Django form does. It MUST be described in the OpenAPI schema and MUST return the standardized machine-readable errors. Validation and side effects MUST live in functions that both the Django view and the API call, so the two cannot diverge while both exist. Existing serializers and permissions SHOULD be reused. The browser sends the CSRF token in a request header.
+
+**Authwall.** A page that needs a signed-in user uses the `auth` layout. Its authwall checks the session in the browser, so the server-rendered shell is identical for every user. A signed-out visitor sees a message and a link to sign in, and `next` returns them to the page. Such a page MAY require JavaScript.
+
 **Route audit.** Each migrated route MUST be audited for user-conditional template logic: role-gated sections, edit controls, CSRF tokens and flash messages.
 
 ## Visual parity
@@ -64,6 +68,14 @@ The header MUST be fixed to the top of the viewport, as in Django, and the page 
   - [ ] Cache headers set and verified for the server-rendered page
 - [ ] **4. Cache invalidation.** Purge shared-cache entries when Django data changes, using a Datatracker-specific strategy.
 - [ ] **5. Remaining routes.** Read-only routes first. Forms and POST flows last.
+- [ ] **6. Read/write prototype: profile page.** Personal details, email addresses with the add-email dialog, and role emails. Sign-in, external resources and NomCom volunteering stay in Django and are linked.
+  - [ ] Authwall layout and component
+  - [ ] Profile read endpoint
+  - [ ] Section write endpoints with shared validation and standardized errors
+  - [ ] OpenAPI export, Zod schemas and CSRF handling
+  - [ ] Dev proxy `Origin` rewrite for API writes
+  - [ ] Nuxt page: sections, add-email dialog, accessible error handling
+  - [ ] API and page tests, with a stateful mock Django
 
 ## Open items
 
