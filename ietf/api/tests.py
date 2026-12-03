@@ -1,5 +1,4 @@
-# Copyright The IETF Trust 2015-2024, All Rights Reserved
-# -*- coding: utf-8 -*-
+# Copyright The IETF Trust 2015-2026, All Rights Reserved
 import base64
 import copy
 import datetime
@@ -28,6 +27,7 @@ import debug                            # pyflakes:ignore
 import ietf
 from ietf.doc.models import DocEvent, Document, RelatedDocument, State
 from ietf.doc.factories import IndividualDraftFactory, WgDraftFactory, WgRfcFactory, RfcAuthorFactory, DocEventFactory
+from ietf.group.factories import RoleFactory
 from ietf.meeting.factories import MeetingFactory, RegistrationFactory, SessionFactory
 from ietf.meeting.models import Registration
 from ietf.message.factories import SendQueueFactory
