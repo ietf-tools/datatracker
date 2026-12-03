@@ -1307,6 +1307,8 @@ CHECKS_LIBRARY_PATCHES_TO_APPLY = [
     # to CVE-2026-35192 from Django 5.2. The patches conflict, so cannot be applied
     # separately.
     'patch/django-cookie-delete-settings-and-CVE-2026-35192.patch',
+    # Backport of the fix to CVE-2026-132092 from Django 5.2.20.
+    'patch/django-range-in-lookups-CVE-2026-132092.patch',
     'patch/tastypie-django22-fielderror-response.patch',
 ]
 if DEBUG:
