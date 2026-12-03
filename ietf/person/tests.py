@@ -99,6 +99,13 @@ class PersonTests(TestCase):
         EmailFactory(person=person, primary=False, active=False)
         self.assertTrue(primary.address in person.formatted_email())
 
+    def test_rfcs_sort_by_rfc_number(self):
+        person = PersonFactory()
+        rfc10008 = WgRfcFactory(rfc_number=10008, authors=[person])
+        rfc2000 = WgRfcFactory(rfc_number=2000, authors=[person])
+
+        self.assertEqual(person.rfcs(), [rfc2000, rfc10008])
+
     def test_person_profile(self):
         person = PersonFactory(with_bio=True,pronouns_freetext="foo/bar")
         
