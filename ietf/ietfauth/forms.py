@@ -233,8 +233,19 @@ class ChangeUsernameForm(forms.Form):
         assert isinstance(user, User)
         super(ChangeUsernameForm, self).__init__(*args, **kwargs)
         self.user = user
-        emails = user.person.email_set.filter(active=True)
-        choices = [ (email.address, email.address) for email in emails ]
+        # Offer the other active addresses in a stable order: primary first, then
+        # alphabetical. The first choice is empty and the field is required, so a
+        # submit where nobody picked an address (for example a password manager
+        # filling in the password and submitting) fails validation instead of
+        # changing the username to whichever address happened to be listed first.
+        emails = (
+            user.person.email_set.filter(active=True)
+            .exclude(address__iexact=user.username)
+            .order_by("-primary", "address")
+        )
+        choices = [("", "Select an address")] + [
+            (email.address, email.address) for email in emails
+        ]
         self.fields['username'] = forms.ChoiceField(choices=choices)
 
     def clean_password(self):

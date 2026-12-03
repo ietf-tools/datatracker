@@ -817,6 +817,61 @@ class IetfAuthTests(TestCase):
         self.assertEqual(prev, user)
         self.assertTrue(user.check_password(VALID_PASSWORD))
 
+    def test_change_username_requires_explicit_choice(self):
+        """A submit where nobody picked an address must not change the username
+
+        Password managers can fill in the password and submit the form without
+        anyone touching the select. The browser then sends the select's first
+        option, so that option must not be a usable address.
+        """
+        VALID_PASSWORD = "complex-and-long-valid-password"
+        chun_url = urlreverse("ietf.ietfauth.views.change_username")
+        user = User.objects.create(
+            username="someone@example.com", email="someone@example.com"
+        )
+        user.set_password(VALID_PASSWORD)
+        user.save()
+        p = PersonFactory(
+            user=user, name="Some One", ascii="Some One", default_emails=False
+        )
+        Email.objects.create(address=user.username, person=p, origin=user.username)
+        Email.objects.create(address="zeta@example.org", person=p, origin=user.username)
+        Email.objects.create(address="alpha@example.org", person=p, origin=user.username)
+        Email.objects.create(
+            address="Primary@example.net", person=p, origin=user.username, primary=True
+        )
+        Email.objects.create(
+            address="inactive@example.org", person=p, origin=user.username, active=False
+        )
+        self.client.login(username=user.username, password=VALID_PASSWORD)
+
+        r = self.client.get(chun_url)
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        options = q("form select option")
+        # empty first choice, then primary address, then the rest alphabetically;
+        # the current username and inactive addresses are not offered
+        self.assertEqual(
+            [o.get("value") for o in options],
+            ["", "Primary@example.net", "alpha@example.org", "zeta@example.org"],
+        )
+
+        # submit what the browser sends when nobody picks an address
+        select_name = q("form select").attr("name")
+        empty_outbox()
+        r = self.client.post(
+            chun_url,
+            {
+                select_name: options[0].get("value"),
+                "password": VALID_PASSWORD,
+            },
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertFormError(r.context["form"], select_name, "This field is required.")
+        user.refresh_from_db()
+        self.assertEqual(user.username, "someone@example.com")
+        self.assertEqual(len(outbox), 0)
+
     def test_edit_person_extresources(self):
         url = urlreverse('ietf.ietfauth.views.edit_person_externalresources')
         person = PersonFactory()
