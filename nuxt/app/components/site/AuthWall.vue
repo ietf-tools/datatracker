@@ -1,5 +1,5 @@
 <template>
-  <p v-if="!loaded" role="status" class="py-12 text-center">Checking your sign-in…</p>
+  <LoadingSpinner v-if="!loaded" label="Checking your sign-in" />
   <div v-else-if="!data" role="alert" class="mx-auto max-w-xl py-12 text-center">
     <h1 class="mb-4 text-3xl">Could not check your sign-in</h1>
     <p>The page could not find out whether you are signed in. Reload the page to try again.</p>

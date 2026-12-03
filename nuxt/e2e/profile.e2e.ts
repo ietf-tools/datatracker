@@ -208,3 +208,24 @@ test('while the profile loads a centered spinner is shown, labelled for screen r
   expect((await axe(page).analyze()).violations).toEqual([])
   await expect(page.getByRole('heading', { name: 'Personal details' })).toBeVisible()
 })
+
+test('the sign-in check and the profile load show their spinner in the same place', async ({ page }) => {
+  await mockProfile(page)
+  const delay = (pattern: string) =>
+    page.route(pattern, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.fallback()
+    })
+  await delay('**/api/my/v1/header.json')
+  await delay('**/api/my/v1/profile.json')
+  await page.goto(PROFILE_PATH)
+  // The container is measured, because the rotating svg's own box changes with its angle.
+  const check = page.getByRole('status').filter({ hasText: 'Checking your sign-in' })
+  await expect(check).toBeVisible()
+  const first = await check.boundingBox()
+  const load = page.getByRole('status').filter({ hasText: 'Loading your profile' })
+  await expect(load).toBeVisible()
+  const second = await load.boundingBox()
+  expect(second).toEqual(first)
+  await expect(page.getByRole('heading', { name: 'Personal details' })).toBeVisible()
+})

@@ -1,17 +1,20 @@
 <template>
   <div>
-    <PageHeader title="Your account" />
-    <p v-if="loadError" role="alert">The profile could not be loaded. Reload the page to try again.</p>
-    <LoadingSpinner v-else-if="!profile" label="Loading your profile" />
-    <PageSections v-else :sections="sections">
-      <ProfileSignIn :username="profile.username" :links="profile.links" />
-      <ProfileEmails :emails="profile.emails" @saved="onEmailsSaved">
-        <ProfileRoles :roles="profile.roles" @saved="onRolesSaved" />
-      </ProfileEmails>
-      <ProfileDetails :details="profile.person" @saved="onDetailsSaved" />
-      <ProfileExternalResources :resources="profile.external_resources" :edit-href="profile.links.edit_external_resources" />
-      <ProfileNomCom :eligible="profile.nomcom_eligible" :nomcom="profile.nomcom" :links="profile.links" :support-email="profile.support_email" />
-    </PageSections>
+    <!-- No header while loading, so this spinner is where the authwall's spinner was. -->
+    <LoadingSpinner v-if="!profile && !loadError" label="Loading your profile" />
+    <template v-else>
+      <PageHeader title="Your account" />
+      <p v-if="loadError" role="alert">The profile could not be loaded. Reload the page to try again.</p>
+      <PageSections v-else-if="profile" :sections="sections">
+        <ProfileSignIn :username="profile.username" :links="profile.links" />
+        <ProfileEmails :emails="profile.emails" @saved="onEmailsSaved">
+          <ProfileRoles :roles="profile.roles" @saved="onRolesSaved" />
+        </ProfileEmails>
+        <ProfileDetails :details="profile.person" @saved="onDetailsSaved" />
+        <ProfileExternalResources :resources="profile.external_resources" :edit-href="profile.links.edit_external_resources" />
+        <ProfileNomCom :eligible="profile.nomcom_eligible" :nomcom="profile.nomcom" :links="profile.links" :support-email="profile.support_email" />
+      </PageSections>
+    </template>
   </div>
 </template>
 
