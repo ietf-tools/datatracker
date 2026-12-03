@@ -68,14 +68,14 @@ The header MUST be fixed to the top of the viewport, as in Django, and the page 
   - [ ] Cache headers set and verified for the server-rendered page
 - [ ] **4. Cache invalidation.** Purge shared-cache entries when Django data changes, using a Datatracker-specific strategy.
 - [ ] **5. Remaining routes.** Read-only routes first. Forms and POST flows last.
-- [ ] **6. Read/write prototype: profile page.** Personal details, email addresses with the add-email dialog, and role emails. Sign-in, external resources and NomCom volunteering stay in Django and are linked.
-  - [ ] Authwall layout and component
-  - [ ] Profile read endpoint
-  - [ ] Section write endpoints with shared validation and standardized errors
-  - [ ] OpenAPI export, Zod schemas and CSRF handling
-  - [ ] Dev proxy `Origin` rewrite for API writes
-  - [ ] Nuxt page: sections, add-email dialog, accessible error handling
-  - [ ] API and page tests, with a stateful mock Django
+- [x] **6. Read/write prototype: profile page.** Personal details, email addresses with the add-email dialog, and role emails. Sign-in, external resources and NomCom volunteering stay in Django and are linked.
+  - [x] Authwall layout and component
+  - [x] Profile read endpoint
+  - [x] Section write endpoints with shared validation and standardized errors
+  - [x] OpenAPI export, Zod schemas and CSRF handling
+  - [x] Dev proxy `Origin` rewrite for API writes
+  - [x] Nuxt page: sections, add-email dialog, accessible error handling
+  - [x] API and page tests, with stateful route handlers for the browser tests
 
 ## Open items
 
