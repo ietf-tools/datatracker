@@ -1,10 +1,7 @@
 # Copyright The IETF Trust 2025-2026, All Rights Reserved
-
 import datetime
-from pathlib import Path
 from unittest.mock import call, patch
 
-import requests_mock
 from django.test import override_settings
 
 from ietf.utils.test_utils import TestCase
