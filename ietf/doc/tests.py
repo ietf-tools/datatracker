@@ -93,6 +93,14 @@ from ietf.doc.utils_search import (AD_WORKLOAD, fill_in_rfc_editor_queue_status,
 
 
 class SearchTests(TestCase):
+    def assert_search_result_names(self, name_query, expected_names):
+        form = SearchForm(QueryDict(f"rfcs=on&name={name_query}"))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertCountEqual(
+            retrieve_search_results(form).values_list("name", flat=True),
+            expected_names,
+        )
+
     def test_search(self):
 
         draft = WgDraftFactory(name='draft-ietf-mars-test',group=GroupFactory(acronym='mars',parent=Group.objects.get(acronym='farfut')),authors=[PersonFactory()],ad=PersonFactory())
@@ -202,6 +210,46 @@ class SearchTests(TestCase):
         r = self.client.get(base_url + f"?activedrafts=on&rfcs=on&name={draft.name}")
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, rfc.title)
+
+    def test_search_rfc_number_matches_exact_document_names(self):
+        WgRfcFactory(rfc_number=1000)
+        WgRfcFactory(rfc_number=10001)
+
+        for name_query in ("RFC+1000", "RFC1000"):
+            with self.subTest(name_query=name_query):
+                self.assert_search_result_names(name_query, {"rfc1000"})
+
+    def test_search_rfc_number_matches_exact_became_rfc_names(self):
+        exact_target = WgRfcFactory(rfc_number=3000)
+        longer_target = WgRfcFactory(rfc_number=3001)
+        exact_draft = WgDraftFactory(name="rfc1000")
+        longer_draft = WgDraftFactory(name="rfc10001")
+        exact_draft.relateddocument_set.create(relationship_id="became_rfc", target=exact_target)
+        longer_draft.relateddocument_set.create(relationship_id="became_rfc", target=longer_target)
+
+        for name_query in ("RFC+1000", "RFC1000"):
+            with self.subTest(name_query=name_query):
+                self.assert_search_result_names(name_query, {exact_target.name})
+
+    def test_search_rfc_number_still_matches_titles_partially(self):
+        WgRfcFactory(rfc_number=1000)
+        WgRfcFactory(rfc_number=10001)
+        title_match = WgRfcFactory(
+            rfc_number=10002,
+            title="Implementation notes for RFC1000",
+        )
+
+        self.assert_search_result_names("RFC+1000", {"rfc1000", title_match.name})
+
+    def test_search_subseries_number_matches_exact_document_names(self):
+        contained_rfc = WgRfcFactory(rfc_number=2000)
+        longer_contained_rfc = WgRfcFactory(rfc_number=2001)
+        BcpFactory(name="bcp1", contains=[contained_rfc])
+        BcpFactory(name="bcp10", contains=[longer_contained_rfc])
+
+        for name_query in ("BCP+1", "BCP1"):
+            with self.subTest(name_query=name_query):
+                self.assert_search_result_names(name_query, {contained_rfc.name})
 
     def test_search_by_author(self):
         """The author search covers both DocumentAuthor and RfcAuthor"""
