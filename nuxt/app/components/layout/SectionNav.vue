@@ -21,13 +21,26 @@
         >
           {{ section.title }}
         </a>
+        <ul v-if="section.children?.length" class="m-0 list-none p-0">
+          <li v-for="child in section.children" :key="child.id">
+            <a
+              :href="`#${child.id}`"
+              :aria-current="child.id === current ? 'location' : undefined"
+              :class="[linkClass, 'pl-6 text-sm', child.id === current ? 'border-primary font-bold' : 'border-transparent']"
+              @click="choose(child.id)"
+            >
+              {{ child.title }}
+            </a>
+          </li>
+        </ul>
       </li>
     </ul>
   </nav>
 </template>
 
 <script setup lang="ts">
-export type SectionLink = { id: string; title: string }
+// A section MAY list subsections, one level deep, for a PageSection nested in another.
+export type SectionLink = { id: string; title: string; children?: SectionLink[] }
 
 // The "On this page" list. The current section is marked for assistive technology with
 // aria-current and is not announced when it changes while scrolling.
@@ -35,6 +48,8 @@ const props = defineProps<{ sections: SectionLink[] }>()
 
 const linkClass = '-ml-0.5 block border-l-2 py-1 pl-3 text-link no-underline hover:underline'
 const open = ref(false)
+// Parents and subsections in page order.
+const flat = computed(() => props.sections.flatMap((section) => [section, ...(section.children ?? [])]))
 const current = ref(props.sections[0]?.id)
 
 // A section is current once its heading is in the top 40% of the viewport. At the end of the page
@@ -59,14 +74,14 @@ const update = () => {
   if (locked) {
     return
   }
-  const last = props.sections[props.sections.length - 1]
+  const last = flat.value[flat.value.length - 1]
   if (last && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
     current.value = last.id
     return
   }
   const limit = window.innerHeight * CURRENT_REGION
-  let found = props.sections[0]
-  for (const section of props.sections) {
+  let found = flat.value[0]
+  for (const section of flat.value) {
     const top = document.getElementById(section.id)?.getBoundingClientRect().top
     if (top !== undefined && top <= limit) {
       found = section

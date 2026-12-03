@@ -46,6 +46,7 @@
         </p>
       </template>
     </FormCard>
+    <slot />
   </PageSection>
 </template>
 

@@ -87,9 +87,26 @@ test('the page reflows at 320px without horizontal scrolling', async ({ page }) 
 test('the "On this page" list names every section heading, in page order', async ({ page }) => {
   await mockProfile(page)
   await open(page)
-  const headings = await page.locator('main section > h2').allTextContents()
+  const headings = await page.locator('main [id$="-heading"]').allTextContents()
   const links = await page.getByRole('navigation', { name: 'On this page' }).getByRole('link').allTextContents()
-  expect(links).toEqual(headings)
+  expect(links.map((text) => text.trim())).toEqual(headings)
+})
+
+test('Role emails is an h3 inside Email addresses, and the list shows the same hierarchy', async ({ page }) => {
+  await mockProfile(page)
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await open(page)
+  await expect(page.locator('#roles-heading')).toHaveJSProperty('tagName', 'H3')
+  expect(await page.locator('#emails #roles').count()).toBe(1)
+  const nav = page.getByRole('navigation', { name: 'On this page' })
+  const parent = nav.locator('li').filter({ has: page.getByRole('link', { name: 'Email addresses', exact: true }) }).first()
+  await expect(parent.locator('ul').getByRole('link', { name: 'Role emails' })).toBeVisible()
+  // No heading level is skipped.
+  const levels = await page.locator('main h1, main h2, main h3, main h4').evaluateAll((els) => els.map((el) => Number(el.tagName[1])))
+  levels.reduce((previous, level) => {
+    expect(level).toBeLessThanOrEqual(previous + 1)
+    return level
+  })
 })
 
 test('choosing a list entry scrolls to the section below the fixed header and marks it current', async ({ page }) => {

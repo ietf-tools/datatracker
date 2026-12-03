@@ -1,5 +1,5 @@
 <template>
-  <PageSection v-if="roles.length" id="roles" title="Role emails" description="The address used for each of your roles.">
+  <PageSection v-if="roles.length" id="roles" title="Role emails" :level="3" description="The address used for each of your roles.">
     <FormCard ref="card" submit-label="Save role emails" :busy="saving" :status="status" :errors="summaryItems" @submit="save">
       <FormField v-for="role in roles" :id="`role-${role.id}`" :key="role.id" :label="role.label" :hint="role.description">
         <template #default="{ describedBy }">
