@@ -15,7 +15,6 @@
   --nav-fg: #4f4f50;
   --menu: #fff;
   --menu-edge: #6c757d;
-  --menu-label: #6c757d;
   --danger: #b02a37;
   --primary: #0a58ca;
   --primary-fg: #ffffff;
@@ -37,7 +36,6 @@
   --nav-fg: #aeaeaf;
   --menu: #212529;
   --menu-edge: #6c757d;
-  --menu-label: #adb5bd;
   --danger: #ea868f;
   --primary: #0d6efd;
   --primary-fg: #ffffff;
@@ -61,7 +59,6 @@
     --nav-fg: #aeaeaf;
     --menu: #212529;
     --menu-edge: #6c757d;
-    --menu-label: #adb5bd;
     --danger: #ea868f;
     --primary: #0d6efd;
     --primary-fg: #ffffff;
@@ -95,7 +92,6 @@
   --color-nav-fg: var(--nav-fg);
   --color-menu: var(--menu);
   --color-menu-edge: var(--menu-edge);
-  --color-menu-label: var(--menu-label);
   --color-danger: var(--danger);
   --color-primary: var(--primary);
   --color-primary-fg: var(--primary-fg);

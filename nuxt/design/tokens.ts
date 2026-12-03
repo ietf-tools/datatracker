@@ -33,8 +33,6 @@ const build = (theme: Theme) => {
     'nav-fg': flatten(theme === 'light' ? '#000000a6' : '#ffffffa6', navBg),
     menu: surface,
     'menu-edge': bs('light', 'gray-600'),
-    // Override (dark). Bootstrap's header gray fails text contrast on the dark menu.
-    'menu-label': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-500'),
     // Override. Bootstrap's danger color fails text contrast on the navbar in both themes.
     danger: theme === 'light' ? '#b02a37' : bs('dark', 'danger-text-emphasis'),
     // Primary button. White text on it MUST meet the text contrast minimum.
@@ -64,7 +62,7 @@ export const contrastPairs: Array<[TokenName, TokenName, number, string]> = [
   ['danger', 'surface', 4.5, 'danger text'],
   ['danger', 'surface-alt', 4.5, 'danger text on footer'],
   ['danger', 'nav', 4.5, 'danger text on navbar'],
-  ['menu-label', 'menu', 4.5, 'menu section label'],
+  ['fg-muted', 'menu', 4.5, 'menu section label'],
   ['accent-fg', 'accent', 4.5, 'Sign in button'],
   ['primary-fg', 'primary', 4.5, 'primary button'],
   ['edge-strong', 'surface', 3, 'input boundary'],

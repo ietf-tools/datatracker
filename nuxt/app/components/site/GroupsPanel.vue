@@ -7,7 +7,7 @@
     </div>
     <div v-if="activeGroups" class="relative w-72 border-l border-edge">
       <div ref="paneRef" data-testid="group-pane" class="absolute inset-0 overflow-y-auto" @keydown="onPaneKeydown">
-        <p class="m-0 px-4 pt-1 pb-1 text-sm text-menu-label">{{ active?.label }}</p>
+        <p class="m-0 px-4 pt-1 pb-1 text-sm font-semibold text-fg-muted">{{ active?.label }}</p>
         <MenuItems :nodes="activeGroups" />
       </div>
     </div>

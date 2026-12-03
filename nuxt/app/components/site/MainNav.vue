@@ -5,7 +5,7 @@
         <NavigationMenuTrigger :disabled="!mounted" class="block px-2 py-2 whitespace-nowrap text-nav-fg hover:text-fg">
           {{ node.label }}{{ ' ' }}<CaretIcon />
         </NavigationMenuTrigger>
-        <NavigationMenuContent class="absolute top-full left-0 z-20 mt-1 rounded-md border border-menu-edge bg-menu py-2 shadow-lg">
+        <NavigationMenuContent class="absolute top-full left-0 z-20 mt-1 w-max rounded-md border border-menu-edge bg-menu py-2 shadow-lg">
           <GroupsPanel v-if="node.id === 'groups'" :nodes="node.children ?? []" />
           <div v-else class="max-h-(--panel-max-height) min-w-56 overflow-y-auto"><MenuItems :nodes="node.children ?? []" /></div>
         </NavigationMenuContent>

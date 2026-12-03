@@ -13,7 +13,7 @@
         </AppLink>
       </template>
       <template v-else-if="node.children?.length">
-        <p :id="`${labelId}-${index}`" class="m-0 px-4 pt-2 pb-1 text-sm text-menu-label">{{ node.label }}</p>
+        <p :id="`${labelId}-${index}`" class="m-0 px-4 pt-2 pb-1 text-sm font-semibold text-fg-muted">{{ node.label }}</p>
         <MenuItems
           :nodes="node.children"
           :depth="depth + 1"
