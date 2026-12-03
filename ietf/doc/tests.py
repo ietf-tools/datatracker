@@ -979,6 +979,21 @@ class SearchTests(TestCase):
 
 
 
+    def test_ajax_search_docs_sorts_rfcs_numerically_before_limit(self):
+        expected_first = WgRfcFactory(rfc_number=2000)
+        five_digit_rfcs = [WgRfcFactory(rfc_number=n) for n in range(10008, 10028)]
+
+        url = urlreverse('ietf.doc.views_search.ajax_select2_search_docs', kwargs={
+            "model_name": "document",
+            "doc_type": "rfc",
+        })
+        r = self.client.get(url, dict(q="0"))
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(len(data), 20)
+        self.assertEqual(data[0]["id"], expected_first.pk)
+        self.assertIn(five_digit_rfcs[0].pk, [item["id"] for item in data])
+
     def test_recent_drafts(self):
         # Three drafts to show with various warnings
         drafts = WgDraftFactory.create_batch(3,states=[('draft','active'),('draft-iesg','ad-eval')])
@@ -2978,6 +2993,36 @@ class ReferencesTest(TestCase):
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, doc1.name)
+
+    def test_references_sort_rfc_targets_numerically(self):
+        source = WgDraftFactory(name='draft-ietf-mars-test')
+        rfc10008 = WgRfcFactory(rfc_number=10008)
+        rfc2000 = WgRfcFactory(rfc_number=2000)
+        relationship = DocRelationshipName.objects.get(slug='refnorm')
+        RelatedDocument.objects.create(source=source, target=rfc10008, relationship=relationship)
+        RelatedDocument.objects.create(source=source, target=rfc2000, relationship=relationship)
+
+        url = urlreverse('ietf.doc.views_doc.document_references', kwargs=dict(name=source.name))
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        links = PyQuery(r.content)('tbody tr td:first-child a').items()
+        names = [link.attr('href').rsplit('/', 2)[-2] for link in links]
+        self.assertLess(names.index('rfc2000'), names.index('rfc10008'))
+
+    def test_referenced_by_sorts_rfc_sources_numerically_within_relationship(self):
+        target = WgDraftFactory(name='draft-ietf-mars-test')
+        rfc10008 = WgRfcFactory(rfc_number=10008)
+        rfc2000 = WgRfcFactory(rfc_number=2000)
+        relationship = DocRelationshipName.objects.get(slug='refnorm')
+        RelatedDocument.objects.create(source=rfc10008, target=target, relationship=relationship)
+        RelatedDocument.objects.create(source=rfc2000, target=target, relationship=relationship)
+
+        url = urlreverse('ietf.doc.views_doc.document_referenced_by', kwargs=dict(name=target.name))
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        links = PyQuery(r.content)('tbody tr td:first-child a').items()
+        names = [link.attr('href').rsplit('/', 2)[-2] for link in links]
+        self.assertLess(names.index('rfc2000'), names.index('rfc10008'))
 
 class GenerateDraftAliasesTests(TestCase):
     @override_settings(TOOLS_SERVER="tools.example.org", DRAFT_ALIAS_DOMAIN="draft.example.org")
