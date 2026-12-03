@@ -27,8 +27,23 @@ if (!port) {
   throw new Error('Set MOCK_DJANGO_PORT')
 }
 
+// Tests read how often each path was requested, to check what the Nuxt server caches.
+const hits: Record<string, number> = {}
+
 createServer((request, response) => {
-  const body = responses[new URL(request.url ?? '/', 'http://mock').pathname]
+  const path = new URL(request.url ?? '/', 'http://mock').pathname
+  if (path === '/__hits') {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify(hits))
+    return
+  }
+  if (path === '/__reset') {
+    for (const key of Object.keys(hits)) delete hits[key]
+    response.writeHead(204).end()
+    return
+  }
+  hits[path] = (hits[path] ?? 0) + 1
+  const body = responses[path]
   response.writeHead(body === undefined ? 404 : 200, { 'content-type': 'application/json' })
   response.end(body ?? JSON.stringify({ detail: 'Not mocked' }))
 }).listen(port, () => console.log(`Mock Django on ${port}`))

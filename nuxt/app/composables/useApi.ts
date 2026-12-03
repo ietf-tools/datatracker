@@ -1,6 +1,6 @@
 import { zGroupMenuResponse, zHomeResponse, zMyHeaderResponse, zSiteResponse } from '~/api/generated/zod.gen'
 import { validateContract } from '~/api/validate'
-import { API_GROUP_MENU_PATH, API_HOME_PATH, API_MY_HEADER_PATH, API_SITE_PATH } from '~/utils/urls'
+import { API_GROUP_MENU_PATH, API_HOME_PATH, API_MY_HEADER_PATH, API_SITE_PATH, INTERNAL_SITE_PATH } from '~/utils/urls'
 import type { GroupMenuResponse, HomeResponse, MyHeaderResponse, SiteResponse } from '~/types/api'
 
 // The server fetches anonymous data directly from Django and MUST NOT forward cookies, so the
@@ -8,11 +8,13 @@ import type { GroupMenuResponse, HomeResponse, MyHeaderResponse, SiteResponse } 
 // validated against the OpenAPI contract. Mismatches are logged, not thrown.
 export const anonUrl = (path: string): string => (import.meta.server ? `${useRuntimeConfig().apiBase}${path}` : path)
 
+/** The server reads the global data from its shared cache. A browser that refetches uses the API. */
 export const useSite = () =>
-  useAsyncData('site', async () => {
-    const path = API_SITE_PATH
-    return validateContract(zSiteResponse, await $fetch<unknown>(anonUrl(path)), path) as SiteResponse
-  })
+  useAsyncData('site', async () =>
+    import.meta.server
+      ? await $fetch<SiteResponse>(INTERNAL_SITE_PATH)
+      : (validateContract(zSiteResponse, await $fetch<unknown>(API_SITE_PATH), API_SITE_PATH) as SiteResponse)
+  )
 
 /** Choices for the home page search form. */
 export const useHome = () =>

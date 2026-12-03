@@ -20,6 +20,8 @@ export const SHARED_STATIC_PREFIX = '/_static/'
 
 // Django APIs. The OpenAPI schema (openapi/schema.json) describes them.
 export const API_PREFIX = '/api/'
+// Nuxt server route that serves the cached global anonymous data to server-side rendering
+export const INTERNAL_SITE_PATH = '/_internal/site.json'
 export const API_SITE_PATH = `${API_PREFIX}anon/v1/_site.json`
 export const API_GROUP_MENU_PATH = `${API_PREFIX}anon/v1/group-menu.json`
 export const API_HOME_PATH = `${API_PREFIX}anon/v1/home.json`

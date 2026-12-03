@@ -349,3 +349,41 @@ class MyHeaderApiTests(HeaderApiTestCase):
             self.client.get(self.url)
         per_group = (len(six) - len(one)) / 5
         self.assertLessEqual(per_group, 8, f"{per_group} extra queries per group")
+
+
+class AnonymousConditionalGetTests(HeaderApiTestCase):
+    """ConditionalGetMiddleware gives the anonymous endpoints an ETag and 304 responses."""
+
+    anonymous_urls = [
+        "/api/anon/v1/_site.json",
+        "/api/anon/v1/group-menu.json",
+        "/api/anon/v1/home.json",
+    ]
+
+    def setUp(self):
+        super().setUp()
+        GroupFactory(type_id="ietf", acronym="iab", name="Internet Architecture Board")
+
+    def test_etag_is_stable_and_conditional_requests_get_304(self):
+        for url in self.anonymous_urls:
+            first = self.client.get(url)
+            self.assertEqual(first.status_code, 200, url)
+            etag = first.headers["ETag"]
+            self.assertEqual(self.client.get(url).headers["ETag"], etag, url)
+
+            cached = self.client.get(url, HTTP_IF_NONE_MATCH=etag)
+            self.assertEqual(cached.status_code, 304, url)
+            self.assertEqual(cached.content, b"", url)
+            self.assertEqual(cached.headers["ETag"], etag, url)
+            self.assertIn("public", cached.headers["Cache-Control"], url)
+
+    def test_etag_changes_with_the_content(self):
+        url = "/api/anon/v1/_site.json"
+        before = self.client.get(url).headers["ETag"]
+        GroupFactory(type_id="area", acronym="newarea", name="New Area")
+        after = self.client.get(url).headers["ETag"]
+        self.assertNotEqual(before, after)
+        self.assertEqual(self.client.get(url, HTTP_IF_NONE_MATCH=before).status_code, 200)
+
+    def test_per_user_endpoint_has_no_etag(self):
+        self.assertNotIn("ETag", self.client.get("/api/my/v1/header.json").headers)

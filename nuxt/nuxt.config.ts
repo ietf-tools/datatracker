@@ -53,7 +53,11 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     // Django base URL for anonymous SSR data. Cookies MUST NOT be forwarded.
-    apiBase: django
+    apiBase: django,
+    // Expiry policy, in seconds, for the global anonymous data that the server caches in memory.
+    // Within maxAge it is reused. Up to staleMaxAge it is served stale while refreshing.
+    // Override with NUXT_SITE_CACHE_MAX_AGE and NUXT_SITE_CACHE_STALE_MAX_AGE.
+    siteCache: { maxAge: 300, staleMaxAge: 3600 }
   },
   app: {
     head: {
