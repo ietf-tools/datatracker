@@ -1,5 +1,5 @@
 <template>
-  <LoadingSpinner v-if="!loaded" label="Checking your sign-in" />
+  <LoadingSpinner v-if="!loaded" />
   <div v-else-if="!data" role="alert" class="mx-auto max-w-xl py-12 text-center">
     <h1 class="mb-4 text-3xl">Could not check your sign-in</h1>
     <p>The page could not find out whether you are signed in. Reload the page to try again.</p>
@@ -27,5 +27,12 @@ import { HOME_PATH, loginUrl } from '~/utils/urls'
 const { data, loaded } = useMyHeader()
 const route = useRoute()
 const signInHref = computed(() => loginUrl(route.fullPath))
+const { polite } = useAnnouncer()
+// The outcome of the check is announced. The signed-in case is announced by the page.
+watch(loaded, () => {
+  if (data.value && !data.value.authenticated) {
+    polite('Sign in required')
+  }
+})
 const noscriptNotice = '<noscript><p class="py-12 text-center">This page needs JavaScript.</p></noscript>'
 </script>

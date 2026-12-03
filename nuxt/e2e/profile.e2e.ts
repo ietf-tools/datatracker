@@ -192,14 +192,14 @@ test('a textarea resizes vertically only and keeps a minimum height', async ({ p
   expect(height).toBeGreaterThanOrEqual(2 * fontSize)
 })
 
-test('while the profile loads a centered spinner is shown, labelled for screen readers', async ({ page }) => {
+test('while the profile loads a centered spinner is shown', async ({ page }) => {
   await mockProfile(page)
   await page.route('**/api/my/v1/profile.json', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500))
     await route.fallback()
   })
   await page.goto(PROFILE_PATH)
-  const spinner = page.getByRole('status').filter({ hasText: 'Loading your profile' })
+  const spinner = page.locator('main [data-spinner]')
   await expect(spinner).toBeAttached()
   const svg = spinner.locator('svg')
   await expect(svg).toBeVisible()
@@ -219,13 +219,13 @@ test('the sign-in check and the profile load show their spinner in the same plac
   await delay('**/api/my/v1/header.json')
   await delay('**/api/my/v1/profile.json')
   await page.goto(PROFILE_PATH)
-  // The container is measured, because the rotating svg's own box changes with its angle.
-  const check = page.getByRole('status').filter({ hasText: 'Checking your sign-in' })
-  await expect(check).toBeVisible()
-  const first = await check.boundingBox()
-  const load = page.getByRole('status').filter({ hasText: 'Loading your profile' })
-  await expect(load).toBeVisible()
-  const second = await load.boundingBox()
+  const spinner = page.locator('main [data-spinner]')
+  await expect(spinner).toBeVisible()
+  const first = await spinner.boundingBox()
+  // The profile request starts after the sign-in check, so the second spinner is showing.
+  await page.waitForRequest('**/api/my/v1/profile.json')
+  await expect(spinner).toBeVisible()
+  const second = await spinner.boundingBox()
   expect(second).toEqual(first)
   await expect(page.getByRole('heading', { name: 'Personal details' })).toBeVisible()
 })

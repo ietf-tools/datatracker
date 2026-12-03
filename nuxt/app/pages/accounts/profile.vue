@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- No header while loading, so this spinner is where the authwall's spinner was. -->
-    <LoadingSpinner v-if="!profile && !loadError" label="Loading your profile" />
+    <LoadingSpinner v-if="!profile && !loadError" />
     <template v-else>
       <PageHeader title="Your account" />
       <p v-if="loadError" role="alert">The profile could not be loaded. Reload the page to try again.</p>
@@ -26,6 +26,14 @@ import type { ProfileDetails, ProfileEmail, ProfileRole } from '~/types/api'
 definePageMeta({ layout: 'auth', title: 'Your account' })
 
 const { profile, loadError, load } = useProfile()
+const { polite } = useAnnouncer()
+// Announces once, when the first load finishes. Later saves replace the profile and MUST NOT announce.
+watch(
+  () => Boolean(profile.value),
+  (loaded) => {
+    if (loaded) polite('Your account loaded')
+  }
+)
 onMounted(load)
 
 // Ids and titles MUST match the PageSection of each profile component, in page order. Role emails
