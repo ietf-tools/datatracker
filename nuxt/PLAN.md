@@ -49,6 +49,8 @@ Django keeps the data model and the APIs. Nuxt renders the pages. Routes move fr
 
 New anonymous endpoints MUST live under `/api/anon/v1/` and new per-user endpoints under `/api/my/v1/`. The `/api/v1/` prefix belongs to Django's tastypie API and MUST NOT be used for new endpoints. Where a per-user API already exists, it SHOULD be used instead of adding one.
 
+An endpoint that serves one route SHOULD mirror that route's path under its namespace, so the endpoint for a page is found from the page's URL. Its subpaths cover that page's sections. An endpoint that several routes use SHOULD instead be named for its data. Layout data such as the menu is an example.
+
 The Nuxt server caches the global anonymous response in memory, with the expiry policy set in `nuxt.config.ts`, so most renders do not request it. It SHOULD make at most one other request per route, and MUST NOT forward user cookies to Django. The browser calls Django on the same origin, so session cookies apply. The route-anonymous responses can later be served from a blob store.
 
 **Per-user writes.** Each write endpoint covers one section of a page, as the Django form does. It MUST be described in the OpenAPI schema and MUST return the standardized machine-readable errors. Validation and side effects MUST live in functions that both the Django view and the API call, so the two cannot diverge while both exist. Existing serializers and permissions SHOULD be reused. The browser sends the CSRF token in a request header.
