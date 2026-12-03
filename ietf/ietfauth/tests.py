@@ -780,14 +780,14 @@ class IetfAuthTests(TestCase):
         r = self.client.post(
             chun_url,
             {
-                "username": "fiddlesticks",
+                "new_username": "fiddlesticks",
                 "password": VALID_PASSWORD,
             },
         )
         self.assertEqual(r.status_code, 200)
         self.assertFormError(
             r.context["form"],
-            "username",
+            "new_username",
             "Select a valid choice. fiddlesticks is not one of the available choices.",
         )
 
@@ -795,7 +795,7 @@ class IetfAuthTests(TestCase):
         r = self.client.post(
             chun_url,
             {
-                "username": "othername@example.org",
+                "new_username": "othername@example.org",
                 "password": "foobar",
             },
         )
@@ -806,7 +806,7 @@ class IetfAuthTests(TestCase):
         r = self.client.post(
             chun_url,
             {
-                "username": "othername@example.org",
+                "new_username": "othername@example.org",
                 "password": VALID_PASSWORD,
             },
         )
@@ -854,6 +854,13 @@ class IetfAuthTests(TestCase):
         self.assertEqual(
             [o.get("value") for o in options],
             ["", "Primary@example.net", "alpha@example.org", "zeta@example.org"],
+        )
+
+        # nothing on the page looks like a login form's username field, and the
+        # password field asks for the current password
+        self.assertEqual(len(q('form [name="username"]')), 0)
+        self.assertEqual(
+            q('form input[name="password"]').attr("autocomplete"), "current-password"
         )
 
         # submit what the browser sends when nobody picks an address

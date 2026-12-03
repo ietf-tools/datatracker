@@ -226,8 +226,13 @@ class ChangePasswordForm(PasswordForm):
 
 
 class ChangeUsernameForm(forms.Form):
-    username = forms.ChoiceField(choices=[('-','--------')])
-    password = forms.CharField(widget=forms.PasswordInput, help_text="Confirm the change with your password")
+    # The select is not named "username" and the password field says it wants the
+    # current password, so password managers do not treat this form as a login form.
+    new_username = forms.ChoiceField(label="New username", choices=[])
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+        help_text="Confirm the change with your password",
+    )
 
     def __init__(self, user, *args, **kwargs):
         assert isinstance(user, User)
@@ -246,7 +251,7 @@ class ChangeUsernameForm(forms.Form):
         choices = [("", "Select an address")] + [
             (email.address, email.address) for email in emails
         ]
-        self.fields['username'] = forms.ChoiceField(choices=choices)
+        self.fields["new_username"].choices = choices
 
     def clean_password(self):
         password = self.cleaned_data['password']
@@ -254,8 +259,8 @@ class ChangeUsernameForm(forms.Form):
             raise ValidationError('Invalid password')
         return password
 
-    def clean_username(self):
-        username = self.cleaned_data['username']
+    def clean_new_username(self):
+        username = self.cleaned_data['new_username']
         if User.objects.filter(username__iexact=username).exists():
             raise ValidationError("A login with that username already exists.  Please contact the secretariat to get this resolved.")
         return username
