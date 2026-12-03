@@ -1308,6 +1308,8 @@ CHECKS_LIBRARY_PATCHES_TO_APPLY = [
     # separately.
     'patch/django-cookie-delete-settings-and-CVE-2026-35192.patch',
     'patch/tastypie-django22-fielderror-response.patch',
+    # Backport of the fix to CVE-2026-108147 from Django 5.2.19.
+    'patch/django-multipartparser-base64-CVE-2026-108147.patch',
 ]
 if DEBUG:
     try:
