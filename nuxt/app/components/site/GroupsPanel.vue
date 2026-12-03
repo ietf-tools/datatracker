@@ -35,7 +35,13 @@ onMounted(async () => {
   }
 })
 
-const activeGroups = computed(() => (active.value?.id && groupMenu.value ? groupMenu.value[active.value.id] : undefined))
+const activeGroups = computed(() => {
+  const id = active.value?.id
+  if (!id || !groupMenu.value) {
+    return undefined
+  }
+  return groupMenu.value[id]
+})
 
 const activate = (node: MenuNode) => {
   active.value = node

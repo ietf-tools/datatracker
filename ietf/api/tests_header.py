@@ -147,7 +147,9 @@ class SiteApiTests(HeaderApiTestCase):
     def test_in_schema(self):
         r = self.client.get("/api/schema/")
         self.assertEqual(r.status_code, 200)
-        schema = json.loads(r.content) if r["Content-Type"].endswith("json") else None
+        schema = None
+        if r["Content-Type"].endswith("json"):
+            schema = json.loads(r.content)
         if schema is None:  # YAML by default
             import yaml
 

@@ -32,7 +32,7 @@ const build = (theme: Theme) => {
     // Bootstrap's navbar link color is translucent. Flatten it to compute contrast.
     'nav-fg': flatten(theme === 'light' ? '#000000a6' : '#ffffffa6', navBg),
     menu: surface,
-    'menu-edge': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-600'),
+    'menu-edge': bs('light', 'gray-600'),
     // Override (dark). Bootstrap's header gray fails text contrast on the dark menu.
     'menu-label': theme === 'light' ? bs('light', 'gray-600') : bs('light', 'gray-500'),
     // Override. Bootstrap's danger color fails text contrast on the navbar in both themes.

@@ -18,7 +18,13 @@ export const contrastRatio = (page: Page, foreground: string, background: string
           g.fillStyle = color
           g.fillRect(0, 0, 1, 1)
         })
-      const channel = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+      const channel = (value: number) => {
+        const c = value / 255
+        if (c <= 0.03928) {
+          return c / 12.92
+        }
+        return ((c + 0.055) / 1.055) ** 2.4
+      }
       const luminance = (rgb: Uint8ClampedArray) => 0.2126 * channel(rgb[0]!) + 0.7152 * channel(rgb[1]!) + 0.0722 * channel(rgb[2]!)
       const [a, b] = [luminance(flat(fg)), luminance(flat(bg))]
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)

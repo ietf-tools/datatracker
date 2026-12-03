@@ -49,9 +49,16 @@ onMounted(load)
 const menu = computed<MenuNode[]>(() => mergeMenuItems(site.value?.menu ?? [], mine.value?.items ?? {}))
 // Signed-in users get a full replacement User menu, labelled with the username. Anonymous
 // visitors get the anonymous menu.
-const userNode = computed<MenuNode>(
-  () => mine.value?.user_menu ?? mergeMenuItems(site.value ? [site.value.user_menu] : [], mine.value?.items ?? {})[0] ?? { label: 'User' }
-)
+const userNode = computed<MenuNode>(() => {
+  if (mine.value?.user_menu) {
+    return mine.value.user_menu
+  }
+  if (!site.value) {
+    return { label: 'User' }
+  }
+  const [anonymousMenu] = mergeMenuItems([site.value.user_menu], mine.value?.items ?? {})
+  return anonymousMenu ?? { label: 'User' }
+})
 const userLabel = computed(() => userNode.value.label)
 // The server-rendered route is safe to use here, because shared caches key responses by URL.
 const signInHref = computed(() => loginUrl(route.fullPath))

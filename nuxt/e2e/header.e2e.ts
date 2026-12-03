@@ -405,7 +405,7 @@ const stopsWithoutIndicator = async (page: Page, maxStops = 120): Promise<string
       const el = document.activeElement as HTMLElement | null
       if (!el || el === document.body) return null
       // The Nuxt DevTools overlay is not part of the site.
-      if (el.tagName.toLowerCase().startsWith('devframes')) return { skip: true } as never
+      if (el.tagName.toLowerCase().startsWith('devframes')) return { skip: true as const }
       // Focus has wrapped around once it reaches an element that was already a stop.
       const repeated = el.dataset.focusStop === 'seen'
       el.dataset.focusStop = 'seen'
@@ -413,8 +413,9 @@ const stopsWithoutIndicator = async (page: Page, maxStops = 120): Promise<string
       // An outline drawn outside the element (offset >= 0) is drawn over the background behind it.
       // One drawn inside (negative offset) is drawn over the element's own background.
       const outside = parseFloat(style.outlineOffset) >= 0
+      const start = outside ? el.parentElement : el
       let backdrop = 'rgb(255, 255, 255)'
-      for (let node: HTMLElement | null = outside ? el.parentElement : el; node; node = node.parentElement) {
+      for (let node: HTMLElement | null = start; node; node = node.parentElement) {
         const color = getComputedStyle(node).backgroundColor
         if (!color.endsWith(', 0)') && color !== 'transparent') {
           backdrop = color
@@ -423,10 +424,10 @@ const stopsWithoutIndicator = async (page: Page, maxStops = 120): Promise<string
       }
       const name = el.getAttribute('aria-label') || el.getAttribute('name') || el.textContent || ''
       const label = `${el.tagName.toLowerCase()} "${name.trim().slice(0, 30)}"`
-      return { repeated, label, outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), outlineColor: style.outlineColor, boxShadow: style.boxShadow, backdrop }
+      return { skip: false as const, repeated, label, outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), outlineColor: style.outlineColor, boxShadow: style.boxShadow, backdrop }
     })
     if (!stop || stop.repeated) break
-    if ('skip' in stop) continue
+    if (stop.skip) continue
     stops++
     const hasShadow = stop.boxShadow !== 'none'
     const hasOutline = stop.outlineStyle !== 'none' && stop.outlineWidth >= 2

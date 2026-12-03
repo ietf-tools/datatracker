@@ -11,18 +11,18 @@ export const measureDjango = async (page: Page, origin: string): Promise<Geometr
   // Dev-only content that production Django does not render.
   await page.evaluate(() => document.querySelector<HTMLElement>('.navbar-brand .text-danger')?.remove())
   return page.evaluate(() => {
+    const boxOf = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      if (!r.width) return null
+      return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }
+    }
     const find = (selector: string) => {
       const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((e) => e.getBoundingClientRect().width > 0)
-      if (!el) return null
-      const r = el.getBoundingClientRect()
-      return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }
+      return el ? boxOf(el) : null
     }
     const labels = ['Groups', 'Documents', 'Meetings', 'Other', 'User']
     const links = Object.fromEntries(
-      Array.from(document.querySelectorAll<HTMLElement>('.navbar-nav > .nav-item > .nav-link')).map((a, i) => {
-        const r = a.getBoundingClientRect()
-        return [labels[i]!, r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null]
-      })
+      Array.from(document.querySelectorAll<HTMLElement>('.navbar-nav > .nav-item > .nav-link')).map((a, i) => [labels[i]!, boxOf(a)])
     )
     return {
       header: find('nav.navbar'),

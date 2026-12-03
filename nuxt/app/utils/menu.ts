@@ -6,12 +6,15 @@ import type { MenuNode } from '~/types/menu'
  */
 export const mergeMenuItems = (menu: MenuNode[], items: Record<string, MenuNode[]>): MenuNode[] =>
   menu.map((node) => {
-    const extra = node.id ? items[node.id] : undefined
-    const children = node.children ? mergeMenuItems(node.children, items) : undefined
-    if (!extra?.length) {
-      return children ? { ...node, children } : { ...node }
+    const merged: MenuNode = { ...node }
+    if (node.children) {
+      merged.children = mergeMenuItems(node.children, items)
     }
-    return { ...node, children: [...(children ?? []), ...extra] }
+    const extra = node.id ? items[node.id] : undefined
+    if (extra?.length) {
+      merged.children = [...(merged.children ?? []), ...extra]
+    }
+    return merged
   })
 
 /** True for a node that is a labelled group rather than a link. */

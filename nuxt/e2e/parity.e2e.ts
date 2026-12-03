@@ -16,7 +16,8 @@ const measureNuxt = async (page: Page): Promise<Geometry> => {
     const rectOf = (el?: Element | null) => {
       if (!el) return null
       const r = el.getBoundingClientRect()
-      return r.width ? { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } : null
+      if (!r.width) return null
+      return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }
     }
     const find = (selector: string) => rectOf(Array.from(document.querySelectorAll(selector)).find((e) => e.getBoundingClientRect().width > 0))
     const trigger = (label: string) =>

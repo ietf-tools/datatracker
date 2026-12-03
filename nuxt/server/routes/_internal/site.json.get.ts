@@ -12,7 +12,8 @@ const { siteCache } = useRuntimeConfig()
 export default defineCachedEventHandler(
   async (event) => {
     const { apiBase } = useRuntimeConfig(event)
-    return validateContract(zSiteResponse, await $fetch<unknown>(`${apiBase}${API_SITE_PATH}`), API_SITE_PATH)
+    const data = await $fetch<unknown>(`${apiBase}${API_SITE_PATH}`)
+    return validateContract(zSiteResponse, data, API_SITE_PATH)
   },
   { name: 'site', maxAge: siteCache.maxAge, staleMaxAge: siteCache.staleMaxAge, swr: true }
 )
