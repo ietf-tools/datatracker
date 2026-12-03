@@ -66,5 +66,7 @@ const signInHref = computed(() => loginUrl(route.fullPath))
 // briefly displaying the Sign in button to a signed-in user. The noscript style shows them without
 // JavaScript.
 const pending = computed(() => !loaded.value)
-useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!important}</style>' }] })
+// The explicit priority fixes this tag's place in the head. Without it, its order against tags that
+// pages register after an await depends on timing, and concurrent renders differ.
+useHead({ noscript: [{ innerHTML: '<style>[data-pending]{visibility:visible!important}</style>', tagPriority: 'low' }] })
 </script>
