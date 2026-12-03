@@ -64,9 +64,16 @@ from ietf.group.models import Role, Group
 from ietf.ietfauth.forms import ( RegistrationForm, PasswordForm, ResetPasswordForm, TestEmailForm,
                                 ChangePasswordForm, get_person_form, RoleEmailForm,
                                 NewEmailForm, ChangeUsernameForm, PersonPasswordForm)
-from ietf.ietfauth.utils import send_new_email_confirmation_request
+from ietf.ietfauth.profile_services import (
+    ensure_person_aliases,
+    nomcom_volunteer_status,
+    profile_emails,
+    profile_roles,
+    request_email_confirmations,
+    set_emails_state,
+    set_role_email,
+)
 from ietf.name.models import ExtResourceName
-from ietf.nomcom.models import NomCom
 from ietf.person.models import Person, Email, Alias
 from ietf.person.utils import assign_primary_uuid
 from ietf.review.models import ReviewerSettings, ReviewWish, ReviewAssignment
@@ -268,17 +275,11 @@ def profile(request):
     roles = []
     person = request.user.person
 
-    roles = Role.objects.filter(person=person, group__state='active').order_by('name__name', 'group__name')
-    emails = Email.objects.filter(person=person).exclude(address__startswith='unknown-email-').order_by('-active','-time')
+    roles = profile_roles(person)
+    emails = profile_emails(person)
     new_email_forms = []
 
-    nc = NomCom.objects.filter(group__acronym__icontains=date_today().year).first()
-    if nc and nc.volunteer_set.filter(person=person).exists():
-        volunteer_status = 'volunteered'
-    elif nc and nc.is_accepting_volunteers:
-        volunteer_status = 'allow'
-    else:
-        volunteer_status = 'deny'
+    nc, volunteer_status = nomcom_volunteer_status(person)
 
     section = request.POST.get("section") if request.method == "POST" else None
     person_form = get_person_form(instance=person)
@@ -289,13 +290,7 @@ def profile(request):
         person_form = get_person_form(request.POST, instance=person)
         if person_form.is_valid():
             updated_person = person_form.save()
-
-            # Make sure the alias table contains any new and/or old names.
-            existing_aliases = set(Alias.objects.filter(person=person).values_list("name", flat=True))
-            curr_names = set(x for x in [updated_person.name, updated_person.ascii, updated_person.ascii_short, updated_person.plain_name(), updated_person.plain_ascii(), ] if x)
-            new_aliases = curr_names - existing_aliases
-            for name in new_aliases:
-                Alias.objects.create(person=updated_person, name=name)
+            ensure_person_aliases(updated_person)
 
             return render(request, 'registration/confirm_profile_update.html', {
                 'email_confirmations': [],
@@ -306,13 +301,9 @@ def profile(request):
             new_email_forms.append(NewEmailForm({ "new_email": e }))
 
         if all(f.is_valid() for f in new_email_forms):
-            email_confirmations = []
-            for f in new_email_forms:
-                to_email = f.cleaned_data["new_email"]
-                if not to_email:
-                    continue
-                email_confirmations.append(to_email)
-                send_new_email_confirmation_request(person, to_email)
+            email_confirmations = request_email_confirmations(
+                person, [f.cleaned_data["new_email"] for f in new_email_forms]
+            )
 
             return render(request, 'registration/confirm_profile_update.html', {
                 'email_confirmations': email_confirmations,
@@ -321,14 +312,7 @@ def profile(request):
     elif section == "emails":
         primary_email = request.POST.get("primary_email", None)
         active_emails = request.POST.getlist("active_emails", [])
-        for email in emails:
-            email.active = email.pk in active_emails
-            email.primary = email.address == primary_email
-            if email.primary and not email.active:
-                email.active = True
-            if not email.origin:
-                email.origin = person.user.username
-            email.save()
+        set_emails_state(person, emails, primary_email, active_emails)
 
         return render(request, 'registration/confirm_profile_update.html', {
             'email_confirmations': [],
@@ -340,10 +324,7 @@ def profile(request):
 
         if all(r.email_form.is_valid() for r in roles):
             for r in roles:
-                e = r.email_form.cleaned_data["email"]
-                if r.email_id != e.pk:
-                    r.email = e
-                    r.save()
+                set_role_email(r, r.email_form.cleaned_data["email"])
             return render(request, 'registration/confirm_profile_update.html', {
                 'email_confirmations': [],
             })

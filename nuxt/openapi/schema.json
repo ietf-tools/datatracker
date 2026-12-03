@@ -104,10 +104,541 @@
                     }
                 }
             }
+        },
+        "/api/my/v1/profile.json": {
+            "get": {
+                "operationId": "my_v1_profile.json_retrieve",
+                "description": "Everything the profile page shows. Never shared between users.",
+                "tags": [
+                    "my"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyV1Profile.jsonRetrieveErrorResponse400"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse404"
+                                },
+                                "examples": {
+                                    "NotFound": {
+                                        "value": {
+                                            "type": "client_error",
+                                            "errors": [
+                                                {
+                                                    "code": "not_found",
+                                                    "detail": "Not found.",
+                                                    "attr": null
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/my/v1/profile/ascii-suggestion/": {
+            "get": {
+                "operationId": "my_v1_profile_ascii_suggestion_retrieve",
+                "description": "The Latin-only form of a name, for the ASCII name field.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "name",
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "my"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyV1ProfileAsciiSuggestionRetrieveErrorResponse400"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse404"
+                                },
+                                "examples": {
+                                    "NotFound": {
+                                        "value": {
+                                            "type": "client_error",
+                                            "errors": [
+                                                {
+                                                    "code": "not_found",
+                                                    "detail": "Not found.",
+                                                    "attr": null
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AsciiSuggestion"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/my/v1/profile/details/": {
+            "patch": {
+                "operationId": "my_v1_profile_details_partial_update",
+                "description": "Change the personal details. Only the fields sent change.",
+                "tags": [
+                    "my"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedProfileDetailsChangeRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateErrorResponse400"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse404"
+                                },
+                                "examples": {
+                                    "NotFound": {
+                                        "value": {
+                                            "type": "client_error",
+                                            "errors": [
+                                                {
+                                                    "code": "not_found",
+                                                    "detail": "Not found.",
+                                                    "attr": null
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileDetails"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/my/v1/profile/emails/": {
+            "put": {
+                "operationId": "my_v1_profile_emails_update",
+                "description": "Set which addresses are active and which is primary. A primary address is always active, and exactly one address is primary.",
+                "tags": [
+                    "my"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EmailsChangeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateErrorResponse400"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse404"
+                                },
+                                "examples": {
+                                    "NotFound": {
+                                        "value": {
+                                            "type": "client_error",
+                                            "errors": [
+                                                {
+                                                    "code": "not_found",
+                                                    "detail": "Not found.",
+                                                    "attr": null
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EmailsResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/my/v1/profile/new-email/": {
+            "post": {
+                "operationId": "my_v1_profile_new_email_create",
+                "description": "Ask for confirmation of new addresses. A confirmation is sent to each address, or an alert when the address already exists, and the response does not say which.",
+                "tags": [
+                    "my"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewEmailsChangeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateErrorResponse400"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse404"
+                                },
+                                "examples": {
+                                    "NotFound": {
+                                        "value": {
+                                            "type": "client_error",
+                                            "errors": [
+                                                {
+                                                    "code": "not_found",
+                                                    "detail": "Not found.",
+                                                    "attr": null
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NewEmailsResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/my/v1/profile/roles/": {
+            "put": {
+                "operationId": "my_v1_profile_roles_update",
+                "description": "Set the email of each listed role. Roles that are not listed are unchanged.",
+                "tags": [
+                    "my"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RolesChangeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MyV1ProfileRolesUpdateErrorResponse400"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse404"
+                                },
+                                "examples": {
+                                    "NotFound": {
+                                        "value": {
+                                            "type": "client_error",
+                                            "errors": [
+                                                {
+                                                    "code": "not_found",
+                                                    "detail": "Not found.",
+                                                    "attr": null
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RolesResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
         }
     },
     "components": {
         "schemas": {
+            "AsciiSuggestion": {
+                "type": "object",
+                "properties": {
+                    "ascii": {
+                        "type": "string"
+                    },
+                    "differs": {
+                        "type": "boolean",
+                        "description": "The Latin form is not the name itself"
+                    }
+                },
+                "required": [
+                    "ascii",
+                    "differs"
+                ]
+            },
+            "ClientErrorEnum": {
+                "enum": [
+                    "client_error"
+                ],
+                "type": "string",
+                "description": "* `client_error` - Client Error"
+            },
+            "EmailsChangeRequest": {
+                "type": "object",
+                "description": "Which addresses are active and which is primary. The context MUST hold the person.",
+                "properties": {
+                    "primary_email": {
+                        "type": "string"
+                    },
+                    "active_emails": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    }
+                },
+                "required": [
+                    "active_emails",
+                    "primary_email"
+                ]
+            },
+            "EmailsResponse": {
+                "type": "object",
+                "properties": {
+                    "emails": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProfileEmail"
+                        }
+                    }
+                },
+                "required": [
+                    "emails"
+                ]
+            },
+            "Error404": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "$ref": "#/components/schemas/ErrorCode404Enum"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "attr": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "ErrorCode404Enum": {
+                "enum": [
+                    "not_found"
+                ],
+                "type": "string",
+                "description": "* `not_found` - Not Found"
+            },
+            "ErrorResponse404": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/ClientErrorEnum"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Error404"
+                        }
+                    }
+                },
+                "required": [
+                    "errors",
+                    "type"
+                ]
+            },
+            "ExternalResource": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "display_name",
+                    "name",
+                    "value"
+                ]
+            },
             "Footer": {
                 "type": "object",
                 "properties": {
@@ -291,6 +822,966 @@
                     "username"
                 ]
             },
+            "MyV1Profile.jsonRetrieveErrorResponse400": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/ParseErrorResponse"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                        "client_error": "#/components/schemas/ParseErrorResponse"
+                    }
+                }
+            },
+            "MyV1ProfileAsciiSuggestionRetrieveErrorResponse400": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/ParseErrorResponse"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                        "client_error": "#/components/schemas/ParseErrorResponse"
+                    }
+                }
+            },
+            "MyV1ProfileDetailsPartialUpdateAsciiErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "ascii"
+                        ],
+                        "type": "string",
+                        "description": "* `ascii` - ascii"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "max_length",
+                            "null",
+                            "null_characters_not_allowed",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `max_length` - max_length\n* `null` - null\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "ascii_short"
+                        ],
+                        "type": "string",
+                        "description": "* `ascii_short` - ascii_short"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "max_length",
+                            "null_characters_not_allowed",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `max_length` - max_length\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdateBiographyErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "biography"
+                        ],
+                        "type": "string",
+                        "description": "* `biography` - biography"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "null",
+                            "null_characters_not_allowed",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `null` - null\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdateError": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateNameErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePlainErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateAsciiErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateBiographyErrorComponent"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "attr",
+                    "mapping": {
+                        "non_field_errors": "#/components/schemas/MyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent",
+                        "name": "#/components/schemas/MyV1ProfileDetailsPartialUpdateNameErrorComponent",
+                        "plain": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePlainErrorComponent",
+                        "ascii": "#/components/schemas/MyV1ProfileDetailsPartialUpdateAsciiErrorComponent",
+                        "ascii_short": "#/components/schemas/MyV1ProfileDetailsPartialUpdateAsciiShortErrorComponent",
+                        "pronouns_selectable": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent",
+                        "pronouns_selectable.INDEX": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent",
+                        "pronouns_freetext": "#/components/schemas/MyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent",
+                        "biography": "#/components/schemas/MyV1ProfileDetailsPartialUpdateBiographyErrorComponent"
+                    }
+                }
+            },
+            "MyV1ProfileDetailsPartialUpdateErrorResponse400": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateValidationError"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ParseErrorResponse"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                        "validation_error": "#/components/schemas/MyV1ProfileDetailsPartialUpdateValidationError",
+                        "client_error": "#/components/schemas/ParseErrorResponse"
+                    }
+                }
+            },
+            "MyV1ProfileDetailsPartialUpdateNameErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "name"
+                        ],
+                        "type": "string",
+                        "description": "* `name` - name"
+                    },
+                    "code": {
+                        "enum": [
+                            "blank",
+                            "invalid",
+                            "max_length",
+                            "null",
+                            "null_characters_not_allowed",
+                            "required",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `blank` - blank\n* `invalid` - invalid\n* `max_length` - max_length\n* `null` - null\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `required` - required\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdateNonFieldErrorsErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "non_field_errors"
+                        ],
+                        "type": "string",
+                        "description": "* `non_field_errors` - non_field_errors"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "null"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `null` - null"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdatePlainErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "plain"
+                        ],
+                        "type": "string",
+                        "description": "* `plain` - plain"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "max_length",
+                            "null",
+                            "null_characters_not_allowed",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `max_length` - max_length\n* `null` - null\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdatePronounsFreetextErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "pronouns_freetext"
+                        ],
+                        "type": "string",
+                        "description": "* `pronouns_freetext` - pronouns_freetext"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "max_length",
+                            "null_characters_not_allowed",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `max_length` - max_length\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdatePronounsSelectableErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "pronouns_selectable"
+                        ],
+                        "type": "string",
+                        "description": "* `pronouns_selectable` - pronouns_selectable"
+                    },
+                    "code": {
+                        "enum": [
+                            "not_a_list",
+                            "null"
+                        ],
+                        "type": "string",
+                        "description": "* `not_a_list` - not_a_list\n* `null` - null"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdatePronounsSelectableINDEXErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "pronouns_selectable.INDEX"
+                        ],
+                        "type": "string",
+                        "description": "* `pronouns_selectable.INDEX` - pronouns_selectable.INDEX"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid_choice",
+                            "null",
+                            "required"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid_choice` - invalid_choice\n* `null` - null\n* `required` - required"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileDetailsPartialUpdateValidationError": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/ValidationErrorEnum"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MyV1ProfileDetailsPartialUpdateError"
+                        }
+                    }
+                },
+                "required": [
+                    "errors",
+                    "type"
+                ]
+            },
+            "MyV1ProfileEmailsUpdateActiveEmailsErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "active_emails"
+                        ],
+                        "type": "string",
+                        "description": "* `active_emails` - active_emails"
+                    },
+                    "code": {
+                        "enum": [
+                            "not_a_list",
+                            "null",
+                            "required"
+                        ],
+                        "type": "string",
+                        "description": "* `not_a_list` - not_a_list\n* `null` - null\n* `required` - required"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileEmailsUpdateActiveEmailsINDEXErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "active_emails.INDEX"
+                        ],
+                        "type": "string",
+                        "description": "* `active_emails.INDEX` - active_emails.INDEX"
+                    },
+                    "code": {
+                        "enum": [
+                            "blank",
+                            "invalid",
+                            "null",
+                            "null_characters_not_allowed",
+                            "required",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `blank` - blank\n* `invalid` - invalid\n* `null` - null\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `required` - required\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileEmailsUpdateError": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdatePrimaryEmailErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateActiveEmailsErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateActiveEmailsINDEXErrorComponent"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "attr",
+                    "mapping": {
+                        "non_field_errors": "#/components/schemas/MyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent",
+                        "primary_email": "#/components/schemas/MyV1ProfileEmailsUpdatePrimaryEmailErrorComponent",
+                        "active_emails": "#/components/schemas/MyV1ProfileEmailsUpdateActiveEmailsErrorComponent",
+                        "active_emails.INDEX": "#/components/schemas/MyV1ProfileEmailsUpdateActiveEmailsINDEXErrorComponent"
+                    }
+                }
+            },
+            "MyV1ProfileEmailsUpdateErrorResponse400": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateValidationError"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ParseErrorResponse"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                        "validation_error": "#/components/schemas/MyV1ProfileEmailsUpdateValidationError",
+                        "client_error": "#/components/schemas/ParseErrorResponse"
+                    }
+                }
+            },
+            "MyV1ProfileEmailsUpdateNonFieldErrorsErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "non_field_errors"
+                        ],
+                        "type": "string",
+                        "description": "* `non_field_errors` - non_field_errors"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "null"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `null` - null"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileEmailsUpdatePrimaryEmailErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "primary_email"
+                        ],
+                        "type": "string",
+                        "description": "* `primary_email` - primary_email"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "null",
+                            "null_characters_not_allowed",
+                            "required",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `null` - null\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `required` - required\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileEmailsUpdateValidationError": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/ValidationErrorEnum"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MyV1ProfileEmailsUpdateError"
+                        }
+                    }
+                },
+                "required": [
+                    "errors",
+                    "type"
+                ]
+            },
+            "MyV1ProfileNewEmailCreateAddressesErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "addresses"
+                        ],
+                        "type": "string",
+                        "description": "* `addresses` - addresses"
+                    },
+                    "code": {
+                        "enum": [
+                            "empty",
+                            "not_a_list",
+                            "null",
+                            "required"
+                        ],
+                        "type": "string",
+                        "description": "* `empty` - empty\n* `not_a_list` - not_a_list\n* `null` - null\n* `required` - required"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileNewEmailCreateAddressesINDEXErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "addresses.INDEX"
+                        ],
+                        "type": "string",
+                        "description": "* `addresses.INDEX` - addresses.INDEX"
+                    },
+                    "code": {
+                        "enum": [
+                            "blank",
+                            "invalid",
+                            "null",
+                            "null_characters_not_allowed",
+                            "required",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `blank` - blank\n* `invalid` - invalid\n* `null` - null\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `required` - required\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileNewEmailCreateError": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateAddressesErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateAddressesINDEXErrorComponent"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "attr",
+                    "mapping": {
+                        "non_field_errors": "#/components/schemas/MyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent",
+                        "addresses": "#/components/schemas/MyV1ProfileNewEmailCreateAddressesErrorComponent",
+                        "addresses.INDEX": "#/components/schemas/MyV1ProfileNewEmailCreateAddressesINDEXErrorComponent"
+                    }
+                }
+            },
+            "MyV1ProfileNewEmailCreateErrorResponse400": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateValidationError"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ParseErrorResponse"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                        "validation_error": "#/components/schemas/MyV1ProfileNewEmailCreateValidationError",
+                        "client_error": "#/components/schemas/ParseErrorResponse"
+                    }
+                }
+            },
+            "MyV1ProfileNewEmailCreateNonFieldErrorsErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "non_field_errors"
+                        ],
+                        "type": "string",
+                        "description": "* `non_field_errors` - non_field_errors"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "null"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `null` - null"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileNewEmailCreateValidationError": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/ValidationErrorEnum"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MyV1ProfileNewEmailCreateError"
+                        }
+                    }
+                },
+                "required": [
+                    "errors",
+                    "type"
+                ]
+            },
+            "MyV1ProfileRolesUpdateError": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateNonFieldErrorsErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXIdErrorComponent"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXEmailErrorComponent"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "attr",
+                    "mapping": {
+                        "non_field_errors": "#/components/schemas/MyV1ProfileRolesUpdateNonFieldErrorsErrorComponent",
+                        "roles.non_field_errors": "#/components/schemas/MyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent",
+                        "roles.INDEX.non_field_errors": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent",
+                        "roles.INDEX.id": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXIdErrorComponent",
+                        "roles.INDEX.email": "#/components/schemas/MyV1ProfileRolesUpdateRolesINDEXEmailErrorComponent"
+                    }
+                }
+            },
+            "MyV1ProfileRolesUpdateErrorResponse400": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/MyV1ProfileRolesUpdateValidationError"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ParseErrorResponse"
+                    }
+                ],
+                "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                        "validation_error": "#/components/schemas/MyV1ProfileRolesUpdateValidationError",
+                        "client_error": "#/components/schemas/ParseErrorResponse"
+                    }
+                }
+            },
+            "MyV1ProfileRolesUpdateNonFieldErrorsErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "non_field_errors"
+                        ],
+                        "type": "string",
+                        "description": "* `non_field_errors` - non_field_errors"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "null"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `null` - null"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileRolesUpdateRolesINDEXEmailErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "roles.INDEX.email"
+                        ],
+                        "type": "string",
+                        "description": "* `roles.INDEX.email` - roles.INDEX.email"
+                    },
+                    "code": {
+                        "enum": [
+                            "blank",
+                            "invalid",
+                            "null",
+                            "null_characters_not_allowed",
+                            "required",
+                            "surrogate_characters_not_allowed"
+                        ],
+                        "type": "string",
+                        "description": "* `blank` - blank\n* `invalid` - invalid\n* `null` - null\n* `null_characters_not_allowed` - null_characters_not_allowed\n* `required` - required\n* `surrogate_characters_not_allowed` - surrogate_characters_not_allowed"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileRolesUpdateRolesINDEXIdErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "roles.INDEX.id"
+                        ],
+                        "type": "string",
+                        "description": "* `roles.INDEX.id` - roles.INDEX.id"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "max_string_length",
+                            "null",
+                            "required"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `max_string_length` - max_string_length\n* `null` - null\n* `required` - required"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileRolesUpdateRolesINDEXNonFieldErrorsErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "roles.INDEX.non_field_errors"
+                        ],
+                        "type": "string",
+                        "description": "* `roles.INDEX.non_field_errors` - roles.INDEX.non_field_errors"
+                    },
+                    "code": {
+                        "enum": [
+                            "invalid",
+                            "null",
+                            "required"
+                        ],
+                        "type": "string",
+                        "description": "* `invalid` - invalid\n* `null` - null\n* `required` - required"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileRolesUpdateRolesNonFieldErrorsErrorComponent": {
+                "type": "object",
+                "properties": {
+                    "attr": {
+                        "enum": [
+                            "roles.non_field_errors"
+                        ],
+                        "type": "string",
+                        "description": "* `roles.non_field_errors` - roles.non_field_errors"
+                    },
+                    "code": {
+                        "enum": [
+                            "not_a_list",
+                            "null",
+                            "required"
+                        ],
+                        "type": "string",
+                        "description": "* `not_a_list` - not_a_list\n* `null` - null\n* `required` - required"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "MyV1ProfileRolesUpdateValidationError": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/ValidationErrorEnum"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MyV1ProfileRolesUpdateError"
+                        }
+                    }
+                },
+                "required": [
+                    "errors",
+                    "type"
+                ]
+            },
+            "NewEmailsChangeRequest": {
+                "type": "object",
+                "properties": {
+                    "addresses": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "email",
+                            "minLength": 1
+                        }
+                    }
+                },
+                "required": [
+                    "addresses"
+                ]
+            },
+            "NewEmailsResponse": {
+                "type": "object",
+                "properties": {
+                    "requested": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The addresses that were asked to confirm. Does not say which already existed."
+                    }
+                },
+                "required": [
+                    "requested"
+                ]
+            },
+            "NomComStatus": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "volunteer_status": {
+                        "$ref": "#/components/schemas/VolunteerStatusEnum"
+                    }
+                },
+                "required": [
+                    "name",
+                    "volunteer_status"
+                ]
+            },
             "Option": {
                 "type": "object",
                 "properties": {
@@ -324,6 +1815,373 @@
                 "required": [
                     "label",
                     "options"
+                ]
+            },
+            "ParseError": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "$ref": "#/components/schemas/ParseErrorCodeEnum"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "attr": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "attr",
+                    "code",
+                    "detail"
+                ]
+            },
+            "ParseErrorCodeEnum": {
+                "enum": [
+                    "parse_error"
+                ],
+                "type": "string",
+                "description": "* `parse_error` - Parse Error"
+            },
+            "ParseErrorResponse": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/ClientErrorEnum"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ParseError"
+                        }
+                    }
+                },
+                "required": [
+                    "errors",
+                    "type"
+                ]
+            },
+            "PatchedProfileDetailsChangeRequest": {
+                "type": "object",
+                "description": "Changes to the personal details. The request context MUST hold the person.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "title": "Full Name (Unicode)",
+                        "description": "Preferred long form of name.",
+                        "maxLength": 255
+                    },
+                    "plain": {
+                        "type": "string",
+                        "title": "Plain Name correction (Unicode)",
+                        "description": "Use this if you have a Spanish double surname.  Don't use this for nicknames, and don't use it unless you've actually observed that the datatracker shows your name incorrectly.",
+                        "maxLength": 64
+                    },
+                    "ascii": {
+                        "type": "string",
+                        "title": "Full Name (ASCII)",
+                        "description": "Name as rendered in ASCII (Latin, unaccented) characters.",
+                        "maxLength": 255
+                    },
+                    "ascii_short": {
+                        "type": "string",
+                        "nullable": true,
+                        "title": "Abbreviated Name (ASCII)",
+                        "description": "Example: A. Nonymous.  Fill in this with initials and surname only if taking the initials and surname of the ASCII name above produces an incorrect initials-only form. (Blank is OK).",
+                        "maxLength": 32
+                    },
+                    "pronouns_selectable": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PronounsSelectableEnum"
+                        }
+                    },
+                    "pronouns_freetext": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 30
+                    },
+                    "biography": {
+                        "type": "string",
+                        "description": "Short biography for use on leadership pages. Use plain text or reStructuredText markup."
+                    }
+                }
+            },
+            "ProfileDetails": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "plain": {
+                        "type": "string"
+                    },
+                    "ascii": {
+                        "type": "string",
+                        "description": "Blank when it equals the name"
+                    },
+                    "ascii_short": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "pronouns_selectable": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "pronoun_choices": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The pronouns offered as checkboxes"
+                    },
+                    "pronouns_freetext": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "biography": {
+                        "type": "string"
+                    },
+                    "can_edit_biography": {
+                        "type": "boolean",
+                        "description": "Only people who hold a role have a biography"
+                    },
+                    "photo_url": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "ascii",
+                    "ascii_short",
+                    "biography",
+                    "can_edit_biography",
+                    "name",
+                    "photo_url",
+                    "plain",
+                    "pronoun_choices",
+                    "pronouns_freetext",
+                    "pronouns_selectable"
+                ]
+            },
+            "ProfileEmail": {
+                "type": "object",
+                "description": "An email address of the person, without the person field of EmailSerializer.",
+                "properties": {
+                    "address": {
+                        "type": "string",
+                        "format": "email",
+                        "readOnly": true
+                    },
+                    "primary": {
+                        "type": "boolean"
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "origin": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "The origin of the address: the user's email address, or 'author: DRAFTNAME' if an Internet-Draft, or 'role: GROUP/ROLE' if a role."
+                    }
+                }
+            },
+            "ProfileLinks": {
+                "type": "object",
+                "properties": {
+                    "change_username": {
+                        "type": "string"
+                    },
+                    "change_password": {
+                        "type": "string"
+                    },
+                    "edit_external_resources": {
+                        "type": "string"
+                    },
+                    "nomcom_volunteer": {
+                        "type": "string"
+                    },
+                    "public_profile": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "rfc8713": {
+                        "type": "string"
+                    },
+                    "rfc9389": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "change_password",
+                    "change_username",
+                    "edit_external_resources",
+                    "nomcom_volunteer",
+                    "public_profile",
+                    "rfc8713",
+                    "rfc9389"
+                ]
+            },
+            "ProfileResponse": {
+                "type": "object",
+                "properties": {
+                    "username": {
+                        "type": "string"
+                    },
+                    "person": {
+                        "$ref": "#/components/schemas/ProfileDetails"
+                    },
+                    "emails": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProfileEmail"
+                        }
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProfileRole"
+                        }
+                    },
+                    "nomcom": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NomComStatus"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "nomcom_eligible": {
+                        "type": "boolean"
+                    },
+                    "support_email": {
+                        "type": "string"
+                    },
+                    "external_resources": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExternalResource"
+                        }
+                    },
+                    "links": {
+                        "$ref": "#/components/schemas/ProfileLinks"
+                    }
+                },
+                "required": [
+                    "emails",
+                    "external_resources",
+                    "links",
+                    "nomcom",
+                    "nomcom_eligible",
+                    "person",
+                    "roles",
+                    "support_email",
+                    "username"
+                ]
+            },
+            "ProfileRole": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "email_choices": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RoleEmailOption"
+                        }
+                    }
+                },
+                "required": [
+                    "description",
+                    "email",
+                    "email_choices",
+                    "id",
+                    "label"
+                ]
+            },
+            "PronounsSelectableEnum": {
+                "enum": [
+                    "he/him",
+                    "she/her",
+                    "they/them"
+                ],
+                "type": "string",
+                "description": "* `he/him` - he/him\n* `she/her` - she/her\n* `they/them` - they/them"
+            },
+            "RoleEmailAssignmentRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "email": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "required": [
+                    "email",
+                    "id"
+                ]
+            },
+            "RoleEmailOption": {
+                "type": "object",
+                "properties": {
+                    "value": {
+                        "type": "string",
+                        "description": "The address to submit"
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "The address, in parentheses when it is inactive"
+                    }
+                },
+                "required": [
+                    "label",
+                    "value"
+                ]
+            },
+            "RolesChangeRequest": {
+                "type": "object",
+                "description": "The email of each listed role. Roles that are not listed are unchanged. The context MUST hold the person.",
+                "properties": {
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RoleEmailAssignmentRequest"
+                        }
+                    }
+                },
+                "required": [
+                    "roles"
+                ]
+            },
+            "RolesResponse": {
+                "type": "object",
+                "properties": {
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProfileRole"
+                        }
+                    }
+                },
+                "required": [
+                    "roles"
                 ]
             },
             "SignOut": {
@@ -365,6 +2223,22 @@
                     "menu",
                     "user_menu"
                 ]
+            },
+            "ValidationErrorEnum": {
+                "enum": [
+                    "validation_error"
+                ],
+                "type": "string",
+                "description": "* `validation_error` - Validation Error"
+            },
+            "VolunteerStatusEnum": {
+                "enum": [
+                    "volunteered",
+                    "allow",
+                    "deny"
+                ],
+                "type": "string",
+                "description": "* `volunteered` - volunteered\n* `allow` - allow\n* `deny` - deny"
             }
         },
         "securitySchemes": {
