@@ -2,9 +2,11 @@
 # -*- coding: utf-8 -*-
 
 
+from django.conf import settings
 from django.db import connection
 from django.db.utils import OperationalError
 from django.shortcuts import render
+from django.utils.cache import cc_delim_re
 from django.http import HttpResponsePermanentRedirect
 from ietf.utils.http import is_safe_next_url
 from ietf.utils.log import log, exc_parts
@@ -96,11 +98,44 @@ def unicode_nfkc_normalization_middleware(get_response):
     return unicode_nfkc_normalization
 
 
+ANONYMOUS_API_PREFIX = "/api/anon/"
+
+
+def anonymous_api_middleware(get_response):
+    """Strips session state from the anonymous API responses so shared caches can serve every user.
+
+    These views do not read the session. SESSION_SAVE_EVERY_REQUEST still adds ``Vary: Cookie``
+    and a refreshed session cookie to any request that carries a session cookie. This middleware
+    removes both. It MUST precede SessionMiddleware in MIDDLEWARE so that it sees the response
+    after SessionMiddleware has modified it.
+    """
+
+    def strip_session_state(request):
+        response = get_response(request)
+        if request.path.startswith(ANONYMOUS_API_PREFIX):
+            for cookie_name in (settings.SESSION_COOKIE_NAME, settings.CSRF_COOKIE_NAME):
+                response.cookies.pop(cookie_name, None)
+            vary = [
+                header
+                for header in cc_delim_re.split(response.headers.get("Vary", ""))
+                if header and header.lower() != "cookie"
+            ]
+            if vary:
+                response.headers["Vary"] = ", ".join(vary)
+            else:
+                del response.headers["Vary"]
+        return response
+
+    return strip_session_state
+
+
 def is_authenticated_header_middleware(get_response):
     """Middleware to add an is-authenticated header to the response"""
     def add_header(request):
         response = get_response(request)
-        response["X-Datatracker-Is-Authenticated"] = "yes" if request.user.is_authenticated else "no"
+        # Skipped for the anonymous APIs, because reading request.user loads the session.
+        if not request.path.startswith(ANONYMOUS_API_PREFIX):
+            response["X-Datatracker-Is-Authenticated"] = "yes" if request.user.is_authenticated else "no"
         return response
 
     return add_header

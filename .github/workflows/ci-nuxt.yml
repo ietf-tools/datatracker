@@ -1,0 +1,74 @@
+name: Nuxt - Run Tests
+
+# Runs for changes to the Nuxt app, and to the Django API code that its schema is generated from.
+# The e2e tests use a mock Django, so this job needs no database or container.
+on:
+  pull_request:
+    branches:
+      - 'main'
+    paths:
+      - 'nuxt/**'
+      - 'ietf/api/**'
+      - '.github/workflows/ci-nuxt.yml'
+  push:
+    branches:
+      - 'main'
+    paths:
+      - 'nuxt/**'
+      - 'ietf/api/**'
+      - '.github/workflows/ci-nuxt.yml'
+
+concurrency:
+  group: nuxt-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Nuxt Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nuxt
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '26'
+        cache: npm
+        cache-dependency-path: nuxt/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Check that the generated API schemas are current
+      run: |
+        npm run api:generate
+        git diff --exit-code -- app/api/generated
+
+    - name: Typecheck
+      run: npm run typecheck
+
+    - name: Unit tests
+      run: npm test
+
+    - name: Cache Playwright browsers
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('nuxt/package-lock.json') }}
+
+    - name: Install Playwright browser
+      run: npx playwright install --with-deps chromium
+
+    - name: End-to-end tests
+      run: npm run test:e2e
+
+    - name: Upload test results
+      uses: actions/upload-artifact@v7
+      if: ${{ failure() }}
+      with:
+        name: nuxt-test-results
+        path: nuxt/test-results/
+        if-no-files-found: ignore

@@ -2,22 +2,26 @@
 # -*- coding: utf-8 -*-
 
 
-import re
-
-from unidecode import unidecode
 
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError
-from django.db import models
 
 from ietf.person.models import Person, Email
 from ietf.mailinglists.models import Allowlisted
 from ietf.utils.text import isascii
 from .password_validation import StrongPasswordValidator
 
-from .validators import prevent_at_symbol, prevent_system_name, prevent_anonymous_name, is_allowed_address
+from .profile_services import PRONOUN_CHOICES, reconstruct_ascii, role_email_label, role_email_queryset
+from .validators import (
+    clean_ascii_name,
+    clean_full_name,
+    prevent_at_symbol,
+    prevent_system_name,
+    prevent_anonymous_name,
+    is_allowed_address,
+)
 from .widgets import PasswordStrengthInput, PasswordConfirmationInput
 
 
@@ -83,13 +87,6 @@ class PasswordForm(forms.Form):
         return password_confirmation
 
 
-def ascii_cleaner(supposedly_ascii):
-    outside_printable_ascii_pattern = r'[^\x20-\x7F]'
-    if re.search(outside_printable_ascii_pattern, supposedly_ascii):
-        raise forms.ValidationError("Only unaccented Latin characters are allowed.")
-    return supposedly_ascii
-
-
 class PersonPasswordForm(forms.ModelForm, PasswordForm):
 
     class Meta:
@@ -135,7 +132,7 @@ def get_person_form(*args, **kwargs):
             if self.initial.get("ascii") == self.initial.get("name"):
                 self.initial["ascii"] = ""
 
-            self.fields['pronouns_selectable'] = forms.MultipleChoiceField(label='Pronouns', choices = [(option, option) for option in ["he/him", "she/her", "they/them"]], widget=forms.CheckboxSelectMultiple, required=False)
+            self.fields['pronouns_selectable'] = forms.MultipleChoiceField(label='Pronouns', choices = [(option, option) for option in PRONOUN_CHOICES], widget=forms.CheckboxSelectMultiple, required=False)
             self.fields["pronouns_freetext"].widget.attrs.update(
                 {"aria-label": "Optionally provide your personal pronouns"}
             )
@@ -145,31 +142,22 @@ def get_person_form(*args, **kwargs):
             if self.data and not self.data.get("ascii", "").strip():
                 self.data = self.data.copy()
                 name = self.data["name"]
-                reconstructed_name = unidecode(name)
+                reconstructed_name = reconstruct_ascii(name)
                 self.data["ascii"] = reconstructed_name
                 self.unidecoded_ascii = name != reconstructed_name
 
 
         def clean_name(self):
-            name = self.cleaned_data.get("name") or ""
-            prevent_at_symbol(name)
-            prevent_system_name(name)
-            return name
+            return clean_full_name(self.cleaned_data.get("name") or "")
 
         def clean_ascii(self):
             if self.unidecoded_ascii:
                 raise forms.ValidationError("Name contained non-ASCII characters, and was automatically reconstructed using only Latin characters. Check the result - if you are happy, just hit Submit again.")
 
-            name = self.cleaned_data.get("ascii") or ""
-            prevent_at_symbol(name)
-            prevent_system_name(name)
-            return ascii_cleaner(name)
+            return clean_ascii_name(self.cleaned_data.get("ascii") or "")
 
         def clean_ascii_short(self):
-            name = self.cleaned_data.get("ascii_short") or ""
-            prevent_at_symbol(name)
-            prevent_system_name(name)
-            return ascii_cleaner(name)
+            return clean_ascii_name(self.cleaned_data.get("ascii_short") or "")
 
         def clean(self):
             if self.cleaned_data.get("pronouns_selectable") and self.cleaned_data.get("pronouns_freetext"):
@@ -191,9 +179,9 @@ class RoleEmailForm(forms.Form):
         f = self.fields["email"]
         f.label = "%s in %s" % (role.name, role.group.acronym.upper())
         f.help_text = "Email to use for <i>%s</i> role in %s" % (role.name, role.group.name)
-        f.queryset = f.queryset.filter(models.Q(person=role.person_id) | models.Q(role=role)).distinct()
+        f.queryset = role_email_queryset(role)
         f.initial = role.email_id
-        f.choices = [(e.pk, e.address if e.active else "({})".format(e.address)) for e in f.queryset]
+        f.choices = [(e.pk, role_email_label(e)) for e in f.queryset]
 
 
 class ResetPasswordForm(forms.Form):

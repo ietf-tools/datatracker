@@ -420,6 +420,7 @@ if DEBUG:
 
 MIDDLEWARE = [
     "ietf.middleware.add_otel_traceparent_header",
+    "ietf.middleware.anonymous_api_middleware",  # before SessionMiddleware
     "django.middleware.csrf.CsrfViewMiddleware",
     "corsheaders.middleware.CorsMiddleware", # see docs on CORS_REPLACE_HTTPS_REFERER before using it
     "django.middleware.common.CommonMiddleware",

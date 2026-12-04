@@ -1,0 +1,666 @@
+{
+  "document_types": [
+    {
+      "value": "agenda",
+      "label": "Agenda"
+    },
+    {
+      "value": "bluesheets",
+      "label": "Bluesheets"
+    },
+    {
+      "value": "bofreq",
+      "label": "BOF request"
+    },
+    {
+      "value": "charter",
+      "label": "Charter"
+    },
+    {
+      "value": "chatlog",
+      "label": "Chat log"
+    },
+    {
+      "value": "conflrev",
+      "label": "Conflict review"
+    },
+    {
+      "value": "minutes",
+      "label": "Minutes"
+    },
+    {
+      "value": "narrativeminutes",
+      "label": "Narrative minutes"
+    },
+    {
+      "value": "polls",
+      "label": "Polls"
+    },
+    {
+      "value": "procmaterials",
+      "label": "Proceedings materials"
+    },
+    {
+      "value": "recording",
+      "label": "Recording"
+    },
+    {
+      "value": "review",
+      "label": "Review"
+    },
+    {
+      "value": "slides",
+      "label": "Slides"
+    },
+    {
+      "value": "statement",
+      "label": "Statement"
+    },
+    {
+      "value": "statchg",
+      "label": "Status change"
+    }
+  ],
+  "areas": [
+    {
+      "value": "2010",
+      "label": "Applications and Real-Time Area"
+    },
+    {
+      "value": "1008",
+      "label": "General Area"
+    },
+    {
+      "value": "1052",
+      "label": "Internet Area"
+    },
+    {
+      "value": "1193",
+      "label": "Operations and Management Area"
+    },
+    {
+      "value": "1249",
+      "label": "Routing Area"
+    },
+    {
+      "value": "1260",
+      "label": "Security Area"
+    },
+    {
+      "value": "2412",
+      "label": "Web and Internet Transport"
+    }
+  ],
+  "streams": [
+    {
+      "value": "editorial",
+      "label": "Editorial"
+    },
+    {
+      "value": "iab",
+      "label": "IAB"
+    },
+    {
+      "value": "ietf",
+      "label": "IETF"
+    },
+    {
+      "value": "irtf",
+      "label": "IRTF"
+    },
+    {
+      "value": "ise",
+      "label": "ISE"
+    },
+    {
+      "value": "legacy",
+      "label": "Legacy"
+    }
+  ],
+  "area_directors": [
+    {
+      "label": "Active",
+      "options": [
+        {
+          "value": "116439",
+          "label": "Mike Bishop"
+        },
+        {
+          "value": "112869",
+          "label": "Mohamed Boucadair"
+        },
+        {
+          "value": "123703",
+          "label": "Deb Cooley"
+        },
+        {
+          "value": "105815",
+          "label": "Roman Danyliw"
+        },
+        {
+          "value": "112611",
+          "label": "Charles Eckel"
+        },
+        {
+          "value": "104331",
+          "label": "Gorry Fairhurst"
+        },
+        {
+          "value": "105906",
+          "label": "Jim Guichard"
+        },
+        {
+          "value": "113536",
+          "label": "Christopher Inacio"
+        },
+        {
+          "value": "126651",
+          "label": "Tommy Jensen"
+        },
+        {
+          "value": "107859",
+          "label": "Mahesh Jethanandani"
+        },
+        {
+          "value": "106296",
+          "label": "Andy Newton"
+        },
+        {
+          "value": "122823",
+          "label": "Ketan Talaulikar"
+        },
+        {
+          "value": "108304",
+          "label": "Gunter Van de Velde"
+        },
+        {
+          "value": "105099",
+          "label": "Éric Vyncke"
+        }
+      ]
+    },
+    {
+      "label": "Inactive",
+      "options": [
+        {
+          "value": "1",
+          "label": "(System)"
+        },
+        {
+          "value": "147126",
+          "label": "Andrew Alston"
+        },
+        {
+          "value": "5778",
+          "label": "Harald T. Alvestrand"
+        },
+        {
+          "value": "21072",
+          "label": "Jari Arkko"
+        },
+        {
+          "value": "106742",
+          "label": "Alia Atlas"
+        },
+        {
+          "value": "118100",
+          "label": "Ignas Bagdonas"
+        },
+        {
+          "value": "108049",
+          "label": "Richard Barnes"
+        },
+        {
+          "value": "5797",
+          "label": "Steven M. Bellovin"
+        },
+        {
+          "value": "101568",
+          "label": "Ron Bonica"
+        },
+        {
+          "value": "2324",
+          "label": "Scott O. Bradner"
+        },
+        {
+          "value": "106471",
+          "label": "Deborah Brungard"
+        },
+        {
+          "value": "2329",
+          "label": "Stewart Bryant"
+        },
+        {
+          "value": "5234",
+          "label": "Randy Bush"
+        },
+        {
+          "value": "2723",
+          "label": "Ross Callon"
+        },
+        {
+          "value": "103539",
+          "label": "Gonzalo Camarillo"
+        },
+        {
+          "value": "104140",
+          "label": "Ben Campbell"
+        },
+        {
+          "value": "1958",
+          "label": "Brian E. Carpenter"
+        },
+        {
+          "value": "105682",
+          "label": "Benoît Claise"
+        },
+        {
+          "value": "110077",
+          "label": "Alissa Cooper"
+        },
+        {
+          "value": "119947",
+          "label": "Margaret Cullen"
+        },
+        {
+          "value": "107190",
+          "label": "Spencer Dawkins"
+        },
+        {
+          "value": "2348",
+          "label": "Ralph Droms"
+        },
+        {
+          "value": "106541",
+          "label": "Martin Duke"
+        },
+        {
+          "value": "22971",
+          "label": "Lisa M. Dusseault"
+        },
+        {
+          "value": "110856",
+          "label": "Wesley Eddy"
+        },
+        {
+          "value": "112773",
+          "label": "Lars Eggert"
+        },
+        {
+          "value": "106164",
+          "label": "Pasi Eronen"
+        },
+        {
+          "value": "104198",
+          "label": "Adrian Farrel"
+        },
+        {
+          "value": "19177",
+          "label": "Stephen Farrell"
+        },
+        {
+          "value": "13108",
+          "label": "Bill Fenner"
+        },
+        {
+          "value": "4397",
+          "label": "Ned Freed"
+        },
+        {
+          "value": "11182",
+          "label": "Patrik Fältström"
+        },
+        {
+          "value": "100664",
+          "label": "Brian Haberman"
+        },
+        {
+          "value": "110721",
+          "label": "Ted Hardie"
+        },
+        {
+          "value": "17253",
+          "label": "David Harrington"
+        },
+        {
+          "value": "103048",
+          "label": "Sam Hartman"
+        },
+        {
+          "value": "110104",
+          "label": "Scott Hollenbeck"
+        },
+        {
+          "value": "5376",
+          "label": "Russ Housley"
+        },
+        {
+          "value": "104167",
+          "label": "IAB"
+        },
+        {
+          "value": "20959",
+          "label": "Joel Jaeggli"
+        },
+        {
+          "value": "105791",
+          "label": "Cullen Fluffy Jennings"
+        },
+        {
+          "value": "115214",
+          "label": "Benjamin Kaduk"
+        },
+        {
+          "value": "19587",
+          "label": "David Kessens"
+        },
+        {
+          "value": "108992",
+          "label": "Erik Kline"
+        },
+        {
+          "value": "106412",
+          "label": "Suresh Krishnan"
+        },
+        {
+          "value": "106842",
+          "label": "Murray Kucherawy"
+        },
+        {
+          "value": "111656",
+          "label": "Warren Kumari"
+        },
+        {
+          "value": "112330",
+          "label": "Mirja Kühlewind"
+        },
+        {
+          "value": "21684",
+          "label": "Barry Leiba"
+        },
+        {
+          "value": "20356",
+          "label": "Ted Lemon"
+        },
+        {
+          "value": "108822",
+          "label": "Terry Manderson"
+        },
+        {
+          "value": "2515",
+          "label": "Allison J. Mankin"
+        },
+        {
+          "value": "102154",
+          "label": "Alexey Melnikov"
+        },
+        {
+          "value": "104851",
+          "label": "Kathleen Moriarty"
+        },
+        {
+          "value": "7262",
+          "label": "Dr. Thomas Narten"
+        },
+        {
+          "value": "9909",
+          "label": "Chris Newman"
+        },
+        {
+          "value": "8243",
+          "label": "Erik Nordmark"
+        },
+        {
+          "value": "119822",
+          "label": "Francesca Palombini"
+        },
+        {
+          "value": "104557",
+          "label": "Jon Peterson"
+        },
+        {
+          "value": "19790",
+          "label": "Tim Polk"
+        },
+        {
+          "value": "12695",
+          "label": "Eric Rescorla"
+        },
+        {
+          "value": "18321",
+          "label": "Pete Resnick"
+        },
+        {
+          "value": "109802",
+          "label": "Alvaro Retana"
+        },
+        {
+          "value": "103769",
+          "label": "Adam Roach"
+        },
+        {
+          "value": "6699",
+          "label": "Dan Romascanu"
+        },
+        {
+          "value": "105907",
+          "label": "Peter Saint-Andre"
+        },
+        {
+          "value": "109753",
+          "label": "Zaheduzzaman Sarker"
+        },
+        {
+          "value": "2900",
+          "label": "Jeffrey I. Schiller"
+        },
+        {
+          "value": "4836",
+          "label": "John Scudder"
+        },
+        {
+          "value": "103961",
+          "label": "Robert Sparks"
+        },
+        {
+          "value": "130012",
+          "label": "Orie Steele"
+        },
+        {
+          "value": "105519",
+          "label": "Martin Stiemerling"
+        },
+        {
+          "value": "22948",
+          "label": "Mark Townsley"
+        },
+        {
+          "value": "19483",
+          "label": "Sean Turner"
+        },
+        {
+          "value": "108279",
+          "label": "Martin Vigoureux"
+        },
+        {
+          "value": "23057",
+          "label": "David Ward"
+        },
+        {
+          "value": "104294",
+          "label": "Magnus Westerlund"
+        },
+        {
+          "value": "6842",
+          "label": "Bert Wijnen"
+        },
+        {
+          "value": "119066",
+          "label": "Robert Wilton"
+        },
+        {
+          "value": "112723",
+          "label": "Paul Wouters"
+        },
+        {
+          "value": "103264",
+          "label": "Alex D. Zinin"
+        }
+      ]
+    }
+  ],
+  "iesg_states": [
+    {
+      "value": "150",
+      "label": "I-D Exists"
+    },
+    {
+      "value": "16",
+      "label": "Publication Requested"
+    },
+    {
+      "value": "13",
+      "label": "AD Evaluation"
+    },
+    {
+      "value": "21",
+      "label": "Expert Review"
+    },
+    {
+      "value": "14",
+      "label": "Last Call Requested"
+    },
+    {
+      "value": "15",
+      "label": "In Last Call"
+    },
+    {
+      "value": "19",
+      "label": "Waiting for Writeup"
+    },
+    {
+      "value": "20",
+      "label": "Waiting for AD Go-Ahead"
+    },
+    {
+      "value": "12",
+      "label": "IESG Evaluation"
+    },
+    {
+      "value": "18",
+      "label": "IESG Evaluation - Defer"
+    },
+    {
+      "value": "9",
+      "label": "Approved-announcement to be sent"
+    },
+    {
+      "value": "10",
+      "label": "Approved-announcement sent"
+    },
+    {
+      "value": "17",
+      "label": "RFC Ed Queue"
+    },
+    {
+      "value": "7",
+      "label": "RFC Published"
+    },
+    {
+      "value": "22",
+      "label": "DNP-waiting for AD note"
+    },
+    {
+      "value": "23",
+      "label": "DNP-announcement to be sent"
+    },
+    {
+      "value": "11",
+      "label": "AD is watching"
+    },
+    {
+      "value": "8",
+      "label": "Dead"
+    }
+  ],
+  "iesg_substates": [
+    {
+      "value": "0",
+      "label": "no substate"
+    },
+    {
+      "value": "ad-f-up",
+      "label": "AD Followup"
+    },
+    {
+      "value": "extpty",
+      "label": "External Party"
+    },
+    {
+      "value": "need-rev",
+      "label": "Revised I-D Needed"
+    }
+  ],
+  "irtf_states": [
+    {
+      "value": "149",
+      "label": "Replaced"
+    },
+    {
+      "value": "156",
+      "label": "IRSG Review"
+    },
+    {
+      "value": "55",
+      "label": "Candidate RG Document"
+    },
+    {
+      "value": "56",
+      "label": "Active RG Document"
+    },
+    {
+      "value": "57",
+      "label": "Parked RG Document"
+    },
+    {
+      "value": "58",
+      "label": "In RG Last Call"
+    },
+    {
+      "value": "59",
+      "label": "Waiting for Document Shepherd"
+    },
+    {
+      "value": "60",
+      "label": "Waiting for IRTF Chair"
+    },
+    {
+      "value": "61",
+      "label": "Awaiting IRSG Reviews"
+    },
+    {
+      "value": "62",
+      "label": "In IRSG Poll"
+    },
+    {
+      "value": "63",
+      "label": "In IESG Review"
+    },
+    {
+      "value": "64",
+      "label": "Sent to the RFC Editor"
+    },
+    {
+      "value": "65",
+      "label": "Published RFC"
+    },
+    {
+      "value": "66",
+      "label": "Document on Hold Based On IESG Request"
+    },
+    {
+      "value": "67",
+      "label": "Dead IRTF Document"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Django offsets the page by the height of its fixed header. This is the same offset. Anchors and
+   focused elements scroll to the same distance from the top, so the header does not cover them. */
+:root {
+  --header-offset: calc(var(--spacing) * 15);
+}
+
+/* The tallest height a panel opening below the fixed header can have and still fit the viewport.
+   Django does not cap its top-level menus, so at short viewports their lower links cannot be
+   reached. WCAG requires them to be reachable, so the panels scroll inside this height instead.
+   No default scale expresses a viewport height minus the header. */
+:root {
+  --panel-max-height: calc(100dvh - var(--spacing) * 24);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: var(--header-offset);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: 1.5;
+    background-color: var(--surface);
+    color: var(--fg);
+  }
+
+  body {
+    margin: 0;
+    font-feature-settings: "calt" off;
+  }
+
+  /* Underlined, so links in running text do not rely on color alone (WCAG 1.4.1). */
+  a {
+    color: var(--link);
+    text-decoration: underline;
+  }
+
+  /* Tailwind v4 resets buttons to the default cursor. Django (Bootstrap) shows a pointer on buttons,
+     dropdown controls, menu items, checkboxes and radio buttons, so Nuxt does too. */
+  button:not(:disabled),
+  [role='button']:not(:disabled),
+  [role='menuitem'],
+  [role='option'],
+  summary,
+  select,
+  input[type='checkbox'],
+  input[type='radio'],
+  label:has(input[type='checkbox']),
+  label:has(input[type='radio']) {
+    @apply cursor-pointer;
+  }
+
+  /* Horizontal resizing breaks the layout of a form card. The minimum height keeps a textarea
+     from being dragged down to nothing. */
+  textarea {
+    resize: vertical;
+    min-height: 2em;
+  }
+
+  /* Tailwind's default placeholder color is 50% of the text color, which fails WCAG 1.4.3. */
+  ::placeholder {
+    color: var(--fg-muted);
+    opacity: 1;
+  }
+
+  /* Focus indicator for all focusable elements (WCAG 2.4.7, 2.4.13). */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* Reka marks the active item of a menu or list with data-highlighted. In the search combobox,
+     focus stays in the input, so this outline is the only focus indicator (WCAG 2.4.7). It is drawn
+     inside the item so that the popup does not clip it. */
+  [data-highlighted] {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* In forced colors mode, use the system Highlight color. */
+@media (forced-colors: active) {
+  :focus-visible,
+  [data-highlighted] {
+    outline-color: Highlight;
+  }
+}
+
+@media print {
+  .print\:hidden {
+    display: none !important;
+  }
+}
+
+/* Safari draws a marker on <summary> that `list-none` does not remove. */
+@layer base {
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
