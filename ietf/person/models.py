@@ -320,7 +320,7 @@ class Person(models.Model):
     # Set to True on an instance before saving to skip the possible-duplicates
     # notice that save() sends. Used when the caller sends its own notice.
     skip_possible_duplicates_notice = False
-    
+
     def alias_names(self):
         """Return the non-blank name forms (full, ASCII, short ASCII and plain) that should exist as aliases."""
         return alias_names(self.name, self.ascii, self.ascii_short, self.plain)
@@ -428,7 +428,7 @@ class Alias(models.Model):
         super(Alias, self).save(*args, **kwargs)
         if created and not self.skip_possible_duplicates_notice:
             if Alias.objects.filter(name=self.name).exclude(person=self.person).exists():
-                send_possible_duplicates_notice(self.person, {self.name})            
+                send_possible_duplicates_notice(self.person, {self.name})
 
     def __str__(self):
         return self.name

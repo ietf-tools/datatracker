@@ -29,7 +29,7 @@ def add_missing_aliases(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("person", "0006_personuuid"),
+        ("person", "0007_remove_personal_api_keys"),
     ]
 
     operations = [
