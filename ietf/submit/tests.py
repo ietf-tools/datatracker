@@ -66,7 +66,7 @@ from ietf.submit.utils import (expirable_submissions, expire_submission, find_su
                                run_all_yang_model_checks, ensure_person_email_info_exists,
                                populate_yang_model_dirs,
                                person_for_submission_entry, unattached_addresses, UnattachedAddress,
-                               unnamed_authors, UnnamedAuthor)
+                               unnamed_authors, UnnamedAuthor, validate_submission)
 from ietf.submit.views import access_token_is_valid, auth_token_is_valid
 from ietf.utils import tool_version
 from ietf.utils.accesstoken import generate_access_token, generate_random_key
@@ -1892,7 +1892,7 @@ class SubmitTests(BaseSubmitTestCase):
         q = PyQuery(r.content)
         m = q('p.text-danger').text()
 
-        self.assertIn('Author email error', m)
+        self.assertIn('Author error', m)
         self.assertIn('Found no email address.', m)
 
     def test_submit_bad_author_email(self):
@@ -1907,7 +1907,7 @@ class SubmitTests(BaseSubmitTestCase):
         q = PyQuery(r.content)
         m = q('p.text-danger').text()
 
-        self.assertIn('Author email error', m)
+        self.assertIn('Author error', m)
         self.assertIn('Invalid email address.', m)
 
     def test_submit_invalid_yang(self):
@@ -4769,6 +4769,70 @@ class SubmissionPersonMatchingTests(BaseSubmitTestCase):
             post_submission(request, submission, "desc", "desc")
         self.assertEqual(DocEvent.objects.count(), events_before)
         self.assert_unnamed_not_posted(submission, "auth", person_count)
+
+    def test_validate_submission_reports_missing_author_names(self):
+        submission = SubmissionFactory(
+            name="draft-newname-testing-tests",
+            rev="00",
+            state_id="uploaded",
+            authors=[
+                {"name": "Some Name", "email": "a@example.org", "affiliation": "", "country": ""},
+                {"name": None, "email": "b@example.org", "affiliation": "", "country": ""},
+                {"name": "", "email": "c@example.org", "affiliation": "", "country": ""},
+                {"name": "  ", "email": "d@example.org", "affiliation": "", "country": ""},
+            ],
+        )
+        errors = validate_submission(submission)
+        self.assertEqual(errors["authors"], "Author errors (see below)")
+        self.assertEqual(submission.authors[0]["errors"], [])
+        for author in submission.authors[1:]:
+            self.assertEqual(author["errors"], ["Found no author name.  A name is required."])
+
+    def test_missing_author_name_is_reported_before_submitting(self):
+        for number, author_name in enumerate([None, ""]):
+            with self.subTest(author_name=author_name):
+                name = f"draft-newname-testing-tests{number}"
+                submission, status_url = self.upload(name, "00", self.existing, self.new_address)
+                for author in submission.authors:
+                    author["name"] = author_name
+                submission.save()
+                r = self.client.get(status_url)
+                self.assertEqual(r.status_code, 200)
+                q = PyQuery(r.content)
+                self.assertIn("Found no author name.", q(".text-danger").text())
+                # no button to submit
+                self.assertEqual(len(q('input[name="action"][value="autopost"]')), 0)
+
+    def test_missing_author_name_can_be_supplied_by_adjusting_metadata(self):
+        name = "draft-newname-testing-tests"
+        submission, status_url = self.upload(name, "00", self.existing, self.new_address)
+        self.remove_author_names(submission)
+        r = self.client.post(status_url, {"action": "edit"})
+        self.assertEqual(r.status_code, 302)
+        edit_url = r["Location"]
+
+        r = self.client.get(edit_url)
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        self.assertEqual(q('input[name="authors-0-name"]').val() or "", "")
+
+        r = self.client.post(edit_url, {
+            "edit-title": "some title",
+            "edit-rev": "00",
+            "edit-document_date": date_today().strftime("%Y-%m-%d"),
+            "edit-abstract": "some abstract",
+            "edit-pages": "123",
+            "submitter-name": "Some Submitter",
+            "submitter-email": "some.submitter@example.org",
+            "authors-0-name": "Supplied Name",
+            "authors-0-email": self.new_address,
+            "authors-prefix": ["authors-", "authors-0"],
+        })
+        self.assertNoFormPostErrors(r, ".invalid-feedback,.alert-danger")
+        submission.refresh_from_db()
+        self.assertEqual(submission.state_id, "manual")
+        self.assertEqual(submission.authors[0]["name"], "Supplied Name")
+        self.assertEqual(validate_submission(submission).get("authors"), None)
 
 
 class SubmissionInactiveAddressTests(BaseSubmitTestCase):

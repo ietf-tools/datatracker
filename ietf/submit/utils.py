@@ -97,7 +97,7 @@ def validate_submission(submission):
     if error:
         errors['document_date'] = error
 
-    # author email addresses
+    # author names and email addresses
     author_error_count = 0
     seen = set()
     if submission.state_id not in ("cancel", "posted"):
@@ -107,6 +107,9 @@ def validate_submission(submission):
     for author in submission.authors:
         email = author['email']
         author['errors'] = []
+        if unnamed_authors([author]):
+            author['errors'].append("Found no author name.  A name is required.")
+            author_error_count += 1
         if not email:
             author['errors'].append("Found no email address.  A valid email address is required.")
             author_error_count += 1
@@ -130,7 +133,7 @@ def validate_submission(submission):
             seen.add(email)
             
     if author_error_count:
-        errors['authors'] = "Author email error (see below)" if author_error_count == 1 else "Author email errors (see below)"
+        errors['authors'] = "Author error (see below)" if author_error_count == 1 else "Author errors (see below)"
 
     return errors
 
