@@ -1547,6 +1547,7 @@ def document_referenced_by(request, name):
                     doc=doc,
                     numdocs=numdocs,
                     limit=REFERENCED_BY_LIMIT,
+                    full=full,
                     refs=refs,
                     ))
 

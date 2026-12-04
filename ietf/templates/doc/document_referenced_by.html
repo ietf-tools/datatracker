@@ -16,7 +16,7 @@
         <a href="{% url 'ietf.doc.views_help.relationship_help' subset='reference' %}">reference type</a>,
         then document name.
     </p>
-    {% if numdocs > limit %}
+    {% if numdocs > limit and not full %}
         <div class="alert alert-warning my-3">
             <p>
                 Showing only the first {{ limit }} of {{ numdocs }} documents.
