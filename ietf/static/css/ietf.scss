@@ -324,6 +324,18 @@ th,
         dominant-baseline: central;
     }
 
+    $timeline-axis-heading-color: $gray-900;
+    $timeline-axis-heading-darkmode-color: $gray-100;
+    .axis text {
+      pointer-events: none;
+
+      fill: $timeline-axis-heading-color;
+
+      [data-bs-theme='dark'] & {
+        fill: $timeline-axis-heading-darkmode-color;
+      }
+    }
+
     $timeline-bar-text-color: $gray-900;
     .bar text {
         fill: $timeline-bar-text-color;
