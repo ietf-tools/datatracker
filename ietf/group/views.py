@@ -49,7 +49,7 @@ from simple_history.utils import update_change_reason
 from django import forms
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, F, OuterRef, Q, Subquery, TextField, Value
+from django.db.models import Count, F, OuterRef, Q, Subquery, TextField, Value, Prefetch
 from django.db.models.functions import Coalesce
 from django.http import (
     HttpResponse,
