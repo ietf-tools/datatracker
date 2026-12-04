@@ -651,6 +651,7 @@ class XMLDraftTests(TestCase):
                 'draft-ietf-teas-pcecc-use-cases': XMLDraft.REF_TYPE_INFORMATIVE,
                 'draft-ietf-sipcore-multiple-reasons-00': XMLDraft.REF_TYPE_INFORMATIVE,
                 'draft-ietf-sipcore-multiple-reasons': XMLDraft.REF_TYPE_INFORMATIVE,
+                'rfc10008': XMLDraft.REF_TYPE_INFORMATIVE,
             }
         )
 

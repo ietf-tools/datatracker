@@ -81,7 +81,7 @@ class XMLDraft(Draft):
         # its seriesInfo.
         if ref.tag.endswith("}include"):
             name = re.search(
-                rf"reference\.({'|'.join(series).upper()})\.(\d{{4}})\.xml",
+                rf"reference\.({'|'.join(series).upper()})\.(\d+)\.xml",
                 ref.attrib["href"],
             )
             if name:
