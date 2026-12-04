@@ -10,9 +10,9 @@
           <div v-else class="max-h-(--panel-max-height) min-w-56 overflow-y-auto"><MenuItems :nodes="node.children ?? []" /></div>
         </NavigationMenuContent>
       </NavigationMenuItem>
-      <li :data-pending="pending ? '' : undefined" :class="pending ? 'invisible' : ''" :inert="pending || undefined">
+      <NavigationMenuItem :data-pending="pending ? '' : undefined" :class="pending ? 'invisible' : ''" :inert="pending || undefined">
         <UserMenu :node="user" :label="label" :sign-out="signOut" />
-      </li>
+      </NavigationMenuItem>
     </NavigationMenuList>
   </NavigationMenuRoot>
 </template>

@@ -1,9 +1,12 @@
 <template>
   <!-- Not modal. Modal mode sets aria-hidden on the focusable rest of the page, which axe reports. -->
   <DropdownMenuRoot :modal="false">
-    <DropdownMenuTrigger class="block px-2 py-2 whitespace-nowrap text-nav-fg hover:text-fg">
-      {{ label }}{{ ' ' }}<CaretIcon />
-    </DropdownMenuTrigger>
+    <!-- NavigationMenuLink registers the trigger with the main nav, so Left/Right arrows reach it. -->
+    <NavigationMenuLink as-child>
+      <DropdownMenuTrigger class="block px-2 py-2 whitespace-nowrap text-nav-fg hover:text-fg">
+        {{ label }}{{ ' ' }}<CaretIcon />
+      </DropdownMenuTrigger>
+    </NavigationMenuLink>
     <DropdownMenuPortal>
       <DropdownMenuContent align="end" :side-offset="4" :class="contentClass">
         <DropdownMenuGroup v-if="signOut">
@@ -38,7 +41,7 @@
 <script setup lang="ts">
 import {
   DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuPortal,
-  DropdownMenuRoot, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger
+  DropdownMenuRoot, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, NavigationMenuLink
 } from 'reka-ui'
 import type { MenuNode } from '~/types/menu'
 

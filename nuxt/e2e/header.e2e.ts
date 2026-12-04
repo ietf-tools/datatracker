@@ -151,6 +151,17 @@ test('user menu is an ARIA menu opened from a button and closed with Escape', as
   await expect(user).toBeFocused()
 })
 
+test('Left and Right arrows move between the top-level items, including the User menu', async ({ page }) => {
+  await ready(page)
+  const triggers = page.locator('header nav[aria-label="Main"]').getByRole('button')
+  const last = await triggers.count()
+  await triggers.first().focus()
+  for (let i = 1; i < last; i++) await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('button', { name: 'User' })).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(triggers.nth(last - 2)).toBeFocused()
+})
+
 test('document search is a combobox that announces suggestions', async ({ page }) => {
   await ready(page)
   const search = page.getByRole('combobox', { name: 'Document search' })
