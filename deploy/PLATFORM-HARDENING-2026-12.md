@@ -123,7 +123,7 @@ overwritten). To clean one, upload it again as a new revision.
 | `FGTIDA_BACKGROUND_SUBMISSIONS` | `true` on Render | Check submissions in the background worker. |
 | `FGTIDA_RATE_LIMITS` | `true` in production | Per-address request limits. |
 | `FGTIDA_PUBLIC_PAGE_CACHE_SECONDS` | `60` in production | Cache public list pages for visitors. |
-| `FGTIDA_PUBLIC_EMAILS` | (none) | Addresses never masked, besides the Secretariat. |
+| `FGTIDA_PUBLIC_EMAILS` | (none) | Addresses shown on the site besides the Secretariat (comma-separated). Leave empty to show only the Secretariat. |
 
 ## Tests
 
@@ -147,12 +147,17 @@ the scanner is down, former exemptions rescanned and blocked on detection).
   HTTP 429 with `Retry-After`. On Render the client address is the last
   `X-Forwarded-For` entry, which Render's proxy adds. Settings:
   `FGTIDA_RATE_LIMITS` (on in production).
-- **E-mail addresses masked for the public** (`email_masking.py`). Visitors
-  who are not signed in see `s•••@example.org` in document metadata, liaison
-  pages, previews and extracted text; `mailto:` links to them are disabled.
-  Signed-in members see full addresses. The Secretariat address and any in
-  `FGTIDA_PUBLIC_EMAILS` stay visible. Downloadable original files are not
-  changed.
+- **E-mail addresses hidden from everyone** (`email_masking.py`). No
+  visitor, signed in or not, sees a personal address: in document metadata,
+  liaison pages, previews, extracted text and CSV/JSON/calendar output each
+  one is replaced by `(e-mail hidden)` and `mailto:` links to it are
+  disabled. The Secretariat address (`tsbfgtida@itu.int`) and any in
+  `FGTIDA_PUBLIC_EMAILS` are the only ones shown. The user menu shows the
+  person's name rather than the account address. Form fields (sign-in,
+  password reset, the person's own account settings) keep what the person
+  typed, and the Django administration at `/admin/` is unchanged so staff can
+  manage accounts. Downloadable original files are not changed: addresses
+  printed inside a PDF or Word document stay in that document.
 - **Private originals cleaned on download**: contribution originals, revision
   originals, Word/ZIP alternatives and documents archived before the first
   round now have external Office links removed when they are downloaded. The

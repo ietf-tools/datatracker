@@ -91,6 +91,16 @@ def account_person(user):
 
 
 @register.simple_tag
+def account_label(user):
+    """Name shown in the user menu: never the account's e-mail address."""
+    if not getattr(user, 'is_authenticated', False):
+        return 'User'
+    person = account_person(user)
+    name = (getattr(person, 'plain_name', None) and person.plain_name()) or getattr(person, 'name', '') or user.get_full_name()
+    return name or (user.username or '').split('@', 1)[0] or 'Account'
+
+
+@register.simple_tag
 def document_type(doc, current=None):
     from ietf.fgtida.models import PublicDocumentType
     from ..document_types import singular, source_type

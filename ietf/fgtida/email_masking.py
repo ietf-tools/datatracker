@@ -1,48 +1,58 @@
-"""Mask personal e-mail addresses on pages served to the public.
+"""Hide personal e-mail addresses on every page of the platform.
 
-Contribution metadata, liaison statements and document previews contain the
-e-mail addresses of their authors and contacts. Visitors who are not signed
-in see them masked (``j•••@example.org``): the organization stays
-visible, but the address cannot be harvested. ``mailto:`` links to masked
-addresses are removed. Signed-in members see the full addresses.
+Contribution metadata, liaison statements, document previews and extracted
+text contain the e-mail addresses of their authors and contacts. No visitor,
+signed in or not, sees them: each address is replaced by ``(e-mail hidden)``
+and ``mailto:`` links to it are removed. The FG-TIDA Secretariat address (and
+any address listed in ``FGTIDA_PUBLIC_EMAILS``) is the only one shown.
 
-The FG-TIDA Secretariat address (and any address listed in
-``FGTIDA_PUBLIC_EMAILS``) is never masked. Original files offered for
+Form fields are left as they are, so people can still sign in, reset a
+password and keep their own account details: an ``<input>`` value or a
+``<textarea>`` holds what the person typed or will submit, and hiding it would
+save the placeholder instead. The Django administration (``/admin/``), used by
+staff to manage accounts, is not changed either. Original files offered for
 download are not changed.
 """
 import re
+from urllib.parse import unquote
 
 from django.conf import settings
 
+HIDDEN = '(e-mail hidden)'
 EMAIL = re.compile(r'(?<![\w.%+-])([A-Za-z0-9][A-Za-z0-9._%+-]{0,63})@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24})(?![\w-])')
 MAILTO = re.compile(r'href=(["\'])mailto:([^"\']*)\1', re.IGNORECASE)
-MASKED_TYPES = {'text/html', 'text/plain', 'application/xhtml+xml'}
+# Form fields the person edits or submits: kept as they are.
+FORM_FIELDS = re.compile(r'<input\b[^>]*>|<textarea\b[^>]*>.*?</textarea\s*>', re.IGNORECASE | re.DOTALL)
+MASKED_TYPES = {'text/html', 'text/plain', 'application/xhtml+xml', 'application/json', 'text/csv', 'text/calendar'}
+EXEMPT_PREFIXES = ('/admin/',)
 
 
 def public_addresses():
     addresses = {getattr(settings, 'SECRETARIAT_SUPPORT_EMAIL', ''), 'tsbfgtida@itu.int'}
     addresses.update(getattr(settings, 'FGTIDA_PUBLIC_EMAILS', []) or [])
-    sender = getattr(settings, 'DEFAULT_FROM_EMAIL', '')
-    found = EMAIL.search(sender or '')
-    if found:
-        addresses.add(found.group(0))
     return {address.casefold() for address in addresses if address}
+
+
+def _mask_text(text, allowed):
+    def unlink(match):
+        target = unquote(match.group(2).split('?', 1)[0]).strip()
+        return match.group(0) if target.casefold() in allowed else 'href="#" aria-disabled="true"'
+
+    def hide(match):
+        return match.group(0) if match.group(0).casefold() in allowed else HIDDEN
+
+    return EMAIL.sub(hide, MAILTO.sub(unlink, text))
 
 
 def mask(text, allowed=None):
     allowed = public_addresses() if allowed is None else allowed
-
-    def unlink(match):
-        target = match.group(2).split('?', 1)[0]
-        from urllib.parse import unquote
-        return match.group(0) if unquote(target).casefold() in allowed else 'href="#" aria-disabled="true"'
-
-    def hide(match):
-        if match.group(0).casefold() in allowed:
-            return match.group(0)
-        return f'{match.group(1)[0]}•••@{match.group(2)}'
-
-    return EMAIL.sub(hide, MAILTO.sub(unlink, text))
+    pieces, start = [], 0
+    for field in FORM_FIELDS.finditer(text):
+        pieces.append(_mask_text(text[start:field.start()], allowed))
+        pieces.append(field.group(0))
+        start = field.end()
+    pieces.append(_mask_text(text[start:], allowed))
+    return ''.join(pieces)
 
 
 class EmailMaskingMiddleware:
@@ -51,8 +61,7 @@ class EmailMaskingMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        user = getattr(request, 'user', None)
-        if user is not None and user.is_authenticated:
+        if request.path.startswith(EXEMPT_PREFIXES):
             return response
         if getattr(response, 'streaming', False) or response.has_header('Content-Disposition'):
             return response

@@ -32,10 +32,20 @@ class MaskingTests(SimpleTestCase):
                 ' Secretariat <a href="mailto:tsbfgtida@itu.int">tsbfgtida@itu.int</a></p><style>@media print{}</style>')
         masked = mask(html)
         self.assertNotIn('contact.person@', masked)
-        self.assertIn('c•••@operator.example', masked)
+        self.assertNotIn('operator.example', masked)
+        self.assertIn('Contact: (e-mail hidden)', masked)
+        self.assertNotIn('editor@', masked)
         self.assertNotIn('mailto:editor', masked)
         self.assertIn('mailto:tsbfgtida@itu.int', masked)
         self.assertIn('@media print', masked)
+
+    def test_form_fields_keep_what_the_person_typed(self):
+        html = ('<p>own@member.example</p><input type="email" name="email" value="own@member.example">'
+                '<textarea name="note">reply to own@member.example</textarea>')
+        masked = mask(html)
+        self.assertIn('<p>(e-mail hidden)</p>', masked)
+        self.assertIn('value="own@member.example"', masked)
+        self.assertIn('reply to own@member.example</textarea>', masked)
 
 
 @override_settings(FGTIDA_REQUIRE_ADMIN_MFA=False, FGTIDA_UPLOAD_SCAN_REQUIRED=False)
@@ -70,15 +80,25 @@ class FollowupTests(TestCase):
             self.assertEqual(client_address(request), '198.51.100.7')
 
     # --- e-mail masking ----------------------------------------------------
-    def test_public_pages_mask_contact_addresses_for_visitors_only(self):
+    def test_pages_hide_contact_addresses_from_everyone(self):
         document = Document.objects.create(name='mask-test', title='Masking test', type_id='tida', group=self.root,
                                            abstract='Contact person@example.org for details.')
         DocumentListing.objects.create(document=document, direction='input', source='Example body', body='Write to person@example.org.')
-        self.assertContains(self.client.get('/liaison/'), 'person@example.org')
+        signed_in = self.client.get('/liaison/')
+        self.assertNotContains(signed_in, 'person@example.org')
+        self.assertContains(signed_in, '(e-mail hidden)')
         self.client.logout()
         page = self.client.get('/liaison/')
         self.assertNotContains(page, 'person@example.org')
-        self.assertContains(page, 'p•••@example.org')
+        self.assertNotContains(page, '@example.org')
+        self.assertContains(page, '(e-mail hidden)')
+
+    def test_user_menu_does_not_show_the_account_address(self):
+        user = get_user_model().objects.create_user('member@example.org', password='test-password')
+        self.client.force_login(user)
+        page = self.client.get('/')
+        self.assertNotContains(page, 'member@example.org')
+        self.assertNotContains(page, '(e-mail hidden)</a>')
 
     # --- background submissions -------------------------------------------
     def payload(self, title='Background proposal'):

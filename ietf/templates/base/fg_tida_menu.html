@@ -43,7 +43,7 @@
     </ul>
 </li>
 <li class="nav-item dropdown">
-    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{% if user.is_authenticated %}{{ user.username }}{% else %}User{% endif %}</a>
+    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{% account_label user %}</a>
     <ul class="dropdown-menu">
         {% if user.is_authenticated %}
         <li><form method="post" action="{% url 'django.contrib.auth.views.logout' %}">{% csrf_token %}<button class="dropdown-item" type="submit">Sign out</button></form></li>
