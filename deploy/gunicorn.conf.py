@@ -2,8 +2,11 @@ import os
 
 bind = '0.0.0.0:' + os.environ.get('PORT', '8000')
 workers = int(os.environ.get('WEB_CONCURRENCY', '2'))
-# Opt in after a staging load test. Gunicorn uses gthread when threads > 1.
-threads = int(os.environ.get('FGTIDA_WEB_THREADS', '1'))
+# Gunicorn uses gthread when threads > 1. A request waiting for the antivirus
+# service or for a file-processing slot (ietf/fgtida/processing.py) then holds
+# one thread, not a whole worker, so other visitors are still served.
+# Set FGTIDA_WEB_THREADS=1 to return to synchronous workers.
+threads = int(os.environ.get('FGTIDA_WEB_THREADS', '4'))
 timeout = 45
 graceful_timeout = 30
 max_requests = 1000

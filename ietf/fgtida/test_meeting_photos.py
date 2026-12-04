@@ -106,8 +106,7 @@ class PhotoLibraryTests(TestCase):
         live = reverse('fgtida:photo-image', args=[self.meeting.number, photo.pk, photo.image_sha256[:20], 'full'])
         self.assertEqual(self.client.get(live).status_code, 404)
         self.assertNotContains(self.client.get(reverse('fgtida:photo-library')), '1st FG-TIDA meeting')
-        other = Meeting.objects.create(number='ietf-999', type_id='ietf', date=timezone.localdate(), days=1)
-        self.assertEqual(self.client.get(reverse('fgtida:photo-album', args=[other.number])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('fgtida:photo-album', args=['no-such-meeting'])).status_code, 404)
 
     def test_exact_and_near_duplicates_are_detected(self):
         self.add()

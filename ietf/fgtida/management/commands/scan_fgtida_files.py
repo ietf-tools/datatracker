@@ -98,7 +98,7 @@ class Command(BaseCommand):
                 break
             if not self.needs_bytes(alternative.sha256, alternative.filename):
                 continue
-            data = bytes(alternative.content)
+            data = alternative.data
             if self.check(data, alternative.filename):
                 DocumentFormat.objects.filter(pk=alternative.pk).update(sha256=hashlib.sha256(data).hexdigest())
         for working in GitHubWorkingCopy.objects.filter(document__in=documents).defer('data').iterator():
@@ -111,7 +111,7 @@ class Command(BaseCommand):
             if self.attempted >= limit:
                 break
             if self.needs_bytes(original.sha256, original.filename):
-                self.check(bytes(original.content), original.filename)
+                self.check(original.data, original.filename)
         for item in Contribution.objects.defer('abstract', 'content', 'source_archive').iterator():
             if self.attempted >= limit:
                 break
@@ -139,7 +139,8 @@ class Command(BaseCommand):
                     break
                 if not self.needs_bytes(resource.sha256, resource.filename):
                     continue
-                data = b''.join(bytes(part) for part in resource.file_chunks.order_by('position').values_list('content', flat=True))
+                from ietf.fgtida.resource_files import read_bytes
+                data = read_bytes(resource)
                 if self.check(data, resource.filename):
                     model.objects.filter(pk=resource.pk, file_version=resource.file_version).update(sha256=hashlib.sha256(data).hexdigest())
         from ietf.meeting.models import FloorPlan
@@ -162,8 +163,6 @@ class Command(BaseCommand):
             return True
         kind = format_key(filename or '')
         approved = kind in known.formats and kind not in known.rejected_formats
-        if known.status == 'admin' and approved:
-            return False
         if known.status == 'clean' and approved and known.checked and known.checked >= timezone.now() - timedelta(days=1):
             return False
         if kind in known.rejected_formats or (known.status == 'rejected' and not has_exception(known, kind)):
@@ -191,13 +190,14 @@ class Command(BaseCommand):
         if key in self.processed:
             return allowed(data, filename)
         known = FileScan.objects.filter(pk=digest).first()
-        if known and known.status == 'admin':
-            return allowed(data, filename)
+        # Files kept under the former administrator exemption were never
+        # scanned. Scan them now; they are blocked if malware is found.
+        legacy_admin = bool(known and known.status == 'admin')
         if self.target and self.force and known and not self.review_recorded:
             record_event(known, 'review', detail='Operator recovery: ' + self.reason)
             self.review_recorded = True
         refresh = bool(known and known.checked and known.checked < timezone.now() - timedelta(days=1))
-        if not self.force and not refresh and allowed(data, filename):
+        if not self.force and not refresh and not legacy_admin and allowed(data, filename):
             return True
         if not self.force and known and ((known.status == 'rejected' and not has_exception(known, format_key(filename)))
                                        or format_key(filename) in known.rejected_formats):

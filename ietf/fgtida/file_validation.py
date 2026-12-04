@@ -31,6 +31,8 @@ def validate_office(data, extension):
                 if kind in {'oleobject', 'package', 'attachedtemplate', 'vbaproject', 'control'}:
                     raise ValidationError('Embedded objects and attached Office templates are not accepted.')
                 if relationship.get('TargetMode', '').casefold() == 'external':
+                    if relationship.get('Target', '') == 'about:blank':
+                        continue  # Link disabled before publication (office_safety.py).
                     if kind != 'hyperlink':
                         raise ValidationError('Embed images and other media inside the Office file before uploading.')
                     if urlsplit(relationship.get('Target', '')).scheme.casefold() not in {'http', 'https', 'mailto'}:

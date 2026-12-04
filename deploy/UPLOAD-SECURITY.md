@@ -13,22 +13,39 @@ limit repeated expensive file checks.
 
 ### Administrator upload policy
 
-As requested, files actually uploaded by an authenticated, active staff
-administrator are exempt from antivirus scanning. They still pass archive and
-resource limits before publication. Previewing/conversion retain their own
-content checks. The admin list labels them **Administrator trusted — antivirus
-skipped**, with an audit event identifying the uploader; this does not certify
-them as antivirus clean. Administrators are responsible for checking their
-upload sources and protecting their accounts/devices.
+Since December 2026, files uploaded by administrators are **antivirus-scanned
+like every other upload**. Administrators often publish files received from
+outside organizations (liaison statements, presentations), so an
+administrator account is not evidence that a file is safe. Each administrator
+upload still records an audit event naming the uploader. If the scanner is
+unavailable the upload is held, exactly as for other users; retry once the
+scanner is restored.
 
-The exemption is scoped to exact uploaded bytes and locally generated,
-structurally validated derivatives such as the converted RST ZIP. Merely
-opening an admin page, editing metadata, fetching GitHub content, or running
-a scheduled task does not exempt unrelated files. Scheduled antivirus scans
-skip records with this administrator provenance. Changed bytes from ordinary
-users remain subject to scanning. Files uploaded before this policy was
-implemented are not automatically reclassified based on guesses about their
-origin. The existing reviewed exception flow remains available for those.
+Files derived by the tracker itself (for example the RST ZIP converted from a
+Word file) are scanned too; they no longer inherit any exemption.
+
+Files accepted under the former exemption keep the status **Former
+administrator exemption - antivirus rescan pending**. The scheduled file
+maintenance scans them; they stay available while the scanner is unreachable
+and are blocked if malware is found. To scan them all at once:
+
+```bash
+python ietf/manage.py scan_fgtida_files --limit 500 --skip-checks
+```
+
+### Links to outside resources in Office files
+
+Before a Word, PowerPoint or Excel file (alone or inside a ZIP) is published,
+links that make Office contact other computers when the file is opened are
+removed (`ietf/fgtida/office_safety.py`): attached templates are detached,
+external images/frames/objects are redirected to `about:blank`, and
+hyperlinks other than `http`, `https` and `mailto` are disabled. A template
+or image pointing to `\\server\share` could otherwise make Windows send the
+reader's login hash to that server. Text and every other part of the file are
+unchanged. The received original is scanned and kept privately in the disk
+file store; its checksum and the list of removed links are recorded on the
+document version (`received_sha256`, `external_links_removed`). Word/ZIP
+alternatives attached to a revision are cleaned the same way.
 
 See [Backend contribution entry and Word conversion](CONTRIBUTION-ADMIN.md).
 

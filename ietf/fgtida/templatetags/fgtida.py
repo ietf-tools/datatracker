@@ -214,7 +214,9 @@ def rich_rst(value, source_url=''):
     if rendered is None:
         try:
             from ietf.fgtida.parser_process import environment
-            result=subprocess.run([sys.executable,'-m','ietf.fgtida.rst_worker'],input=text.encode(),
+            from ..processing import run as run_isolated
+            # Page views are not queued behind uploads; the renderer only runs at low priority.
+            result=run_isolated([sys.executable,'-m','ietf.fgtida.rst_worker'],slot=False,input=text.encode(),
                 capture_output=True,check=True,timeout=15,env=environment())
             # Cache parser output, then sanitize for this exact package context.
             # Sanitizing first would discard the image source attributes.

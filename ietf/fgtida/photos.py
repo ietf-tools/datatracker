@@ -71,6 +71,14 @@ def _taken_at(image):
 
 def prepare(data, filename=''):
     """Validate and re-encode one received image. Raises ValidationError."""
+    from .processing import heavy_slot
+    # Decoding a 24-megapixel photo is CPU-heavy; share the processing slot
+    # with document parsers so page views keep priority.
+    with heavy_slot():
+        return _prepare(data, filename)
+
+
+def _prepare(data, filename):
     from PIL import Image, ImageOps, UnidentifiedImageError
     if not data or len(data) > MAX_UPLOAD_BYTES:
         raise ValidationError('Photos must be between 1 byte and 40 MB.')

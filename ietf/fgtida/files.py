@@ -20,7 +20,8 @@ def extract_text(data, filename):
     if os.path.splitext(filename)[1].lower() in {'.pdf', '.docx', '.pptx', '.xml', '.zip'}:
         try:
             from .parser_process import environment
-            result = subprocess.run([sys.executable, '-m', 'ietf.fgtida.extract_worker',
+            from .processing import run as run_isolated
+            result = run_isolated([sys.executable, '-m', 'ietf.fgtida.extract_worker',
                                      os.path.splitext(filename)[1].lower()],
                                     input=data, capture_output=True, timeout=15, check=True, env=environment())
             return result.stdout.decode('utf-8')[:2_000_000]

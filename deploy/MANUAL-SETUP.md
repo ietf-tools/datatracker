@@ -278,8 +278,9 @@ migration command. No database replacement or new storage service is required.
    Existing rows retain their original revision and remain on its history page.
 5. The public document's **Formats** section and document results show download
    links. Input/output lists also show alternative download links beneath the
-   document name. Alternatives are stored in PostgreSQL and included in database
-   backups and the FG-TIDA release export.
+   document name. Alternatives are stored in the disk file store
+   (`/data/blobs`), referenced by checksum from the database, and included in
+   `/data` backups and the FG-TIDA release export.
 6. Replace an alternative by uploading a matching file in its existing row, or
    use its **Delete** checkbox to remove it. These editorial alternatives do not
    overwrite the immutable source archive. Supply matching alternatives for each

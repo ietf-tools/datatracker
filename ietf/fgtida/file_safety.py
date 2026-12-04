@@ -167,54 +167,14 @@ def record_event(record, operation, *, kind='', actor=None, detail=None):
         format=kind, engine=record.engine, detail=(record.detail if detail is None else detail)[:500], actor=actor)
 
 
-@transaction.atomic
-def _trust_admin_file(data, filename, actor, source_digest=''):
-    """Internal: validate structure and record the requested administrator exemption."""
-    digest = hashlib.sha256(data).hexdigest()
-    record, _ = FileScan.objects.get_or_create(pk=digest, defaults={'filename': filename, 'size': len(data)})
-    record = FileScan.objects.select_for_update().get(pk=digest)
-    kind = format_key(filename)
-    try:
-        inspect_publication(data, kind)
-    except ValidationError as error:
-        record.rejected_formats = sorted(set(record.rejected_formats) | {kind})
-        record.formats = [value for value in record.formats if value != kind]
-        record.status = record.status if record.status in {'clean', 'admin'} and record.formats else 'blocked'
-        record.detail = f'Administrator upload exceeds file limits or uses unsupported media: {kind}.'
-        failure = error
-    else:
-        revoke_exceptions(record, actor=actor, reason='An administrator uploaded these exact bytes; administrator upload policy now applies.')
-        record.status = 'admin'
-        record.engine = ''
-        record.formats = sorted(set(record.formats) | {kind})
-        record.rejected_formats = [value for value in record.rejected_formats if value != kind]
-        record.detail = 'Administrator upload: publication limits passed; antivirus scan skipped.'
-        if source_digest:
-            record.detail += ' Derived from ' + source_digest + '.'
-        failure = None
-    record.checked = timezone.now()
-    record.attempts += 1
-    record.save()
-    record_event(record, 'admin_block' if failure else 'admin_upload', kind=kind, actor=actor)
-    return failure
-
-
 def trust_admin_derivative(data, filename, source, source_filename):
-    """Only internal converters may propagate trust from a checked admin source."""
-    if not required():
-        return
-    source_digest = hashlib.sha256(source).hexdigest()
-    original = FileScan.objects.filter(pk=source_digest, status='admin').first()
-    if not original or format_key(source_filename) not in original.formats:
-        return
-    if not data or len(data) > MAX_SCAN_BYTES:
-        raise ValidationError('Converted file exceeds the supported size.')
-    actor = original.events.filter(operation='admin_upload').order_by('-pk').values_list('actor_id', flat=True).first()
-    from django.contrib.auth import get_user_model
-    actor = get_user_model().objects.filter(pk=actor).first() if actor else None
-    failure = _trust_admin_file(data, filename, actor, source_digest)
-    if failure:
-        raise failure
+    """Retained for callers; converted files no longer inherit any exemption.
+
+    Until December 2026 files derived from an administrator upload skipped the
+    antivirus scan. Every derived file is now scanned like any other upload
+    when the caller passes it to ``validate_file``.
+    """
+    return None
 
 
 def has_exception(record, kind):
@@ -303,13 +263,15 @@ def validate_file(data, filename, *, force=False):
     kind = format_key(filename)
     from .admin_uploads import actor_for_digest
     actor = actor_for_digest(digest)
-    if actor or record.status == 'admin':
-        if record.status == 'admin' and kind in record.formats and kind not in record.rejected_formats and not force:
-            return
-        failure = _trust_admin_file(data, filename, actor)
-        if failure:
-            raise failure
-        return
+    # Administrator uploads are scanned like every other file: liaison
+    # statements and other documents uploaded by administrators come from
+    # outside organizations. Records trusted under the former exemption
+    # (status "admin") are rescanned; they stay available while the scanner
+    # is unreachable and are blocked if the scan finds malware.
+    legacy_admin = record.status == 'admin'
+    if actor:
+        record_event(record, 'admin_upload', kind=kind, actor=actor,
+                     detail='Administrator upload; antivirus scan required.')
     if not force and ((record.status == 'clean' and kind in record.formats and kind not in record.rejected_formats) or has_exception(record, kind)):
         return
     if (record.status == 'rejected' or kind in record.rejected_formats) and not force:
@@ -327,8 +289,11 @@ def validate_file(data, filename, *, force=False):
             # Scan raw bytes on the private service before running document parsers.
             engine, detection = (record.engine, '') if record.status == 'clean' and not force else scan_stream(data)
         except OSError:
-            record.status = 'error'
-            record.detail = 'Scanner unavailable or definitions outdated. File remains private.'
+            if legacy_admin:
+                record.detail = 'Former administrator exemption: antivirus scan pending (scanner unavailable).'
+            else:
+                record.status = 'error'
+                record.detail = 'Scanner unavailable or definitions outdated. File remains private.'
         else:
             record.engine = engine
             record.detail = detection
@@ -401,7 +366,7 @@ def retire_private_after_archive(data, filename, *, archive_path=None, contribut
             if not found:
                 from .models import ContributionRevisionOriginal
                 original = ContributionRevisionOriginal.objects.filter(contribution_id=contribution_id, sha256=digest).first()
-                found = bool(original and hashlib.sha256(bytes(original.content)).hexdigest() == digest)
+                found = bool(original and hashlib.sha256(original.data).hexdigest() == digest)
         if found:
             private.unlink(missing_ok=True)
             record_event(record, 'archived', kind=kind,
@@ -413,7 +378,8 @@ def retire_private_after_archive(data, filename, *, archive_path=None, contribut
 def inspect_file(data, kind):
     from .parser_process import environment
     try:
-        subprocess.run([sys.executable, '-m', 'ietf.fgtida.safety_worker', kind], input=data,
+        from .processing import run as run_isolated
+        run_isolated([sys.executable, '-m', 'ietf.fgtida.safety_worker', kind], input=data,
                        capture_output=True, timeout=20, check=True, env=environment())
     except (OSError, subprocess.SubprocessError) as error:
         raise ValidationError('This file contains unsupported, active, encrypted or unsafe content. Export a plain document and try again.') from error
@@ -422,7 +388,8 @@ def inspect_file(data, kind):
 def inspect_publication(data, kind):
     from .parser_process import environment
     try:
-        subprocess.run([sys.executable, '-m', 'ietf.fgtida.safety_worker', kind, 'publication'], input=data,
+        from .processing import run as run_isolated
+        run_isolated([sys.executable, '-m', 'ietf.fgtida.safety_worker', kind, 'publication'], input=data,
                        capture_output=True, timeout=20, check=True, env=environment())
     except (OSError, subprocess.SubprocessError) as error:
         raise ValidationError('The file exceeds processing/archive limits or uses an unsupported media type.') from error
@@ -468,7 +435,7 @@ def preview_source(snapshot):
     if Path(snapshot.uploaded_filename or '').suffix.lower() != '.zip':
         package = document.tida_formats.filter(revision=snapshot.rev, kind='zip', is_public=True).first()
         if package:
-            return bytes(package.content), package.filename
+            return package.data, package.filename
     if not snapshot.uploaded_filename:
         return b'', ''
     path = Path(snapshot.get_file_name())

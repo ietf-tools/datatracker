@@ -295,7 +295,7 @@ def convert_existing_word(pk, user, *, rebuild=False, reason=''):
             'Maintained RST ZIP added for the existing Word version. Conversion requires verification; original and version preserved.')
         package, created = DocumentFormat.objects.get_or_create(document=doc, revision=doc.rev, kind='zip',
             defaults={'filename': 'source.zip', 'content': archive, 'sha256': hashlib.sha256(archive).hexdigest()})
-        if not created and bytes(package.content) != archive:
+        if not created and package.data != archive:
             raise forms.ValidationError('This version already has a different RST ZIP package. Review that package before replacing it.')
     else:
         core.save_document(doc, core.actor_for(user), 'Word converted to a maintained RST package; verification required.',
@@ -398,7 +398,7 @@ def current_word_original(item):
     if item.document_id:
         record = item.document.tida_formats.filter(revision=item.document.rev, kind='docx').first()
         if record:
-            return bytes(record.content), record.filename, record
+            return record.data, record.filename, record
     if item.submission_method == 'word' and Path(item.filename).suffix.lower() == '.docx':
         return bytes(item.content), item.filename, None
     return b'', '', None
@@ -614,8 +614,9 @@ def revision_original(request, pk, rev):
         records = records.filter(pk__in=owned(request.user).values('pk'))
     item = get_object_or_404(records, pk=pk)
     original = get_object_or_404(ContributionRevisionOriginal, contribution=item, revision=rev)
-    require_clean(bytes(original.content), original.filename)
-    return FileResponse(io.BytesIO(bytes(original.content)), as_attachment=True, filename='submitted-source.zip',
+    data = original.data
+    require_clean(data, original.filename)
+    return FileResponse(io.BytesIO(data), as_attachment=True, filename='submitted-source.zip',
         content_type='application/zip', headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store'})
 
 

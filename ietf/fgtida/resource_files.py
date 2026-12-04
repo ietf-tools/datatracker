@@ -1,4 +1,9 @@
-"""Bounded PostgreSQL attachments and seekable media responses."""
+"""Bounded session/training attachments on the disk file store, with seekable media responses.
+
+New attachments are stored by checksum in ``blobstore`` (the ``/data`` disk).
+Attachments uploaded before December 2026 may still be PostgreSQL chunks; they
+are read transparently until ``move_fgtida_files_to_disk`` moves them.
+"""
 from pathlib import Path
 import re
 import uuid
@@ -19,7 +24,7 @@ DOCUMENTS = {'.pdf': 'application/pdf', '.txt': 'text/plain', '.md': 'text/plain
 
 
 class SessionResourceForm(forms.ModelForm):
-    upload = forms.FileField(required=False, label='Attach file', help_text='Stored in PostgreSQL. PDF, DOCX, PPTX, TXT or Markdown: up to 10 MB. Recordings (MP4, WebM, MP3, WAV, M4A): up to 100 MB. Published session attachments are public.')
+    upload = forms.FileField(required=False, label='Attach file', help_text='PDF, DOCX, PPTX, TXT or Markdown: up to 10 MB. Recordings (MP4, WebM, MP3, WAV, M4A): up to 100 MB. Published session attachments are public.')
 
     class Meta:
         model = SessionResource
@@ -84,35 +89,62 @@ class SessionResourceForm(forms.ModelForm):
 
 def store_upload(resource, upload):
     # Called within SessionResource.save's transaction; a failed replacement
-    # leaves the previous attachment intact. Read one bounded chunk at a time.
+    # leaves the previous attachment intact. Bytes go to the disk file store.
     from .file_safety import validate_file
+    from . import blobstore
     upload.seek(0)
     validate_file(upload.read(MEDIA_LIMIT + 1), upload.name)
-    resource.file_chunks.all().delete()
     upload.seek(0)
-    import hashlib
-    digest = hashlib.sha256()
     size = 0
-    position = 0
-    while data := upload.read(CHUNK_SIZE):
-        size += len(data)
-        digest.update(data)
-        if size > MEDIA_LIMIT:
-            raise forms.ValidationError('Attachment exceeds 100 MB.')
-        resource.file_chunks.create(position=position, content=data)
-        position += 1
+
+    def chunks():
+        nonlocal size
+        while data := upload.read(CHUNK_SIZE):
+            size += len(data)
+            if size > MEDIA_LIMIT:
+                raise forms.ValidationError('Attachment exceeds 100 MB.')
+            yield data
+
+    digest = blobstore.put_stream(chunks())
     if not size:
         raise forms.ValidationError('The attachment is empty.')
+    resource.file_chunks.all().delete()
     resource.filename = Path(upload.name).name[:255]
     resource.file_size = size
     resource.content_type = (MEDIA | DOCUMENTS)[Path(upload.name).suffix.lower()]
     resource.file_version = uuid.uuid4().hex
-    resource.sha256 = digest.hexdigest()
+    resource.sha256 = digest
     fields = dict(filename=resource.filename, file_size=size,
                   content_type=resource.content_type, file_version=resource.file_version, sha256=resource.sha256)
     if isinstance(resource, SessionResource):
         resource.url = fields['url'] = ''
     type(resource).objects.filter(pk=resource.pk).update(**fields)
+
+
+def on_disk(resource):
+    from . import blobstore
+    return bool(resource.sha256) and blobstore.exists(resource.sha256) and not resource.file_chunks.exists()
+
+
+def iter_bytes(resource, start=0, end=None):
+    """Yield the attachment's bytes (``start``..``end`` inclusive) from disk or legacy chunks."""
+    from . import blobstore
+    end = resource.file_size - 1 if end is None else end
+    if on_disk(resource):
+        yield from blobstore.iter_range(resource.sha256, start, end)
+        return
+    # One cursor/snapshot, fetched a chunk at a time. Concurrent replacement
+    # cannot mix bytes from different versions in a response.
+    records = resource.file_chunks.filter(resource__file_version=resource.file_version,
+        position__gte=start // CHUNK_SIZE, position__lte=end // CHUNK_SIZE)
+    for position, part in records.values_list('position', 'content').iterator(chunk_size=1):
+        low = max(0, start - position * CHUNK_SIZE)
+        high = min(len(part), end - position * CHUNK_SIZE + 1)
+        yield bytes(part)[low:high]
+
+
+def read_bytes(resource):
+    return b''.join(iter_bytes(resource))
 
 
 @require_safe
@@ -151,14 +183,7 @@ def stream_file(request, resource, *, attachment=False):
         status = 206
 
     def chunks():
-        # One cursor/snapshot, fetched a chunk at a time. Concurrent replacement
-        # cannot mix bytes from different versions in a response.
-        records = resource.file_chunks.filter(resource__file_version=resource.file_version,
-            position__gte=start // CHUNK_SIZE, position__lte=end // CHUNK_SIZE)
-        for position, part in records.values_list('position', 'content').iterator(chunk_size=1):
-            low = max(0, start - position * CHUNK_SIZE)
-            high = min(len(part), end - position * CHUNK_SIZE + 1)
-            yield bytes(part)[low:high]
+        return iter_bytes(resource, start, end)
 
     response = StreamingHttpResponse([] if request.method == 'HEAD' else chunks(), status=status, content_type=resource.content_type)
     response['Content-Length'] = str(end - start + 1)

@@ -401,7 +401,7 @@ class NativeDatatrackerTests(TestCase):
         self.assertContains(response, 'Meeting URL identifier')
         self.assertEqual(self.client.get('/meeting/tida-admin-identifier/agenda/').status_code, 200)
 
-    def test_session_attachments_are_stored_in_postgres_and_seekable(self):
+    def test_session_attachments_are_stored_on_disk_and_seekable(self):
         from .models import SessionResource, SessionResourceChunk
         from .resource_files import CHUNK_SIZE
         meeting = Meeting.objects.create(number='attachment-test', type_id='tida', date=timezone.localdate(), days=1, time_zone='UTC')
@@ -410,7 +410,9 @@ class NativeDatatrackerTests(TestCase):
         self.assertEqual(response.status_code, 302, getattr(response, 'context', None) and response.context['adminform'].form.errors)
         resource = SessionResource.objects.get(title='Session notes')
         self.assertEqual(resource.url, '')
-        self.assertEqual(bytes(resource.file_chunks.get().content), b'FG-TIDA session notes')
+        from .resource_files import read_bytes
+        self.assertFalse(resource.file_chunks.exists())
+        self.assertEqual(read_bytes(resource), b'FG-TIDA session notes')
         self.client.logout()
         response = self.client.get(resource.resource_url)
         self.assertEqual(b''.join(response.streaming_content), b'FG-TIDA session notes')
@@ -421,7 +423,9 @@ class NativeDatatrackerTests(TestCase):
         form = SessionResourceForm({'session': session.pk, 'kind': 'recording', 'title': 'Recording'}, {'upload': SimpleUploadedFile('recording.mp4', data)})
         self.assertTrue(form.is_valid(), form.errors)
         recording = form.save()
-        self.assertEqual(recording.file_chunks.count(), 2)
+        from . import blobstore
+        self.assertEqual(recording.file_chunks.count(), 0)
+        self.assertEqual(blobstore.read(recording.sha256), data)
         self.client.logout()
         start, end = CHUNK_SIZE - 7, CHUNK_SIZE + 8
         response = self.client.get(recording.resource_url, HTTP_RANGE=f'bytes={start}-{end}')
@@ -438,8 +442,8 @@ class NativeDatatrackerTests(TestCase):
         replacement.save()
         recording.refresh_from_db()
         self.assertNotEqual(recording.file_version, old_version)
-        self.assertEqual(recording.file_chunks.count(), 1)
-        self.assertEqual(SessionResourceChunk.objects.filter(resource=recording).count(), 1)
+        self.assertEqual(blobstore.read(recording.sha256), data[:20])
+        self.assertFalse(SessionResourceChunk.objects.filter(resource=recording).exists())
 
     def test_session_attachment_validation_and_inline_upload(self):
         from .resource_files import SessionResourceForm, MEDIA_LIMIT
@@ -459,7 +463,8 @@ class NativeDatatrackerTests(TestCase):
         response = self.client.post('/admin/meeting/session/add/', values)
         self.assertEqual(response.status_code, 302, getattr(response, 'context', None) and response.context['adminform'].form.errors)
         resource = SessionResource.objects.get(title='Materials')
-        self.assertEqual(bytes(resource.file_chunks.get().content), b'Inline database attachment')
+        from .resource_files import read_bytes
+        self.assertEqual(read_bytes(resource), b'Inline database attachment')
 
     def test_login_refreshes_token_after_another_tab_signs_in(self):
         from django.test import Client

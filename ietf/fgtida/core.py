@@ -74,6 +74,19 @@ def save_document(doc, actor, note, data=None, filename=None, state=None, sessio
     """Use native DocEvent/DocHistory and the native document artifact paths."""
     if data is not None:
         from .files import extract_text
+        # Published Office files must not make readers' computers contact
+        # outside servers (attached templates, linked images, file links).
+        # The received bytes are scanned and kept privately in the disk file
+        # store; the cleaned copy is scanned, previewed and published.
+        from .office_safety import neutralize
+        received = data
+        data, removed_links = neutralize(data, filename)
+        if removed_links:
+            from .file_safety import validate_file
+            from . import blobstore
+            validate_file(received, filename)
+            source_metadata = {**(source_metadata or {}), 'received_sha256': blobstore.put(received),
+                               'external_links_removed': removed_links[:50]}
         text = extract_text(data, filename)
         if doc.pk:
             doc.rev = Document.objects.select_for_update().get(pk=doc.pk).rev

@@ -20,7 +20,8 @@ def prepare_issue(original, *, title, credits, client=None):
     if len(original) > 500_000:
         raise ValidationError('Issue text exceeds the 500 KB source limit.')
     try:
-        result = subprocess.run(['pandoc', '--sandbox', '-f', 'gfm', '-t', 'rst', '--wrap=none'],
+        from .processing import run as run_isolated
+        result = run_isolated(['pandoc', '--sandbox', '-f', 'gfm', '-t', 'rst', '--wrap=none'],
             input=original, capture_output=True, check=True, timeout=15, env=environment())
         text = result.stdout.decode('utf-8')
     except (subprocess.SubprocessError, OSError, UnicodeError) as error:

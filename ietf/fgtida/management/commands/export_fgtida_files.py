@@ -8,7 +8,7 @@ from ietf.fgtida import core
 
 
 class Command(BaseCommand):
-    help = 'Export current/historical FG-TIDA uploads and release-fixture photos with SHA-256 checksums.'
+    help = 'Export current/historical FG-TIDA uploads, disk-stored attachments and release-fixture photos with SHA-256 checksums.'
 
     def add_arguments(self, parser):
         parser.add_argument('--fixture', required=True)
@@ -46,6 +46,13 @@ class Command(BaseCommand):
                     if not source.is_relative_to(root) or not source.is_file():
                         raise CommandError('A profile photo is missing or outside the media directory.')
                     copies['media/' + source.relative_to(root).as_posix()] = source
+        # Attachments stored on the disk file store (blobs/aa/bb/<sha256>).
+        from ietf.fgtida import blobstore
+        blob_models = {'fgtida.documentformat', 'fgtida.contributionrevisionoriginal', 'fgtida.sessionresource', 'fgtida.trainingvideo'}
+        for item in fixture:
+            digest = item['fields'].get('sha256') if item['model'] in blob_models else None
+            if digest and blobstore.exists(digest):
+                copies[f'blobs/{digest[:2]}/{digest[2:4]}/{digest}'] = blobstore.path_for(digest)
         output = Path(options['output'])
         output.parent.mkdir(parents=True, exist_ok=True)
         manifest = {}

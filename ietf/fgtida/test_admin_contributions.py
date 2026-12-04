@@ -36,10 +36,12 @@ class AdminContributionTests(TestCase):
         return subprocess.run(['pandoc', '-f', 'rst', '-t', 'docx'],
             input=native_tests.template_source(b'A preserved paragraph.'), capture_output=True, check=True).stdout
 
-    def test_guest_contribution_metadata_receipt_and_admin_trust_without_scanner(self):
+    def test_guest_contribution_metadata_receipt_and_admin_upload_is_scanned(self):
         users = get_user_model().objects.count()
-        with patch('ietf.fgtida.file_safety.scan_stream', side_effect=AssertionError('Admin upload must not call antivirus')):
+        with tempfile.TemporaryDirectory() as root, override_settings(FGTIDA_QUARANTINE_DIR=root), \
+                patch('ietf.fgtida.file_safety.scan_stream', return_value=('ClamAV test', '')) as scan:
             response = self.client.post('/admin/fgtida/contribution/add/', self.payload())
+            self.assertTrue(scan.called)
         self.assertEqual(response.status_code, 302, response.context and response.context['adminform'].form.errors)
         item = Contribution.objects.get()
         self.assertIsNone(item.submitter)
@@ -47,7 +49,7 @@ class AdminContributionTests(TestCase):
         self.assertEqual(item.document.tida_attribution.authors, 'Example Expert')
         self.assertEqual(item.document.tida_attribution.affiliations, 'Example Research Institute')
         self.assertTrue(allowed(bytes(item.source_archive), 'source.zip'))
-        self.assertEqual(FileScan.objects.get(pk=hashlib.sha256(bytes(item.source_archive)).hexdigest()).status, 'admin')
+        self.assertEqual(FileScan.objects.get(pk=hashlib.sha256(bytes(item.source_archive)).hexdigest()).status, 'clean')
         receipt = OutgoingMail.objects.get(purpose='submitter')
         self.assertEqual(receipt.recipient, 'expert@example.test')
         self.assertIn('Dear Example,', receipt.body)
@@ -69,25 +71,50 @@ class AdminContributionTests(TestCase):
         self.assertIn('Updated Expert', attribution.authors)
         self.assertNotIn('Example Expert', attribution.authors)
 
-    def test_admin_word_and_derived_package_skip_antivirus_but_keep_original(self):
+    def test_admin_word_and_derived_package_are_scanned_and_keep_original(self):
         word = self.word()
         payload = self.payload()
         payload.update(submission_method='word', entry_document='', upload=SimpleUploadedFile('proposal.docx', word))
-        with patch('ietf.fgtida.file_safety.scan_stream', side_effect=AssertionError('No admin AV scan')):
+        with tempfile.TemporaryDirectory() as root, override_settings(FGTIDA_QUARANTINE_DIR=root), \
+                patch('ietf.fgtida.file_safety.scan_stream', return_value=('ClamAV test', '')) as scan:
             response = self.client.post('/admin/fgtida/contribution/add/', payload)
-        self.assertEqual(response.status_code, 302, response.context and response.context['adminform'].form.errors)
+            self.assertEqual(response.status_code, 302, response.context and response.context['adminform'].form.errors)
+            scanned = {hashlib.sha256(call.args[0]).hexdigest() for call in scan.call_args_list}
         item = Contribution.objects.get()
         self.assertEqual(bytes(item.content), word)
         self.assertIn(b'preserved paragraph', unpack(bytes(item.source_archive))['chapters/01_contribution.rst'])
-        self.assertTrue(allowed(word, item.filename))
-        self.assertTrue(allowed(bytes(item.source_archive), 'source.zip'))
+        # Both the administrator's Word file and the converted package went through the antivirus scan.
+        self.assertIn(hashlib.sha256(word).hexdigest(), scanned)
+        self.assertIn(hashlib.sha256(bytes(item.source_archive)).hexdigest(), scanned)
         record = FileScan.objects.get(pk=hashlib.sha256(word).hexdigest())
+        self.assertEqual(record.status, 'clean')
         self.assertTrue(record.events.filter(operation='admin_upload', actor=self.user).exists())
-        from .management.commands.scan_fgtida_files import Command
-        command = Command(stdout=io.StringIO())
-        command.target, command.force, command.processed = None, True, set()
-        with patch('ietf.fgtida.file_safety.scan_stream', side_effect=AssertionError('Maintenance must skip admin uploads')):
-            self.assertTrue(command.check(word, item.filename))
+
+    def test_admin_upload_is_held_when_scanner_is_unavailable(self):
+        payload = self.payload()
+        with tempfile.TemporaryDirectory() as root, override_settings(FGTIDA_QUARANTINE_DIR=root), \
+                patch('ietf.fgtida.file_safety.scan_stream', side_effect=OSError):
+            response = self.client.post('/admin/fgtida/contribution/add/', payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Contribution.objects.exists())
+
+    def test_files_from_the_former_exemption_are_rescanned(self):
+        data = b'Previously trusted administrator bytes.'
+        digest = hashlib.sha256(data).hexdigest()
+        FileScan.objects.create(sha256=digest, filename='notes.txt', size=len(data), status='admin', formats=['txt'])
+        self.assertTrue(allowed(data, 'notes.txt'))
+        with tempfile.TemporaryDirectory() as root, override_settings(FGTIDA_QUARANTINE_DIR=root):
+            # Scanner unavailable: the file stays available and is rescanned later.
+            with patch('ietf.fgtida.file_safety.scan_stream', side_effect=OSError), self.assertRaises(ValidationError):
+                validate_file(data, 'notes.txt')
+            self.assertEqual(FileScan.objects.get(pk=digest).status, 'admin')
+            self.assertTrue(allowed(data, 'notes.txt'))
+            # Malware found: the file is blocked.
+            with patch('ietf.fgtida.file_safety.scan_stream', return_value=('ClamAV test', 'Eicar-Test-Signature')), \
+                    self.assertRaises(ValidationError):
+                validate_file(data, 'notes.txt')
+        self.assertEqual(FileScan.objects.get(pk=digest).status, 'rejected')
+        self.assertFalse(allowed(data, 'notes.txt'))
 
     def test_non_admin_and_unrelated_bytes_still_require_antivirus(self):
         user = get_user_model().objects.create_user('ordinary-contributor', password='test-password')
@@ -140,7 +167,8 @@ class AdminContributionTests(TestCase):
     def test_admin_cannot_upload_an_unsafe_source_archive(self):
         payload = self.payload()
         payload['upload'] = SimpleUploadedFile('bad.zip', pack({'index.rst': b'Text', 'malware.exe': b'not executable here'}))
-        with patch('ietf.fgtida.file_safety.scan_stream', side_effect=AssertionError('No admin AV scan')):
+        with tempfile.TemporaryDirectory() as root, override_settings(FGTIDA_QUARANTINE_DIR=root), \
+                patch('ietf.fgtida.file_safety.scan_stream', return_value=('ClamAV test', '')):
             response = self.client.post('/admin/fgtida/contribution/add/', payload)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Contribution.objects.exists())
@@ -168,7 +196,7 @@ class AdminContributionTests(TestCase):
         self.assertEqual(bytes(item.content), word)
         self.assertFalse(item.conversion_verified_at)
         package = DocumentFormat.objects.get(document=doc, revision=doc.rev, kind='zip')
-        self.assertIn('index.rst', unpack(bytes(package.content)))
+        self.assertIn('index.rst', unpack(package.data))
         self.client.logout()
         with patch('ietf.fgtida.file_safety.scan_stream', return_value=('ClamAV test', '')):
             page = self.client.get(f'/doc/{doc.name}/')
@@ -185,7 +213,9 @@ class AdminContributionTests(TestCase):
         word = self.word()
         payload = self.payload()
         payload.update(submission_method='word', entry_document='', upload=SimpleUploadedFile('proposal.docx', word))
-        self.assertEqual(self.client.post('/admin/fgtida/contribution/add/', payload).status_code, 302)
+        with tempfile.TemporaryDirectory() as root, override_settings(FGTIDA_QUARANTINE_DIR=root), \
+                patch('ietf.fgtida.file_safety.scan_stream', return_value=('ClamAV test', '')):
+            self.assertEqual(self.client.post('/admin/fgtida/contribution/add/', payload).status_code, 302)
         item = Contribution.objects.get()
         response = self.client.post(f'/admin/fgtida/contribution/{item.pk}/change/', {
             'sequence_number': item.sequence_number, 'review_note': 'Compared with the original.',

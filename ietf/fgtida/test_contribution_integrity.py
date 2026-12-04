@@ -113,7 +113,7 @@ class ContributionIntegrityTests(TestCase):
         self.assertTrue(complete_package(item.pk, self.user, 'Preserve the alternative Word original.'))
         item.refresh_from_db()
         current = item.document.tida_formats.get(revision=item.document.rev, kind='docx')
-        self.assertEqual(bytes(current.content), word)
+        self.assertEqual(current.data, word)
         self.assertEqual(inspect_package(item)['state'], 'complete')
 
     def payload(self, content=b'An actual submission.'):

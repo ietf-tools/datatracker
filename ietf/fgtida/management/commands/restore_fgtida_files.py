@@ -17,7 +17,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         root = Path(settings.FGTIDA_DATA_DIR).resolve()
-        allowed = {'documents', 'proceedings', 'media', 'charters', 'internet-drafts', 'rfc'}
+        allowed = {'documents', 'proceedings', 'media', 'charters', 'internet-drafts', 'rfc', 'blobs'}
         try:
             with ZipFile(options['archive']) as archive:
                 names = archive.namelist()

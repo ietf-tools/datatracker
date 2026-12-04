@@ -7,9 +7,11 @@ over a running production database as a backup or a code-update step.
 ## What must be protected
 
 - The entire Render PostgreSQL database, including accounts, MFA devices,
-  permissions, contribution uploads, session attachment chunks and mail outbox.
+  permissions, contribution uploads, file checksums (attachments not yet moved
+  to disk) and mail outbox.
 - The persistent `/data` disk, including documents, proceedings, floor plans,
-  charters and photos. Static files can be rebuilt, but user uploads cannot.
+  charters, photos and the file store `/data/blobs` (recordings, training
+  videos, Word/PDF alternatives and private originals, named by SHA-256). Static files can be rebuilt, but user uploads cannot.
 - The existing Django signing key and database credentials, stored separately
   in the team's approved secret manager. Rotating the Django key without a
   migration/recovery plan can invalidate signed links and encrypted MFA data.

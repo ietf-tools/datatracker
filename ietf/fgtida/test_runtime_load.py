@@ -110,10 +110,10 @@ class ArchiveLoadTests(TestCase):
         digest = hashlib.sha256(media).hexdigest()
         video = TrainingVideo.objects.create(title='Known training', filename='training.mp4', sha256=digest, file_size=len(media))
         TrainingVideoChunk.objects.create(resource=video, position=0, content=media)
-        FileScan.objects.create(sha256=digest, filename=video.filename, size=len(media), status='admin', formats=['mp4'])
+        FileScan.objects.create(sha256=digest, filename=video.filename, size=len(media), status='clean', checked=timezone.now(), formats=['mp4'])
         return data, scan
 
-    def test_recent_document_and_admin_video_do_not_reload_original_bytes(self):
+    def test_recently_scanned_document_and_video_do_not_reload_original_bytes(self):
         self.create_archives()
         with tempfile.TemporaryDirectory() as directory, override_settings(FGTIDA_QUARANTINE_DIR=directory, FGTIDA_UPLOAD_SCAN_REQUIRED=True), \
                 patch('ietf.fgtida.file_safety.scan_stream') as antivirus, \

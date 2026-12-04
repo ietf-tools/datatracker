@@ -85,9 +85,9 @@ document version.
    Word contributions.
 
 Existing files with unknown upload provenance still require a working scanner
-or a reviewed exact-file exception before conversion. New administrator-uploaded
-files and their validated derivatives use the requested administrator-trust
-policy and skip antivirus scanning.
+or a reviewed exact-file exception before conversion. Administrator uploads
+and their converted derivatives are antivirus-scanned like every other file
+(see [Upload security](UPLOAD-SECURITY.md#administrator-upload-policy)).
 
 ## Manage the unsafe-file area
 

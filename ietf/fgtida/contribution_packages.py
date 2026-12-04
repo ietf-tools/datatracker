@@ -12,7 +12,7 @@ def original_word(item):
     if item.document_id:
         original = item.document.tida_formats.filter(revision=item.document.rev, kind='docx').first()
         if original:
-            return bytes(original.content)
+            return original.data
     if item.source_manifest.get('method') not in {None, 'word', 'legacy'}:
         return b''
     if item.filename.lower().endswith('.docx'):
@@ -104,7 +104,7 @@ def complete_package(pk, user=None, reason=''):
     if original_format:
         from .models import DocumentFormat
         DocumentFormat.objects.get_or_create(document=item.document, revision=item.document.rev, kind='docx', defaults={
-            'filename': original_format.filename, 'content': bytes(original_format.content), 'sha256': original_format.sha256,
+            'filename': original_format.filename, 'content': original_format.data, 'sha256': original_format.sha256,
             'is_public': original_format.is_public})
     item.source_archive = archive
     item.source_manifest = {**item.source_manifest, **manifest, **metadata, 'previous_package_sha256': old}

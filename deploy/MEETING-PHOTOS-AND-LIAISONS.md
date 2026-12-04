@@ -99,12 +99,12 @@ as a PDF. The received package is kept in `originals/` and its SHA-256 is
 recorded on the document version.
 
 Each new statement also gets a PDF reading copy of its cover letter as a
-Word/PDF alternative. Several received Word files reference their authors'
-local Word templates (`attachedTemplate` to a `file:///C:/Users/...` path).
-The tracker's structural check rejects those for text extraction, so without
-the PDF the page would show no reading preview. On a local install without
-antivirus scanning (`FGTIDA_UPLOAD_SCAN_REQUIRED=false`) such originals are
-rejected; the command reports them and continues with the others.
+Word/PDF alternative. Five of the received Word files attach a template on
+their author's computer (`attachedTemplate` to a `file:///C:/Users/...`
+path). Since the platform hardening of December 2026 such links are removed
+before publication (see `PLATFORM-HARDENING-2026-12.md`), so the published
+copies also pass the reading-preview checks; the received originals are kept
+privately.
 
 Duplicate protection: before creating a statement the command checks the
 document name, the file SHA-256, the liaison reference (for example

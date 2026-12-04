@@ -5,6 +5,8 @@ from django.core.validators import MinValueValidator, URLValidator
 from django.db import models, router, transaction
 from django.utils import timezone
 
+from .blobstore import DiskBackedContent
+
 
 class RecoveryQuestions(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
@@ -523,7 +525,7 @@ class DocumentFormatManager(models.Manager):
         return super().get_queryset().defer('content')
 
 
-class DocumentFormat(models.Model):
+class DocumentFormat(DiskBackedContent, models.Model):
     """Optional editorial Word/PDF alternatives belonging to one archive revision."""
     document = models.ForeignKey('doc.Document', on_delete=models.CASCADE, related_name='tida_formats')
     revision = models.CharField(max_length=16)
@@ -535,11 +537,22 @@ class DocumentFormat(models.Model):
     updated = models.DateTimeField(auto_now=True)
     objects = DocumentFormatManager()
 
+    def save(self, *args, **kwargs):
+        if 'content' not in self.get_deferred_fields() and self.content and self.kind in {'docx', 'zip'}:
+            from .office_safety import neutralize
+            cleaned, removed = neutralize(bytes(self.content), self.filename or f'alternative.{self.kind}')
+            if removed:
+                import hashlib
+                from .file_safety import validate_file
+                validate_file(cleaned, self.filename or f'alternative.{self.kind}')
+                self.content, self.sha256 = cleaned, hashlib.sha256(cleaned).hexdigest()
+        super().save(*args, **kwargs)
+
     class Meta:
         constraints = [models.UniqueConstraint(fields=['document', 'revision', 'kind'], name='fgtida_document_format_unique')]
 
 
-class ContributionRevisionOriginal(models.Model):
+class ContributionRevisionOriginal(DiskBackedContent, models.Model):
     """Private unmodified ZIP, separate from all publicly served alternatives."""
     contribution = models.ForeignKey(Contribution, on_delete=models.CASCADE, related_name='revision_originals')
     revision = models.CharField(max_length=16)
@@ -560,7 +573,7 @@ class FileScan(models.Model):
     status = models.CharField(max_length=12, default='pending', choices=[
         ('pending', 'Quarantined'), ('clean', 'Passed checks'), ('rejected', 'Malware rejected'),
         ('blocked', 'File limits or unsupported media'), ('error', 'Scanner unavailable'),
-        ('admin', 'Administrator trusted — antivirus skipped')])
+        ('admin', 'Former administrator exemption — antivirus rescan pending')])
     created = models.DateTimeField(auto_now_add=True)
     checked = models.DateTimeField(null=True, blank=True)
     attempts = models.PositiveIntegerField(default=0)

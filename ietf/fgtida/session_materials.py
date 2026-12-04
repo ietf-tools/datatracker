@@ -36,8 +36,8 @@ def file_chunks(path):
 
 
 def attachment_chunks(resource):
-    for content in resource.file_chunks.filter(resource__file_version=resource.file_version).order_by('position').values_list('content', flat=True).iterator(chunk_size=1):
-        yield bytes(content)
+    from .resource_files import iter_bytes
+    yield from iter_bytes(resource)
 
 
 @require_safe

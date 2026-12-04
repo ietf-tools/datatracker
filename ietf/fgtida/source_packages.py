@@ -158,7 +158,8 @@ def convert_word(data):
     validate_file(data, 'submission.docx')
     try:
         from .parser_process import environment
-        result = subprocess.run([sys.executable, '-m', 'ietf.fgtida.word_worker'],
+        from .processing import run as run_isolated
+        result = run_isolated([sys.executable, '-m', 'ietf.fgtida.word_worker'],
                                 input=data, capture_output=True, check=True, timeout=35, env=environment())
         from .file_safety import trust_admin_derivative
         trust_admin_derivative(result.stdout, 'source.zip', data, 'submission.docx')

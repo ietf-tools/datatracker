@@ -162,7 +162,7 @@ class UploadRevisionTests(TestCase):
         self.assertIn('conf.py', files)
         self.assertEqual(item.document.tida_versions.get(revision=item.document.rev).version, '0.1')
         raw_original = item.revision_originals.get(revision=item.document.rev)
-        self.assertEqual(bytes(raw_original.content), package)
+        self.assertEqual(raw_original.data, package)
         from types import SimpleNamespace
         from .upload_audit import related_contributions
         self.assertEqual(list(related_contributions(SimpleNamespace(pk=raw_original.sha256)).values_list('pk', flat=True)), [item.pk])
@@ -200,7 +200,7 @@ class UploadRevisionTests(TestCase):
         self.assertEqual(response.status_code, 302, response.context and response.context['form'].errors)
         item = Contribution.objects.select_related('document').get(pk=item.pk)
         self.assertEqual(bytes(item.content), original)
-        self.assertEqual(bytes(item.document.tida_formats.get(revision=item.document.rev, kind='docx').content), revised)
+        self.assertEqual(item.document.tida_formats.get(revision=item.document.rev, kind='docx').data, revised)
         from .contribution_packages import original_word
         self.assertEqual(original_word(item), revised)
         from .contributions import convert_existing_word
