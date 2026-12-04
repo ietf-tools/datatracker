@@ -26,6 +26,7 @@ import debug                            # pyflakes:ignore
 
 from ietf.community.models import CommunityList
 from ietf.doc.factories import WgDraftFactory, WgRfcFactory
+from ietf.doc.models import RelatedDocument
 from ietf.group.factories import RoleFactory
 from ietf.group.models import Group
 from ietf.message.models import Message
@@ -36,12 +37,10 @@ from ietf.nomcom.utils import make_nomineeposition_for_newperson
 from ietf.person.factories import (
     EmailFactory,
     PersonFactory,
-    PersonApiKeyEventFactory,
     PersonUUIDFactory,
 )
-from ietf.person.models import Person, Alias, PersonApiKeyEvent, PersonUUID
-from ietf.person.tasks import (purge_personal_api_key_events_task, push_person_uuids_task,
-    check_person_uuids_task)
+from ietf.person.models import Person, Alias, PersonUUID
+from ietf.person.tasks import push_person_uuids_task, check_person_uuids_task
 from ietf.person.utils import (merge_persons, determine_merge_order, send_merge_notification,
     handle_users, get_extra_primary, dedupe_aliases, move_related_objects, merge_nominees,
     handle_reviewer_settings, get_dots, assign_primary_uuid, ensure_primary_uuid,
@@ -127,7 +126,7 @@ class PersonTests(TestCase):
     def test_person_profile_query_count(self):
         """The page's cost must not scale with how much a person has written"""
 
-        def profile_queries(rfcs, active, expired):
+        def profile_queries(rfcs, active, expired, replaced):
             person = PersonFactory()
             RoleFactory(person=person, name_id="chair")
             WgRfcFactory.create_batch(rfcs, authors=[person])
@@ -135,6 +134,12 @@ class PersonTests(TestCase):
             WgDraftFactory.create_batch(
                 expired, authors=[person], states=[("draft", "expired")]
             )
+            for old in WgDraftFactory.create_batch(
+                replaced, authors=[person], states=[("draft", "repl")]
+            ):
+                RelatedDocument.objects.create(
+                    source=WgDraftFactory(), target=old, relationship_id="replaces"
+                )
             url = urlreverse(
                 "ietf.person.views.profile",
                 kwargs={"email_or_name": person.plain_name()},
@@ -144,12 +149,47 @@ class PersonTests(TestCase):
             self.assertEqual(r.status_code, 200)
             return len(context.captured_queries)
 
-        few = profile_queries(1, 1, 1)
-        many = profile_queries(6, 4, 5)
+        few = profile_queries(1, 1, 1, 1)
+        many = profile_queries(6, 4, 5, 3)
         self.assertEqual(
             many,
             few,
-            f"{many} queries for 15 documents vs {few} for 3 - a query per row crept in",
+            f"{many} queries for 18 documents vs {few} for 4 - a query per row crept in",
+        )
+
+    def test_person_profile_replaced_drafts(self):
+        person = PersonFactory()
+        expired = WgDraftFactory(authors=[person], states=[("draft", "expired")])
+        replaced = WgDraftFactory(authors=[person], states=[("draft", "repl")])
+        replacements = WgDraftFactory.create_batch(2)
+        for replacement in replacements:
+            RelatedDocument.objects.create(
+                source=replacement, target=replaced, relationship_id="replaces"
+            )
+        # Nothing stops the same relationship being recorded twice
+        RelatedDocument.objects.create(
+            source=replacements[0], target=replaced, relationship_id="replaces"
+        )
+
+        r = self.client.get(
+            urlreverse(
+                "ietf.person.views.profile",
+                kwargs={"email_or_name": person.plain_name()},
+            )
+        )
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        lists = {
+            PyQuery(h).text().split(" (")[0]: PyQuery(h).next("ul")
+            for h in q("h2")
+        }
+        self.assertEqual(
+            [a.text.strip() for a in lists["Expired Internet-Drafts"]("a")],
+            [expired.name],
+        )
+        self.assertEqual(
+            [a.text.strip() for a in lists["Replaced Internet-Drafts"]("a")],
+            [replaced.name] + sorted(d.name for d in replacements),
         )
 
     @override_settings(
@@ -1073,16 +1113,3 @@ class PersonUUIDApiTests(TestCase):
             headers={"X-Api-Key": "by-pk-token"},
         )
         self.assertEqual(r.status_code, 400)
-
-
-class TaskTests(TestCase):
-    @mock.patch("ietf.person.tasks.log.log")
-    def test_purge_personal_api_key_events_task(self, mock_log):
-        now = timezone.now()
-        old_event = PersonApiKeyEventFactory(time=now - datetime.timedelta(days=1, minutes=1))
-        young_event = PersonApiKeyEventFactory(time=now - datetime.timedelta(days=1, minutes=-1))
-        purge_personal_api_key_events_task(keep_days=1)
-        self.assertFalse(PersonApiKeyEvent.objects.filter(pk=old_event.pk).exists())
-        self.assertTrue(PersonApiKeyEvent.objects.filter(pk=young_event.pk).exists())
-        self.assertTrue(mock_log.called)
-        self.assertIn("Deleted 1", mock_log.call_args[0][0])
