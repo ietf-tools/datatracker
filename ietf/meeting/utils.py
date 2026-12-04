@@ -316,21 +316,6 @@ def expire_pending_slide_proposals(meeting, dry_run=False):
         count += 1
     return count
 
-def backfill_meetecho_recording_names(rows, dry_run=False):
-    """Store recording names from (session id, expected current name, new name) rows; returns how many sessions (would) change
-
-    A session changes only while its name is still the expected current value, so a name the
-    recording-name API has stored since the rows were prepared is kept.
-    """
-    count = 0
-    for session_id, current, name in rows:
-        matching = Session.objects.filter(pk=session_id, meetecho_recording_name=current)
-        if dry_run:
-            count += matching.count()
-        else:
-            count += matching.update(meetecho_recording_name=name)
-    return count
-
 def sort_accept_tuple(accept):
     tup = []
     if accept:
@@ -1926,6 +1911,16 @@ def generate_proceedings_content(meeting, force_refresh=False):
     return rendered_content
 
 
+def _session_has_attendance(session):
+    """Whether any attendance is recorded for the session
+
+    Uses the has_attendance annotation from SessionQuerySet.with_has_attendance() when present.
+    """
+    if hasattr(session, 'has_attendance'):
+        return session.has_attendance
+    return Attended.objects.filter(session=session).exists()
+
+
 def organize_proceedings_sessions(sessions):
     # Collect sessions by Group, then bin by session name (including sessions with blank names).
     # If all of a group's sessions are 'notmeet', the processed data goes in not_meeting_sessions.
@@ -1982,7 +1977,7 @@ def organize_proceedings_sessions(sessions):
                 'name': sess_name,
                 'session': session,
                 'canceled': all_canceled,
-                'has_materials': s.presentations.exists(),
+                'has_materials': any(s.presentations.exists() for s in ss),
                 'agendas': _format_materials((s, s.agenda()) for s in ss),
                 'minutes': _format_materials((s, s.minutes()) for s in ss),
                 'bluesheets': _format_materials((s, s.bluesheets()) for s in ss),
@@ -1994,7 +1989,7 @@ def organize_proceedings_sessions(sessions):
                 'last_update': session.last_update if hasattr(session, 'last_update') else None
             }
             if session and session.meeting.type_id == 'ietf' and not session.meeting.proceedings_final:
-                entry['attendances'] = _format_materials((s, s) for s in ss if Attended.objects.filter(session=s).exists())
+                entry['attendances'] = _format_materials((s, s) for s in ss if _session_has_attendance(s))
             if is_meeting:
                 meeting_groups.append(entry)
             else:
