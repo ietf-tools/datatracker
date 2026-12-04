@@ -711,7 +711,7 @@ def change_username(request):
     if request.method == 'POST':
         form = ChangeUsernameForm(user, request.POST)
         if form.is_valid():
-            new_username = form.cleaned_data["username"]
+            new_username = form.cleaned_data["new_username"]
             assert new_username in emails
 
             user.username = new_username.lower()
