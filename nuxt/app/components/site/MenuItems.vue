@@ -2,7 +2,7 @@
   <ul class="m-0 list-none p-0">
     <li v-for="(node, index) in nodes" :key="`${index}-${node.label}`">
       <template v-if="node.href">
-        <AppLink
+        <Anchor
           :href="node.href"
           :data-node-id="node.id"
           class="block rounded-sm px-4 py-1 text-fg no-underline hover:bg-surface-alt hover:underline"
@@ -10,7 +10,7 @@
           @mouseenter="props.activate?.(node)"
           @keydown="props.onLinkKeydown?.($event)">
           {{ node.label }}
-        </AppLink>
+        </Anchor>
       </template>
       <template v-else-if="node.children?.length">
         <p :id="`${labelId}-${index}`" class="m-0 px-4 pt-2 pb-1 text-sm font-semibold text-fg-muted">{{ node.label }}</p>
