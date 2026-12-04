@@ -1498,11 +1498,12 @@ REFERENCED_BY_LIMIT = 250
 def document_references(request, name):
     doc = get_object_or_404(Document,name=name)
     refs = doc.references()
+    numdocs=refs.count()
     if doc.type_id in ["bcp","std","fyi"]:
         for rfc in doc.contains():
             refs |= rfc.references()    
     refs = refs.select_related(*REFERENCE_LIST_RELATED_FIELDS)
-    return render(request, "doc/document_references.html",dict(doc=doc,refs=sorted(refs,key=lambda x:x.target.name),))
+    return render(request, "doc/document_references.html",dict(doc=doc,numdocs=numdocs,refs=sorted(refs,key=lambda x:x.target.name),))
 
 def document_referenced_by(request, name):
     """View documents that reference the named document
@@ -1541,8 +1542,6 @@ def document_referenced_by(request, name):
     numdocs = refs.count()
     if not full and numdocs > REFERENCED_BY_LIMIT:
        refs = refs[:REFERENCED_BY_LIMIT]
-    else:
-       numdocs=None
     return render(request, "doc/document_referenced_by.html",
                dict(name=name,
                     doc=doc,
