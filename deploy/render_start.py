@@ -80,6 +80,10 @@ def main():
                 children.append(subprocess.Popen([sys.executable, 'deploy/maintenance.py', 'github']))
             if mail_schedule.lower() == 'true' and os.environ.get('FGTIDA_MAIL_ENABLED', '').lower() == 'true':
                 children.append(subprocess.Popen([sys.executable, 'deploy/maintenance.py', 'mail']))
+            if os.environ.get('FGTIDA_BACKGROUND_SUBMISSIONS', 'true').lower() == 'true':
+                # One long-running, low-priority worker checks queued submissions.
+                children.append(subprocess.Popen([sys.executable, 'ietf/manage.py', 'process_fgtida_submissions',
+                                                  '--loop', '--skip-checks']))
             if os.environ.get('FGTIDA_UPLOAD_SCAN_REQUIRED', 'true').lower() == 'true' and os.environ.get('FGTIDA_CLAMAV_HOST'):
                 children.append(subprocess.Popen([sys.executable, 'deploy/maintenance.py', 'files']))
         while all(child.poll() is None for child in children):

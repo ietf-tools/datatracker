@@ -3,13 +3,13 @@
 
 # Bootstrap and existing templates use inline styles. Scripts, unlike styles,
 # must be served as files from this origin: no inline handlers or eval().
-# The inherited base template loads its fonts from this one explicit host.
+# Fonts are self-hosted (static/fonts); no third-party host is allowed.
 POLICY = '; '.join((
     "default-src 'self'",
     "script-src 'self'",
     "script-src-attr 'none'",
-    "style-src 'self' 'unsafe-inline' https://static.ietf.org",
-    "font-src 'self' data: https://static.ietf.org",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     "img-src 'self' data: blob:",
     "connect-src 'self'",
     "media-src 'self' blob:",

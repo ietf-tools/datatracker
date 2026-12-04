@@ -26,13 +26,9 @@ def categories():
 
 def groups():
     # The parent relationship is authoritative; no dependency on repository names.
-    selected = Group.objects.filter(acronym='tida').values_list('pk', flat=True)
-    identifiers = set(selected)
-    frontier = identifiers.copy()
-    while frontier:
-        frontier = set(Group.objects.filter(parent_id__in=frontier).values_list('pk', flat=True)) - identifiers
-        identifiers.update(frontier)
-    return Group.objects.filter(pk__in=identifiers).select_related('tida_configuration')
+    # The tree is cached and cleared when any group changes (page_cache.py).
+    from .page_cache import group_ids
+    return Group.objects.filter(pk__in=group_ids()).select_related('tida_configuration')
 
 
 def documents(include_uncatalogued=False, include_duplicates=False):
@@ -58,6 +54,16 @@ def template_package_url(doc):
 
 def meetings():
     return Meeting.objects.filter(type_id='tida')
+
+
+def current_meeting():
+    """The meeting under way, else the next one, else the most recent."""
+    from datetime import timedelta
+    today = timezone.localdate()
+    recent = meetings().filter(date__lte=today).order_by('-date').first()
+    if recent and recent.date + timedelta(days=max(recent.days, 1) - 1) >= today:
+        return recent
+    return meetings().filter(date__gte=today).order_by('date').first() or recent
 
 
 def actor_for(user=None):

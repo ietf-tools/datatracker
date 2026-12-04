@@ -28,7 +28,7 @@ from ietf.fgtida import core
 from ietf.fgtida.files import MAX_BYTES, extract_text
 from ietf.fgtida.models import DocumentAttribution, DocumentFormat, DocumentListing, DocumentVersion, PublicDocumentType
 
-LISTING_FIELDS = {'direction', 'source', 'destination', 'purpose', 'body', 'posted_date', 'deadline'}
+LISTING_FIELDS = {'direction', 'source', 'destination', 'purpose', 'body', 'posted_date', 'deadline', 'reference', 'reply_to_reference'}
 
 
 def normalized(text):
@@ -174,7 +174,8 @@ class Command(BaseCommand):
     def complete_existing(self, document, item, label):
         listing = DocumentListing.objects.filter(document=document).first()
         changes = {}
-        for field, value in item.get('fill', {}).items():
+        fill = {**({'reference': item['reference']} if item.get('reference') else {}), **item.get('fill', {})}
+        for field, value in fill.items():
             if field in LISTING_FIELDS and not (getattr(listing, field, None) if listing else None):
                 changes[field] = parse_date(value) if field in {'posted_date', 'deadline'} else value
         for field, value in item.get('overwrite', {}).items():
@@ -211,7 +212,8 @@ class Command(BaseCommand):
                            data=data, filename=filename, state=state, version='0.0', source_metadata=metadata)
         DocumentListing.objects.create(document=document, direction=item.get('direction', 'input'), meeting=meeting,
             source=item.get('source', ''), destination=item.get('destination', ''), purpose=item.get('purpose', ''),
-            body=item.get('body', ''), posted_date=parse_date(item.get('posted_date')), deadline=parse_date(item.get('deadline')))
+            body=item.get('body', ''), posted_date=parse_date(item.get('posted_date')), deadline=parse_date(item.get('deadline')),
+            reference=item.get('reference', ''), reply_to_reference=item.get('reply_to_reference', ''))
         DocumentAttribution.objects.update_or_create(document=document, defaults={
             'public_type': liaison_type(), 'authors': '\n'.join(item.get('authors', [])),
             'affiliations': '\n'.join(item.get('affiliations', [])), 'contacts': '\n'.join(item.get('contacts', []))})

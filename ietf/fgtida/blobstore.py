@@ -23,6 +23,7 @@ import re
 import tempfile
 
 from django.conf import settings
+from django.db import models
 
 CHUNK = 1024 * 1024
 _DIGEST = re.compile(r'[0-9a-f]{64}')
@@ -171,3 +172,39 @@ class DiskBackedContent:
         if moved and update_fields is not None:
             kwargs['update_fields'] = list(dict.fromkeys([*update_fields, 'content', 'sha256']))
         super().save(*args, **kwargs)
+
+
+MARKER = b'\x00FGTIDA-BLOB:sha256:'
+
+
+def is_reference(raw):
+    return bool(raw) and bytes(raw[:len(MARKER)]) == MARKER
+
+
+class DiskBinaryField(models.BinaryField):
+    """A BinaryField whose bytes are kept in the disk file store.
+
+    The database column holds a short reference (``MARKER`` + SHA-256). Code
+    reading or assigning the attribute still sees plain bytes. Rows written
+    before this field was introduced keep their bytes in the column and are
+    returned unchanged until ``move_fgtida_files_to_disk`` rewrites them.
+    Equality lookups keep working because identical bytes have the same
+    reference.
+    """
+
+    def from_db_value(self, value, expression, connection):
+        if value is None:
+            return value
+        raw = bytes(value)
+        if is_reference(raw):
+            return read(raw[len(MARKER):].decode('ascii'))
+        return value
+
+    def get_prep_value(self, value):
+        value = super().get_prep_value(value)
+        if value is None:
+            return value
+        raw = bytes(value)
+        if not raw or is_reference(raw):
+            return raw
+        return MARKER + put(raw).encode('ascii')

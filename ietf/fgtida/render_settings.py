@@ -35,3 +35,7 @@ def apply_render_settings(config):
         'TIMEOUT': 300,
         'OPTIONS': {'connect_timeout': 1, 'timeout': 2},
     } for alias in config['CACHES']}
+    # render_start.py runs the submission worker beside the website.
+    config['FGTIDA_BACKGROUND_SUBMISSIONS'] = os.environ.get('FGTIDA_BACKGROUND_SUBMISSIONS', 'true').lower() == 'true'
+    # Render's proxy appends the client address to X-Forwarded-For.
+    config['FGTIDA_CLIENT_IP_FROM_FORWARDED_FOR'] = True

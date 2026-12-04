@@ -3,6 +3,7 @@
 {% load analytical %}
 {% load ietf_filters static %}
 {% load origin %}
+{% load fgtida %}
 {% origin %}
 {% load django_bootstrap5 %}
 {% load django_vite %}
@@ -16,11 +17,10 @@
         </title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         {% if otel.traceparent %}<meta name="traceparent" content="{{ otel.traceparent }}">{% endif %}
-        <link href="{{ settings.STATIC_IETF_ORG }}/fonts/inter/import.css" rel="stylesheet">
-        <link href="{{ settings.STATIC_IETF_ORG }}/fonts/noto-sans-mono/import.css" rel="stylesheet">
+        <link href="{% versioned_static 'fonts/fonts.css' %}" rel="stylesheet">
         <link rel="stylesheet" href="{% static 'ietf/css/ietf.css' %}">
         <link rel="stylesheet" href="{% static 'ietf/css/select2.css' %}">
-        <link rel="stylesheet" href="{% static 'css/fgtida.css' %}?v=20261204-photos">
+        <link rel="stylesheet" href="{% versioned_static 'css/fgtida.css' %}">
         {# load this in the head, to prevent flickering #}
         <script src="{% static 'ietf/js/theme.js' %}"></script>
         <style>
@@ -124,7 +124,7 @@
         {% block js %}
         {% endblock %}
         <script src="{% static 'ietf/js/select2.js' %}"></script>
-        <script src="{% static 'js/fgtida-layout.js' %}?v=20261127-6"></script>
+        <script src="{% versioned_static 'js/fgtida-layout.js' %}"></script>
 
       {% analytical_body_bottom %}
     </body>

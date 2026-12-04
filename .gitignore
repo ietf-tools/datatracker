@@ -63,3 +63,4 @@ tmp/
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+/fgtida-blobs/

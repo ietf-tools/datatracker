@@ -12,6 +12,7 @@ from . import training
 from . import liaisons
 from . import github_working
 from . import photos
+from . import submission_jobs
 
 app_name = 'fgtida'
 urlpatterns = [
@@ -47,6 +48,7 @@ urlpatterns = [
     path('accounts/security/', accounts.security, name='security'),
     path('admin-tools/database-access/', views.database_access, name='database-access'),
     path('submit/', contributions.submit, name='submit'),
+    path('submit/status/<int:pk>/', submission_jobs.status, name='submission-job'),
     path('submit/<int:pk>/', contributions.detail, name='contribution'),
     path('submit/<int:pk>/revision/', contributions.revise, name='contribution-revise'),
     path('submit/<int:pk>/original/<str:rev>/', contributions.revision_original, name='contribution-original'),

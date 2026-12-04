@@ -1,0 +1,39 @@
+name: Upstream Datatracker review
+# FG-TIDA is a fork of the IETF Datatracker. Once a month, open an issue
+# listing the upstream releases published since the previous check, so their
+# security fixes are reviewed and merged (see deploy/UPSTREAM-MERGES.md).
+on:
+  schedule:
+    - cron: '17 6 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  list-upstream-releases:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List upstream releases from the last 32 days
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          since=$(date -u -d '32 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh api --paginate 'repos/ietf-tools/datatracker/releases?per_page=50' \
+            --jq ".[] | select(.published_at >= \"$since\") | \"- [\(.tag_name)](\(.html_url)) \(.published_at[0:10])\(if ((.body // \"\") | test(\"(?i)security|CVE\")) then \" **security**\" else \"\" end)\"" > releases.md
+          if [ ! -s releases.md ]; then
+            echo "No upstream releases since $since."
+            exit 0
+          fi
+          title="Review upstream Datatracker releases ($(date -u +%Y-%m))"
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq 'length' | grep -qv '^0$'; then
+            echo "Issue already open."
+            exit 0
+          fi
+          {
+            echo "Upstream IETF Datatracker releases published since $since:"
+            echo
+            cat releases.md
+            echo
+            echo "Review the release notes, merge security fixes that affect FG-TIDA, run the FG-TIDA tests and record the merged release in deploy/UPSTREAM-MERGES.md."
+          } > body.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md

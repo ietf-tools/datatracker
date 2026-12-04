@@ -120,6 +120,10 @@ overwritten). To clean one, upload it again as a new revision.
 | `FGTIDA_PROCESSING_WAIT_SECONDS` | `25` | Wait for a slot before "server busy". |
 | `FGTIDA_PROCESSING_LOCK_DIR` | `/tmp/fgtida-processing` | Lock files shared by all workers. |
 | `FGTIDA_BLOB_DIR` | `$FGTIDA_DATA_DIR/blobs` | Disk file store (must be on the persistent disk, outside media/static). |
+| `FGTIDA_BACKGROUND_SUBMISSIONS` | `true` on Render | Check submissions in the background worker. |
+| `FGTIDA_RATE_LIMITS` | `true` in production | Per-address request limits. |
+| `FGTIDA_PUBLIC_PAGE_CACHE_SECONDS` | `60` in production | Cache public list pages for visitors. |
+| `FGTIDA_PUBLIC_EMAILS` | (none) | Addresses never masked, besides the Secretariat. |
 
 ## Tests
 
@@ -127,3 +131,102 @@ overwritten). To clean one, upload it again as a new revision.
 legacy rows, Office link removal) and the updated
 `ietf.fgtida.test_admin_contributions` (administrator uploads scanned, held when
 the scanner is down, former exemptions rescanned and blocked on detection).
+
+---
+
+# Second round (December 2026)
+
+## Security
+
+- **Request limits on every host** (`ietf/fgtida/ratelimit.py`). Render has
+  no nginx in front of Django, so limits are now applied by the application,
+  shared across workers through Memcached: 10 sign-in attempts and 5 password
+  reset / account creation requests per address per 15 minutes, 30 submission
+  POSTs per 15 minutes, 60 searches per minute and 600 requests per minute
+  overall (static files, photos and health checks excluded). Over the limit:
+  HTTP 429 with `Retry-After`. On Render the client address is the last
+  `X-Forwarded-For` entry, which Render's proxy adds. Settings:
+  `FGTIDA_RATE_LIMITS` (on in production).
+- **E-mail addresses masked for the public** (`email_masking.py`). Visitors
+  who are not signed in see `s•••@example.org` in document metadata, liaison
+  pages, previews and extracted text; `mailto:` links to them are disabled.
+  Signed-in members see full addresses. The Secretariat address and any in
+  `FGTIDA_PUBLIC_EMAILS` stay visible. Downloadable original files are not
+  changed.
+- **Private originals cleaned on download**: contribution originals, revision
+  originals, Word/ZIP alternatives and documents archived before the first
+  round now have external Office links removed when they are downloaded. The
+  archived bytes are unchanged.
+- **Upstream security merges**: `.github/workflows/upstream-review.yml` opens
+  a monthly issue listing new IETF Datatracker releases (security ones
+  marked); the procedure is in `UPSTREAM-MERGES.md`. Dependabot no longer
+  requests reviews from an upstream IETF developer.
+
+## Performance
+
+- **Submissions in the background** (`submission_jobs.py`). On Render the
+  submit form now only checks its fields, stores the request and returns at
+  once. A low-priority worker (`process_fgtida_submissions --loop`, started
+  by `render_start.py`) fetches, scans, converts and archives the source with
+  exactly the same checks as before. The visitor sees a status page that
+  refreshes until the contribution is created, or lists the problems with a
+  pre-filled form to correct them. The submission deadline is judged at the
+  time the submission was received. Interrupted jobs are retried once.
+  `FGTIDA_BACKGROUND_SUBMISSIONS=false` restores in-request processing.
+- **All remaining large files on disk**: contribution originals and source
+  ZIPs, GitHub working copies, release archives and working PDFs now use
+  `DiskBinaryField` (the column holds a short checksum reference; code sees
+  the bytes as before). `move_fgtida_files_to_disk --apply` also moves the
+  existing rows.
+- **Caching**: the FG-TIDA group tree is cached and cleared when a group
+  changes. Public list pages (home, documents, meetings, liaison statements,
+  photos) are cached for 60 seconds for visitors who are not signed in
+  (`FGTIDA_PUBLIC_PAGE_CACHE_SECONDS`; never for members).
+- **Static files**: CSS and JavaScript links carry a content hash
+  (`{% versioned_static %}`), so browsers reload a file exactly when it
+  changes; no more hand-edited `?v=` numbers.
+
+## Design
+
+- Home page dashboard: next (or latest) meeting with submission deadline,
+  registration and agenda; latest documents; liaison statements awaiting a
+  reply and the latest received or sent.
+- Dedicated liaison statement page: sender, recipients, date, reply deadline
+  with days left, reference, reply threading (**In reply to** / **Replies**),
+  contacts, files with package contents and the PDF reading copy. Liaison
+  references and threads can be edited in the document admin form.
+- The Meetings menu names the meeting its Agenda/Participants/Floor plan
+  shortcuts open.
+- Dashes in page text are no longer rewritten in the browser.
+- Inter and Noto Sans Mono are served from this site (SIL OFL licence files in
+  `ietf/static/fonts/`); the CSP no longer allows static.ietf.org.
+- "Submit NWI (New Work Item)" spacing.
+- Data: migration `0058` marks the interregnum preparation meetings as
+  Virtual (per their minutes) when no location was entered. The liaison list
+  and pages show the sender's reference (for example FGEAI-LS004) rather than
+  the internal identifier, so the `gf-eai-ls001` typo is no longer shown.
+
+## Not changed in code (hosting decisions)
+
+- **Zero-downtime deploys / a second instance** and a **separate worker
+  service** need all files in shared object storage (for example Cloudflare
+  R2 or S3): a Render persistent disk belongs to one service and causes a
+  short interruption on each deploy. The native document archive
+  (`/data/documents`, `/data/proceedings`) still lives on that disk.
+- **CDN**: photo, static and font URLs are now content-addressed and safe to
+  cache; putting Cloudflare (or similar) in front of the domain needs only
+  DNS and proxy settings, plus `FGTIDA_CLIENT_IP_FROM_FORWARDED_FOR`
+  adjusted to the CDN's client-address header.
+
+## Deploying the second round
+
+Migrations `0057` (submission jobs, liaison references and threads, disk
+fields) and `0058` (preparation meeting locations) run with the deploy. Then:
+
+```bash
+python ietf/manage.py move_fgtida_files_to_disk --skip-checks           # report
+python ietf/manage.py move_fgtida_files_to_disk --apply --skip-checks   # move
+```
+
+Check after deploying that the Render logs show the submission worker
+running (`process_fgtida_submissions`) and submit one test contribution.

@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load static %}
+{% extends 'base.html' %}{% load static fgtida %}
 {% block title %}Liaison Statements | FG-TIDA Datatracker{% endblock %}
 {% block content %}
 <header class="fg-page-header mb-4">
@@ -63,7 +63,7 @@
         {% if statement.deadline %}<li class="list-inline-item {% if statement.days_left >= 0 %}fg-deadline-open{% else %}text-body-secondary{% endif %}"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Reply by <time datetime="{{ statement.deadline|date:'Y-m-d' }}">{{ statement.deadline|date:'j F Y' }}</time>{% if statement.days_left >= 0 %} ({{ statement.days_left }} day{{ statement.days_left|pluralize }} left){% else %} (closed){% endif %}</li>{% endif %}
         {% if statement.meeting %}<li class="list-inline-item"><i class="bi bi-people" aria-hidden="true"></i> <a href="{% url 'fgtida:meeting' statement.meeting.number %}">{{ statement.meeting.display_title }}</a></li>{% endif %}
         {% if statement.file_kind %}<li class="list-inline-item text-body-secondary"><i class="bi {% if statement.file_kind == 'ZIP package' %}bi-file-earmark-zip{% elif statement.file_kind == 'PDF' %}bi-file-earmark-pdf{% else %}bi-file-earmark-word{% endif %}" aria-hidden="true"></i> {{ statement.file_kind }}</li>{% endif %}
-        <li class="list-inline-item text-body-secondary font-monospace small">{{ statement.document.name }}</li>
+        <li class="list-inline-item text-body-secondary font-monospace small">{{ statement.reference|default:statement.document.name }}</li>
       </ul>
     </div>
   </li>
@@ -73,4 +73,4 @@
 </ol>
 {% if page.has_other_pages %}<nav aria-label="Liaison pages" class="d-flex gap-3 align-items-center">{% if previous_url %}<a class="btn btn-sm btn-outline-primary" href="{{ previous_url }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if next_url %}<a class="btn btn-sm btn-outline-primary" href="{{ next_url }}">Next</a>{% endif %}</nav>{% endif %}
 {% endblock %}
-{% block js %}<script src="{% static 'js/fgtida-liaisons.js' %}?v=20261204" defer></script>{% endblock %}
+{% block js %}<script src="{% versioned_static 'js/fgtida-liaisons.js' %}" defer></script>{% endblock %}

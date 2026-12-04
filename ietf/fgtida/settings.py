@@ -30,3 +30,8 @@ FGTIDA_QUARANTINE_DIR = os.environ.get('FGTIDA_QUARANTINE_DIR',
     os.path.join(os.environ.get('FGTIDA_DATA_DIR', '/tmp/fgtida-private'), 'quarantine'))
 DEFAULT_FROM_EMAIL = os.environ.get('FGTIDA_FROM_EMAIL', 'FG-TIDA Secretariat <tsbfgtida@itu.int>')
 SECRETARIAT_SUPPORT_EMAIL = 'tsbfgtida@itu.int'
+
+# Public submissions are checked by the submission worker when enabled
+# (the Render profile enables it and starts the worker; see submission_jobs.py).
+FGTIDA_BACKGROUND_SUBMISSIONS = os.environ.get('FGTIDA_BACKGROUND_SUBMISSIONS', 'false').lower() == 'true'
+FGTIDA_PUBLIC_EMAILS = [address.strip() for address in os.environ.get('FGTIDA_PUBLIC_EMAILS', '').split(',') if address.strip()]

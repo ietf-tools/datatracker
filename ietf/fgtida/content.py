@@ -36,4 +36,5 @@ def public_content(request):
     from django.utils.functional import SimpleLazyObject
     return {'platform_content': get_content(request),
         'incubation_name': SimpleLazyObject(get_incubation_name),
+        'menu_meeting': SimpleLazyObject(core.current_meeting),
         'navigation_groups': SimpleLazyObject(lambda: core.groups().filter(type_id='wg').exclude(state_id='conclude').order_by('tida_configuration__number', 'name'))}

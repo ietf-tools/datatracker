@@ -589,6 +589,10 @@ class DocumentForm(forms.ModelForm):
     document_posted_date = forms.DateField(required=False, label='Liaison date', widget=admin.widgets.AdminDateWidget)
     document_deadline = forms.DateField(required=False, label='Liaison response deadline', widget=admin.widgets.AdminDateWidget)
     document_purpose = forms.CharField(required=False, max_length=255, label='Liaison purpose')
+    document_reference = forms.CharField(required=False, max_length=100, label='Liaison reference', help_text='The sender\'s reference, for example SG13-LS273.')
+    document_in_reply_to = forms.ModelChoiceField(required=False, label='In reply to (recorded statement)', queryset=DocumentListing.objects.none())
+    document_reply_to_reference = forms.CharField(required=False, max_length=200, label='In reply to (other reference)',
+        help_text='Use when the answered statement is not in this tracker, for example SG17-TD543/GEN.')
     document_body = forms.CharField(required=False, label='Liaison message', widget=forms.Textarea(attrs={'rows': 4}),
         help_text='Optional public text. Uploaded original files remain attached to this document.')
     document_created = forms.SplitDateTimeField(required=False, label='Document creation date', widget=admin.widgets.AdminSplitDateTime, help_text='Leave blank to use the current date for a new list entry.')
@@ -609,6 +613,11 @@ class DocumentForm(forms.ModelForm):
         self.fields['type'].label = 'Workflow type'
         self.fields['type'].help_text = 'Controls lifecycle states and file storage. Use Public metadata below to change the type readers see.'
         self.fields['document_meeting'].queryset = core.meetings().order_by('-date', '-pk')
+        replies = DocumentListing.objects.filter(document__group__in=core.groups()).select_related('document').order_by('-posted_date', '-pk')
+        if self.instance.pk:
+            replies = replies.exclude(document=self.instance)
+        self.fields['document_in_reply_to'].queryset = replies
+        self.fields['document_in_reply_to'].label_from_instance = lambda listing: f'{listing.reference or listing.document.name}: {listing.document.title[:90]}'
         self.fields['type'].initial = 'tida'
         self.fields['group'].queryset = core.groups()
         self.fields['group'].required = True
@@ -628,7 +637,9 @@ class DocumentForm(forms.ModelForm):
             if listing:
                 for field, value in [('document_direction', listing.direction), ('document_meeting', listing.meeting_id), ('document_source', listing.source), ('document_created', listing.created),
                         ('document_destination', listing.destination), ('document_posted_date', listing.posted_date),
-                        ('document_deadline', listing.deadline), ('document_purpose', listing.purpose), ('document_body', listing.body)]:
+                        ('document_deadline', listing.deadline), ('document_purpose', listing.purpose), ('document_body', listing.body),
+                        ('document_reference', listing.reference), ('document_in_reply_to', listing.in_reply_to_id),
+                        ('document_reply_to_reference', listing.reply_to_reference)]:
                     self.fields[field].initial = value
             self.fields['catalogued'].initial = not self.instance.tags.filter(slug='tida-uncatalogued').exists()
             self.fields['lifecycle_state'].initial = self.instance.states.filter(type_id=type_id).first()
@@ -1038,7 +1049,8 @@ class FgDocumentAdmin(DocumentAdmin):
     form = DocumentForm
     fields = ['name', 'title', 'type', 'group', 'abstract', 'catalogued', 'lifecycle_state',
               'current_version', 'upload', 'version', 'document_direction', 'document_meeting', 'document_source', 'document_created',
-              'document_destination', 'document_posted_date', 'document_deadline', 'document_purpose', 'document_body',
+              'document_destination', 'document_posted_date', 'document_deadline', 'document_purpose', 'document_reference',
+              'document_in_reply_to', 'document_reply_to_reference', 'document_body',
               'meeting_session', 'external_url', 'comment_about_changes']
     list_display = ['name', 'title', 'public_document_type', 'group', 'public_version', 'time']
     search_fields = ['name', 'title', 'abstract']
@@ -1129,7 +1141,8 @@ class FgDocumentAdmin(DocumentAdmin):
                 'source': values.get('document_source', ''),
                 'destination': values.get('document_destination', ''), 'posted_date': values.get('document_posted_date'),
                 'deadline': values.get('document_deadline'), 'purpose': values.get('document_purpose', ''),
-                'body': values.get('document_body', ''),
+                'body': values.get('document_body', ''), 'reference': values.get('document_reference', ''),
+                'in_reply_to': values.get('document_in_reply_to'), 'reply_to_reference': values.get('document_reply_to_reference', ''),
                 'created': values.get('document_created') or (existing.created if existing else timezone.now())})
         else:
             DocumentListing.objects.filter(document=form.instance).delete()

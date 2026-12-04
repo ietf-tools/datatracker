@@ -48,7 +48,10 @@ class ContributionForm(forms.ModelForm):
         fields = ['title', 'group', 'meeting', 'authors', 'affiliations', 'work_item_acronym', 'submission_method',
                   'draft_repository_url', 'source_commit', 'source_folder', 'entry_document']
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, defer_source=False, **kwargs):
+        # defer_source: check the form fields only; the background worker
+        # fetches, scans and converts the source later (submission_jobs.py).
+        self.defer_source = defer_source
         super().__init__(*args, **kwargs)
         from .meeting_submissions import open_meetings, submission_deadline
         self.fields['meeting'].queryset = open_meetings()
@@ -89,7 +92,7 @@ class ContributionForm(forms.ModelForm):
 
     def clean(self):
         values = super().clean()
-        if self.errors:
+        if self.errors or getattr(self, 'defer_source', False):
             return values
         from .submission_sources import prepare_source
         method = values['submission_method']
@@ -106,6 +109,37 @@ class ContributionForm(forms.ModelForm):
         return values
 
 
+def complete_submission(form, user):
+    """Archive a fully validated submission. Returns the contribution, or None with errors added to ``form``."""
+    # Serialize a user's submissions to enforce a bounded pending queue.
+    with transaction.atomic():
+        from .meeting_submissions import lock_open_meeting
+        try:
+            meeting = lock_open_meeting(form.cleaned_data['meeting'])
+            form.cleaned_data['meeting'] = form.instance.meeting = meeting
+        except forms.ValidationError as error:
+            form.add_error('meeting', error)
+            return None
+        from django.contrib.auth import get_user_model
+        get_user_model().objects.select_for_update().get(pk=user.pk)
+        from .contribution_duplicates import candidates
+        matches = candidates(form.cleaned_data['title'], form.cleaned_data['group'], user=user, manifest=form.manifest)
+        if matches:
+            from django.urls import reverse
+            from django.utils.html import format_html
+            first = matches[0]
+            target = reverse('fgtida:contribution', args=[first.pk]) if is_owner(first, user) else reverse('fgtida:document', args=[first.document.name])
+            form.add_error(None, format_html('This appears to update {}. Open <a href="{}">the existing work item</a> and choose Submit a new version, or contact the Secretariat if you do not have revision access. No new record was created.', first.reference, target))
+            return None
+        if Contribution.objects.filter(submitter=user, status='pending').count() >= 20:
+            form.add_error(None, 'You already have 20 contributions awaiting review. Contact the secretariat.')
+            return None
+        item = form.save(commit=False)
+        item.submitter = user
+        record_submission(item, form, user)
+        return item
+
+
 @login_required
 def submit(request):
     if request.method == 'POST' and any(request.POST.get(field) for field in
@@ -115,38 +149,25 @@ def submit(request):
     if request.method == 'POST' and not allow_attempt(f'file-submission:{request.user.pk}', limit=20):
         return HttpResponse('Too many file submissions. Please wait 15 minutes before trying again.', status=429,
                             headers={'Retry-After': '900'})
+    from . import submission_jobs
     selected = core.groups().filter(acronym=request.GET.get('group', ''), acronym__in=['incubation']).first()
-    form = ContributionForm(request.POST or None, request.FILES or None, initial={'group': selected} if selected else None)
+    initial = {'group': selected} if selected else None
+    if request.method == 'GET' and request.GET.get('from_job'):
+        initial = submission_jobs.initial_from_job(request.user, request.GET['from_job']) or initial
+    background = request.method == 'POST' and submission_jobs.enabled()
+    form = ContributionForm(request.POST or None, request.FILES or None, initial=initial, defer_source=background)
     if request.method == 'POST' and form.is_valid():
-        # Serialize a user's submissions to enforce a bounded pending queue.
-        with transaction.atomic():
-            from .meeting_submissions import lock_open_meeting
-            try:
-                meeting = lock_open_meeting(form.cleaned_data['meeting'])
-                form.cleaned_data['meeting'] = form.instance.meeting = meeting
-            except forms.ValidationError as error:
-                form.add_error('meeting', error)
-                return render(request, 'fgtida/submit.html', {'form': form, 'submissions': [], 'page': None, 'queryargs': ''})
-            from django.contrib.auth import get_user_model
-            get_user_model().objects.select_for_update().get(pk=request.user.pk)
-            from .contribution_duplicates import candidates
-            matches = candidates(form.cleaned_data['title'], form.cleaned_data['group'], user=request.user, manifest=form.manifest)
-            if matches:
-                from django.urls import reverse
-                from django.utils.html import format_html
-                first = matches[0]
-                target = reverse('fgtida:contribution', args=[first.pk]) if is_owner(first, request.user) else reverse('fgtida:document', args=[first.document.name])
-                form.add_error(None, format_html('This appears to update {}. Open <a href="{}">the existing work item</a> and choose Submit a new version, or contact the Secretariat if you do not have revision access. No new record was created.', first.reference, target))
-                return render(request, 'fgtida/submit.html', {'form': form, 'submissions': owned(request.user).defer('content', 'source_archive'), 'page': None})
-            if Contribution.objects.filter(submitter=request.user, status='pending').count() >= 20:
-                form.add_error(None, 'You already have 20 contributions awaiting review. Contact the secretariat.')
-            else:
-                item = form.save(commit=False)
-                item.submitter = request.user
-                record_submission(item, form, request.user)
-                return redirect('fgtida:contribution', pk=item.pk)
+        if background:
+            # Checks, conversion and archiving run in the submission worker;
+            # this request returns at once instead of waiting for them.
+            job = submission_jobs.queue(request, form)
+            return redirect('fgtida:submission-job', pk=job.pk)
+        item = complete_submission(form, request.user)
+        if item:
+            return redirect('fgtida:contribution', pk=item.pk)
     page = Paginator(owned(request.user).defer('content', 'source_archive'), 25).get_page(request.GET.get('page'))
-    return render(request, 'fgtida/submit.html', {'form': form, 'submissions': page, 'page': page, 'queryargs': ''})
+    return render(request, 'fgtida/submit.html', {'form': form, 'submissions': page, 'page': page, 'queryargs': '',
+        'pending_jobs': submission_jobs.recent(request.user)})
 
 
 @transaction.atomic
@@ -344,8 +365,13 @@ def detail(request, pk, download=False, source=False):
         from django.utils.http import content_disposition_header
         if source and not item.source_archive:
             raise Http404
-        require_clean(bytes(item.source_archive if source else item.content), 'source.zip' if source else item.filename)
-        response = HttpResponse(bytes(item.source_archive if source else item.content), content_type='application/octet-stream')
+        data = bytes(item.source_archive if source else item.content)
+        require_clean(data, 'source.zip' if source else item.filename)
+        # Received Office files keep their bytes in the archive, but external
+        # template/image/file links are removed from the copy handed out.
+        from .office_safety import neutralize
+        data, _ = neutralize(data, 'source.zip' if source else item.filename)
+        response = HttpResponse(data, content_type='application/octet-stream')
         response['Content-Disposition'] = content_disposition_header(True, 'source.zip' if source else item.filename)
         response['X-Content-Type-Options'] = 'nosniff'
         response['Cache-Control'] = 'private, no-store'
@@ -491,7 +517,7 @@ class ContributionRevisionForm(forms.Form):
 
     def clean(self):
         values = super().clean()
-        if self.errors:
+        if self.errors or getattr(self, 'defer_source', False):
             return values
         from .submission_sources import prepare_source
         from .source_packages import package_text
@@ -616,6 +642,8 @@ def revision_original(request, pk, rev):
     original = get_object_or_404(ContributionRevisionOriginal, contribution=item, revision=rev)
     data = original.data
     require_clean(data, original.filename)
+    from .office_safety import neutralize
+    data, _ = neutralize(data, original.filename)
     return FileResponse(io.BytesIO(data), as_attachment=True, filename='submitted-source.zip',
         content_type='application/zip', headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store'})
 

@@ -22,6 +22,7 @@ from django.utils.formats import date_format
 from django.views.decorators.http import require_safe
 
 from . import core
+from .page_cache import public_page
 from .models import MeetingPhoto
 
 MAX_UPLOAD_BYTES = 40 * 1024 * 1024
@@ -159,6 +160,7 @@ def published():
 
 
 @require_safe
+@public_page
 def index(request):
     """Photo library: one album card per FG-TIDA meeting with published photos."""
     cover = Prefetch('tida_photos', queryset=MeetingPhoto.objects.filter(published=True).order_by('-is_cover', 'order', 'pk')
@@ -173,6 +175,7 @@ def index(request):
 
 
 @require_safe
+@public_page
 def album(request, num):
     meeting = get_object_or_404(core.meetings(), number=num)
     photos = list(published().filter(meeting=meeting).only(

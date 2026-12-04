@@ -10,6 +10,28 @@
         <p>Official information is available on <a href="{{ platform_content.official_url }}" class="link-primary">www.itu.int/en/ITU-T/focusgroups/tida</a>.</p>
     </div>
     <div class="px-2 px-md-5 pb-4">
+        <div class="row g-3 mb-4 fg-home-dashboard">
+            <section class="col-lg-4" aria-labelledby="home-meeting"><div class="card h-100"><div class="card-body">
+                <h2 class="h5" id="home-meeting"><i class="bi bi-calendar-event" aria-hidden="true"></i> {% if next_meeting_is_past %}Latest meeting{% else %}Next meeting{% endif %}</h2>
+                {% if next_meeting %}<p class="fw-semibold mb-1"><a href="{% url 'fgtida:meeting' next_meeting.number %}">{{ next_meeting.display_title }}</a></p>
+                <p class="text-body-secondary small mb-2">{{ next_meeting.date|date:"j F Y" }}{% if next_meeting.days > 1 %} - {{ next_meeting.end_date|date:"j F Y" }}{% endif %}{% if next_meeting.city %} · {{ next_meeting.city }}{% endif %}</p>
+                {% if submission_deadline %}<p class="small mb-2"><strong>Contributions due:</strong> {{ submission_deadline|date:"j F Y H:i" }} UTC</p>{% endif %}
+                <p class="mb-0 d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'fgtida:meeting' next_meeting.number %}">Agenda</a>{% if not next_meeting_is_past %}<a class="btn btn-sm btn-outline-primary" href="{% url 'fgtida:registration' %}">Register</a>{% if submission_deadline %}<a class="btn btn-sm btn-primary" href="{% url 'fgtida:submit' %}">Submit</a>{% endif %}{% else %}<a class="btn btn-sm btn-outline-primary" href="{% url 'fgtida:photo-album' next_meeting.number %}">Photos</a>{% endif %}</p>
+                {% else %}<p class="mb-0 text-body-secondary">No meeting has been announced yet.</p>{% endif %}
+            </div></div></section>
+            <section class="col-lg-4" aria-labelledby="home-documents"><div class="card h-100"><div class="card-body">
+                <h2 class="h5" id="home-documents"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Latest documents</h2>
+                <ul class="list-unstyled small mb-2">{% for doc in latest_documents %}<li class="mb-2"><a href="{% url 'fgtida:document' doc.name %}">{{ doc.title|truncatechars:90 }}</a><br><span class="text-body-secondary">{{ doc.time|date:"j M Y" }}</span></li>{% empty %}<li class="text-body-secondary">No documents yet.</li>{% endfor %}</ul>
+                <a class="small" href="{% url 'fgtida:documents' %}">All documents</a>
+            </div></div></section>
+            <section class="col-lg-4" aria-labelledby="home-liaisons"><div class="card h-100"><div class="card-body">
+                <h2 class="h5" id="home-liaisons"><i class="bi bi-envelope-paper" aria-hidden="true"></i> Liaison statements</h2>
+                {% if open_liaisons %}<p class="small fw-semibold mb-1">Awaiting a reply</p><ul class="list-unstyled small mb-2">{% for statement in open_liaisons %}<li class="mb-2"><a href="{% url 'fgtida:liaison' statement.pk %}">{{ statement.document.title|truncatechars:80 }}</a><br><span class="fg-deadline-open">Reply by {{ statement.deadline|date:"j F Y" }}</span></li>{% endfor %}</ul>{% endif %}
+                <p class="small fw-semibold mb-1">Latest received or sent</p>
+                <ul class="list-unstyled small mb-2">{% for statement in latest_liaisons %}<li class="mb-2"><a href="{% url 'fgtida:liaison' statement.pk %}">{{ statement.document.title|truncatechars:80 }}</a><br><span class="text-body-secondary">{{ statement.source|default:"-" }} · {{ statement.statement_date|date:"j M Y" }}</span></li>{% empty %}<li class="text-body-secondary">None yet.</li>{% endfor %}</ul>
+                <a class="small" href="{% url 'fgtida:liaisons' %}">All liaison statements</a>
+            </div></div></section>
+        </div>
         <h2>FG-TIDA Document Search</h2>
         {% include 'fgtida/search_form.html' %}
     </div>

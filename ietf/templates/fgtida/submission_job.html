@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Submission status | FG-TIDA{% endblock %}
+{% block pagehead %}{% if refresh %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block content %}
+<h1>Submission status</h1>
+{% if job.status == 'queued' or job.status == 'processing' %}
+<div class="alert alert-info d-flex align-items-center gap-3" role="status">
+  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+  <div>{% if job.status == 'queued' %}Your submission was received{% if position and position > 1 %} and is number {{ position }} in line{% endif %}.{% else %}Your files are being checked and archived.{% endif %}
+  This page updates automatically. You can leave it; your submission continues and appears under <a href="{% url 'fgtida:submit' %}#my-submissions">My submissions</a>.</div>
+</div>
+{% elif job.status == 'failed' %}
+<div class="alert alert-warning" role="alert"><strong>The submission needs changes. Nothing was published.</strong>
+<ul class="mb-0 mt-2">{% for error in job.errors %}<li>{% if error.field %}<strong>{{ error.field }}:</strong> {% endif %}{{ error.html|safe }}</li>{% endfor %}</ul></div>
+<p><a class="btn btn-primary" href="{% url 'fgtida:submit' %}?from_job={{ job.pk }}">Correct and submit again</a> <span class="text-body-secondary small">Your entries are filled in; attach the file again if you used one.</span></p>
+{% endif %}
+<p class="small text-body-secondary">Received {{ job.created|date:"j F Y H:i" }} UTC{% if job.upload_name %} · {{ job.upload_name }}{% endif %}</p>
+{% endblock %}

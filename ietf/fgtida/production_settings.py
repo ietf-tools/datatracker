@@ -133,3 +133,7 @@ CACHES = {alias: {
     'KEY_PREFIX': 'fgtida:' + alias,
 } for alias in ('default', 'agenda', 'proceedings', 'sessions', 'htmlized', 'slowpages', 'celery-results')}
 DJANGO_VITE = {'default': {'manifest_path': str(Path(__file__).resolve().parents[1] / 'static/dist-neue/manifest.json')}}
+
+# Anonymous list pages are cached briefly (see page_cache.py).
+FGTIDA_PUBLIC_PAGE_CACHE_SECONDS = int(os.environ.get('FGTIDA_PUBLIC_PAGE_CACHE_SECONDS', '60'))
+FGTIDA_RATE_LIMITS = os.environ.get('FGTIDA_RATE_LIMITS', 'true').lower() == 'true'

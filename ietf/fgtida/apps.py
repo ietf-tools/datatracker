@@ -18,3 +18,7 @@ class FgTidaConfig(AppConfig):
         from .models import Contribution, compact_contribution_numbers, lock_contribution_numbers
         pre_delete.connect(lock_contribution_numbers, sender=Contribution, dispatch_uid='fgtida-lock-contribution-order')
         post_delete.connect(compact_contribution_numbers, sender=Contribution, dispatch_uid='fgtida-contribution-order')
+        from django.db.models.signals import post_save
+        from .page_cache import clear_groups
+        post_save.connect(clear_groups, sender=Group, dispatch_uid='fgtida-group-cache-save')
+        post_delete.connect(clear_groups, sender=Group, dispatch_uid='fgtida-group-cache-delete')

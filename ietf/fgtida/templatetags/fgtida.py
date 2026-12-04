@@ -313,3 +313,33 @@ def document_download_url(doc):
     if not snapshot_allowed(doc):
         return reverse('fgtida:document', args=[doc.name])
     return reverse('fgtida:download', args=[doc.name, public_version(doc)])
+
+
+_static_versions = {}
+
+
+@register.simple_tag
+def versioned_static(path):
+    """Static URL with a content hash, so browsers fetch a file again exactly when it changes."""
+    import hashlib
+    from django.conf import settings
+    from django.contrib.staticfiles import finders
+    from django.contrib.staticfiles.storage import staticfiles_storage
+    from django.templatetags.static import static
+    version = None if settings.DEBUG else _static_versions.get(path)
+    if version is None:
+        location = None
+        try:
+            candidate = staticfiles_storage.path(path)
+            import os
+            location = candidate if os.path.isfile(candidate) else None
+        except (NotImplementedError, ValueError, OSError):
+            location = None
+        location = location or finders.find(path)
+        if location:
+            with open(location, 'rb') as source:
+                version = hashlib.file_digest(source, 'sha256').hexdigest()[:12]
+        else:
+            version = 'missing'
+        _static_versions[path] = version
+    return f'{static(path)}?v={version}'

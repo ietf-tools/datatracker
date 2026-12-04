@@ -1,4 +1,5 @@
 from datetime import timedelta
+import io
 from pathlib import Path
 from difflib import unified_diff
 from urllib.parse import urlencode
@@ -15,6 +16,7 @@ from ietf.meeting.models import Session, SchedTimeSessAssignment, ImportantDate,
 from ietf.group.models import Role
 from ietf.person.models import Person
 from . import core
+from .page_cache import public_page
 from . import workflow
 from .models import Contribution, PublicDocumentType
 
@@ -38,10 +40,21 @@ def floor_plan(request, num, pk):
     return response
 
 
+@public_page
 def home(request):
     from .document_types import search_type_choices
+    from .liaisons import public_listings
+    from .meeting_submissions import submissions_open, submission_deadline
+    today = timezone.localdate()
+    meeting = core.current_meeting()
+    deadline = submission_deadline(meeting) if meeting and submissions_open(meeting) else None
     return render(request, 'fgtida/home.html', {'types': search_type_choices().items(), 'meetings': core.meetings().order_by('-date'),
-        'groups': core.groups().exclude(acronym='tida'), 'categories': core.categories()})
+        'groups': core.groups().exclude(acronym='tida'), 'categories': core.categories(),
+        'next_meeting': meeting, 'next_meeting_is_past': bool(meeting and meeting.date + timedelta(days=max(meeting.days, 1) - 1) < today),
+        'submission_deadline': deadline,
+        'latest_documents': core.documents().exclude(tida_listing__isnull=False).select_related('type').order_by('-time')[:5],
+        'open_liaisons': public_listings().filter(deadline__gte=today).order_by('deadline')[:3],
+        'latest_liaisons': public_listings().order_by('-statement_date', '-pk')[:3]})
 
 
 def participants(request, num):
@@ -68,6 +81,7 @@ contribution_numbers = Prefetch('contribution_set',
     ).select_related('meeting').order_by('pk'), to_attr='numbered_contributions')
 
 
+@public_page
 def search(request, acronym=None, incubation=False, category_slug=None):
     query = (request.GET.get('name') or request.GET.get('q') or '').strip()[:200]
     docs = core.documents().select_related('group', 'group__tida_configuration', 'type', 'tida_listing', 'tida_listing__meeting',
@@ -326,7 +340,16 @@ def download(request, name, rev):
     except BaseException:
         source.close()
         raise
-    response = FileResponse(source, as_attachment=True, filename=f'{doc.name}-{public_version(doc,rev)}{file.suffix}')
+    filename = f'{doc.name}-{public_version(doc,rev)}{file.suffix}'
+    from .office_safety import OFFICE_SUFFIXES, neutralize
+    if file.suffix.lower() in {*OFFICE_SUFFIXES, '.zip'}:
+        # Revisions archived before external Office links were removed at
+        # upload are cleaned as they are downloaded; the archive is unchanged.
+        with source:
+            data, _ = neutralize(source.read(), file.name)
+        response = FileResponse(io.BytesIO(data), as_attachment=True, filename=filename)
+    else:
+        response = FileResponse(source, as_attachment=True, filename=filename)
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'no-store'
     response['Content-Security-Policy'] = "default-src 'none'; sandbox"
@@ -382,6 +405,7 @@ def group(request, acronym, section='about'):
     return render(request, 'fgtida/group.html', context)
 
 
+@public_page
 def meetings(request, scope='upcoming', acronym=None):
     records = core.meetings().select_related('category').annotate(end=Cast(
         F('date') + (F('days') - 1) * Value(timedelta(days=1)), output_field=DateField()))
@@ -433,10 +457,7 @@ def important_dates(request):
 
 
 def current_agenda(request, section='agenda'):
-    today = timezone.localdate()
-    recent = core.meetings().filter(date__lte=today).order_by('-date').first()
-    selected = recent if recent and recent.date + timedelta(days=max(recent.days, 1)-1) >= today else core.meetings().filter(date__gte=today).order_by('date').first()
-    selected = selected or recent
+    selected = core.current_meeting()
     if not selected:
         return render(request, 'fgtida/account_form.html', {'title': 'Meeting agenda', 'message': 'No meetings have been announced yet.'})
     if section == 'participants':

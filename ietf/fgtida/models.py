@@ -5,7 +5,7 @@ from django.core.validators import MinValueValidator, URLValidator
 from django.db import models, router, transaction
 from django.utils import timezone
 
-from .blobstore import DiskBackedContent
+from .blobstore import DiskBackedContent, DiskBinaryField
 
 
 class RecoveryQuestions(models.Model):
@@ -127,14 +127,14 @@ class Contribution(models.Model):
     source_commit = models.CharField(max_length=40, blank=True)
     source_folder = models.CharField(max_length=255, blank=True)
     entry_document = models.CharField(max_length=255, blank=True)
-    source_archive = models.BinaryField(default=bytes, editable=False)
+    source_archive = DiskBinaryField(default=bytes, editable=False)
     source_manifest = models.JSONField(default=dict, editable=False)
     conversion_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
     conversion_verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name='verified_conversions', editable=False)
     work_item_acronym = models.SlugField(max_length=48, blank=True)
     filename = models.CharField(max_length=255)
-    content = models.BinaryField(editable=False)
+    content = DiskBinaryField(editable=False)
     created = models.DateTimeField(auto_now_add=True, db_index=True)
     status = models.CharField(max_length=16, default='pending', db_index=True,
         choices=[('pending', 'Awaiting review'), ('accepted', 'Accepted'), ('rejected', 'Rejected'), ('catalogued', 'Imported from GitHub')])
@@ -200,6 +200,35 @@ def lock_contribution_numbers(sender, instance, using, **kwargs):
         ContributionSequence.lock(instance.number_prefix, using)
     OutgoingMail.objects.using(using).filter(contribution=instance, sent__isnull=True).update(
         expires=timezone.now(), last_error='Work item removed; notification cancelled.')
+
+
+class SubmissionJob(models.Model):
+    """A public submission accepted for background checking and archiving.
+
+    Scanning, conversion and archiving run in the submission worker, so the
+    web request returns immediately. The submitted form values and file are
+    kept until the job finishes; the result links to the new contribution or
+    lists the problems found.
+    """
+    STATUS = [('queued', 'Waiting'), ('processing', 'Checking'), ('done', 'Submitted'), ('failed', 'Needs changes')]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='fgtida_submission_jobs')
+    status = models.CharField(max_length=12, choices=STATUS, default='queued', db_index=True)
+    created = models.DateTimeField(auto_now_add=True)
+    started = models.DateTimeField(null=True, blank=True)
+    finished = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    form_data = models.JSONField(default=dict)
+    upload_name = models.CharField(max_length=255, blank=True)
+    upload = DiskBinaryField(default=bytes, editable=False)
+    contribution = models.ForeignKey(Contribution, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    errors = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ['created', 'pk']
+        indexes = [models.Index(fields=['status', 'created'], name='fgtida_submission_job_queue')]
+
+    def __str__(self):
+        return f'Submission {self.pk} ({self.get_status_display()})'
 
 
 class ContributionRecipient(models.Model):
@@ -397,7 +426,7 @@ class GitHubWorkingCopy(models.Model):
     """Latest checked public source; immutable document archives stay separate."""
     document = models.OneToOneField('doc.Document', on_delete=models.CASCADE, related_name='github_working_copy')
     source = models.OneToOneField(GitHubSource, on_delete=models.CASCADE, related_name='working_copy')
-    data = models.BinaryField(editable=False)
+    data = DiskBinaryField(editable=False)
     filename = models.CharField(max_length=255)
     title = models.CharField(max_length=255)
     declared_version = models.CharField(max_length=32, blank=True)
@@ -412,7 +441,7 @@ class WorkItem(models.Model):
     short_name = models.SlugField(max_length=48)
     sync_mode = models.CharField(max_length=16, default='automatic', choices=GitHubSource._meta.get_field('sync_mode').choices)
     working_sha = models.CharField(max_length=40, blank=True)
-    working_pdf = models.BinaryField(blank=True, default=bytes, editable=False)
+    working_pdf = DiskBinaryField(blank=True, default=bytes, editable=False)
     working_manifest = models.JSONField(default=dict, blank=True)
     working_checksum = models.CharField(max_length=64, blank=True)
     working_updated = models.DateTimeField(null=True, blank=True)
@@ -429,7 +458,7 @@ class WorkItemRelease(models.Model):
     commit_sha = models.CharField(max_length=40)
     checksum = models.CharField(max_length=64)
     manifest = models.JSONField()
-    source_archive = models.BinaryField(editable=False)
+    source_archive = DiskBinaryField(editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -518,6 +547,11 @@ class DocumentListing(models.Model):
     deadline = models.DateField(null=True, blank=True)
     purpose = models.CharField(max_length=255, blank=True)
     body = models.TextField(blank=True, help_text='Optional public liaison message. The original document and attachments remain on its document page.')
+    reference = models.CharField(max_length=100, blank=True, help_text='The sender\'s reference, for example SG13-LS273.')
+    in_reply_to = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='replies',
+        help_text='The liaison statement this one answers, when it is recorded in this tracker.')
+    reply_to_reference = models.CharField(max_length=200, blank=True,
+        help_text='Reference of the statement or document answered, when it is not in this tracker (for example SG17-TD543/GEN).')
 
 
 class DocumentFormatManager(models.Manager):

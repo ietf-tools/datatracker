@@ -1,9 +1,14 @@
 """Meeting submission windows are evaluated at submission time, without cron."""
+from contextvars import ContextVar
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from . import core
+
+# A queued submission is judged against the deadline at the time it was
+# received, not the moment the background worker reaches it.
+received_at = ContextVar('fgtida_submission_received_at', default=None)
 
 
 def meeting_bounds(meeting):
@@ -25,7 +30,7 @@ def submission_deadline(meeting, window=None):
 def submissions_open(meeting, now=None, window=None):
     if not meeting.date:
         return False
-    now = now or timezone.now()
+    now = now or received_at.get() or timezone.now()
     window = window or getattr(meeting, 'submission_window', None)
     return meeting.type_id == 'tida' and (not window or window.accepting_submissions) and now < submission_deadline(meeting, window)
 

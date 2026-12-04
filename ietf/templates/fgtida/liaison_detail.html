@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}{{ document.title }} | Liaison Statements | FG-TIDA{% endblock %}
+{% block content %}
+<nav aria-label="Breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a href="{% url 'fgtida:liaisons' %}">Liaison Statements</a></li><li class="breadcrumb-item active" aria-current="page">{{ listing.reference|default:document.name }}</li></ol></nav>
+<header class="fg-page-header mb-4">
+  <p class="mb-2"><span class="badge {% if listing.direction == 'output' %}text-bg-success{% else %}text-bg-primary{% endif %}">{% if listing.direction == 'output' %}Outgoing{% else %}Incoming{% endif %} liaison statement</span>
+  {% if listing.purpose %} <span class="badge {% if 'action' in listing.purpose|lower %}text-bg-warning{% else %}text-bg-light border{% endif %}">{{ listing.purpose }}</span>{% endif %}</p>
+  <h1 class="h2">{{ document.title }}</h1>
+</header>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <table class="table fg-liaison-metadata">
+      <tbody>
+        <tr><th scope="row">From</th><td>{{ listing.source|default:"-" }}</td></tr>
+        <tr><th scope="row">To</th><td>{{ listing.destination|default:"-" }}</td></tr>
+        <tr><th scope="row">Date</th><td><time datetime="{{ listing.statement_date|date:'Y-m-d' }}">{{ listing.statement_date|date:'j F Y' }}</time></td></tr>
+        {% if listing.deadline %}<tr><th scope="row">Reply by</th><td><time datetime="{{ listing.deadline|date:'Y-m-d' }}">{{ listing.deadline|date:'Y-m-d' }}</time> {% if days_left >= 0 %}<span class="fg-deadline-open">({{ days_left }} day{{ days_left|pluralize }} left)</span>{% else %}<span class="text-body-secondary">(closed)</span>{% endif %}</td></tr>{% endif %}
+        {% if listing.reference %}<tr><th scope="row">Reference</th><td>{{ listing.reference }}</td></tr>{% endif %}
+        {% if in_reply_to_public or listing.reply_to_reference %}<tr><th scope="row">In reply to</th><td>{% if in_reply_to_public %}<a href="{% url 'fgtida:liaison' in_reply_to_public.pk %}">{{ in_reply_to_public.reference|default:in_reply_to_public.document.name }}: {{ in_reply_to_public.document.title }}</a>{% else %}{{ listing.reply_to_reference }}{% endif %}</td></tr>{% endif %}
+        {% if listing.meeting %}<tr><th scope="row">Meeting</th><td><a href="{% url 'fgtida:meeting' listing.meeting.number %}">{{ listing.meeting.display_title }}</a></td></tr>{% endif %}
+        {% if contacts %}<tr><th scope="row">Contacts</th><td>{{ contacts|join:", " }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+    {% if listing.body or document.abstract %}<section class="mb-4"><h2 class="h5">Summary</h2><p>{{ listing.body|default:document.abstract|linebreaksbr }}</p></section>{% endif %}
+    {% if replies %}<section class="mb-4"><h2 class="h5">Replies</h2><ul>{% for reply in replies %}<li><a href="{% url 'fgtida:liaison' reply.pk %}">{{ reply.document.title }}</a> <span class="text-body-secondary small">{{ reply.statement_date|date:'j F Y' }}</span></li>{% endfor %}</ul></section>{% endif %}
+  </div>
+  <aside class="col-lg-4">
+    <div class="card"><div class="card-body">
+      <h2 class="h5">Files</h2>
+      {% if document.uploaded_filename %}<p class="mb-2"><a class="btn btn-primary" href="{% url 'fgtida:download' document.name version %}"><i class="bi bi-download" aria-hidden="true"></i> Download statement ({{ file_kind }})</a></p>{% endif %}
+      {% for alternative in formats %}<p class="mb-2"><a class="btn btn-outline-primary btn-sm" href="{% url 'fgtida:document-format' alternative.pk %}"><i class="bi bi-file-earmark-{% if alternative.kind == 'pdf' %}pdf{% elif alternative.kind == 'docx' %}word{% else %}zip{% endif %}" aria-hidden="true"></i> {% if alternative.kind == 'pdf' %}PDF reading copy{% else %}{{ alternative.get_kind_display }}{% endif %}</a></p>{% endfor %}
+      {% if package_files|length > 1 %}<p class="small text-body-secondary mb-1">The package contains:</p><ul class="small mb-2">{% for name in package_files %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+      {% if links_removed %}<p class="small text-body-secondary mb-2"><i class="bi bi-shield-check" aria-hidden="true"></i> Links to outside templates or files were removed from the published copy.</p>{% endif %}
+      <p class="small mb-0"><a href="{% url 'fgtida:document' document.name %}">Full document record, text and history</a></p>
+    </div></div>
+  </aside>
+</div>
+{% endblock %}

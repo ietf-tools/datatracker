@@ -20,7 +20,7 @@ from ietf.fgtida.models import (ContributionRevisionOriginal, DocumentFormat, Se
 
 
 class Command(BaseCommand):
-    help = 'Move session/training attachments, Word/PDF alternatives and revision originals from PostgreSQL to the disk file store.'
+    help = 'Move attachments, alternatives, contribution files, GitHub copies and release archives from PostgreSQL to the disk file store.'
 
     def add_arguments(self, parser):
         parser.add_argument('--apply', action='store_true', help='Move the files. Without it, only report.')
@@ -81,6 +81,36 @@ class Command(BaseCommand):
                     model.objects.filter(pk=record.pk).update(content=b'', sha256=digest)
                 moved += 1
                 total_bytes += len(content)
+                self.stdout.write(f'Moved {label}')
+        # Fields declared as DiskBinaryField: rows written before the change
+        # still hold bytes in the column; rewriting them stores a reference.
+        from django.db import connection
+        from ietf.fgtida.models import Contribution, GitHubWorkingCopy, SubmissionJob, WorkItem, WorkItemRelease
+        marker = blobstore.MARKER
+        for model, field in ((Contribution, 'content'), (Contribution, 'source_archive'), (GitHubWorkingCopy, 'data'),
+                             (WorkItem, 'working_pdf'), (WorkItemRelease, 'source_archive'), (SubmissionJob, 'upload')):
+            column = model._meta.get_field(field).column
+            table = model._meta.db_table
+            with connection.cursor() as cursor:
+                cursor.execute(f'SELECT id, length({column}) FROM {table} WHERE length({column}) > 0 '
+                               f'AND substring({column} from 1 for %s) <> %s ORDER BY id', [len(marker), marker])
+                rows = cursor.fetchall()
+            for pk, size in rows:
+                label = f'{model._meta.verbose_name} {pk} {field} ({size} bytes)'
+                if not apply:
+                    self.stdout.write(f'Would move {label}')
+                    moved += 1
+                    total_bytes += size
+                    continue
+                with transaction.atomic():
+                    record = model.objects.select_for_update().only('pk', field).get(pk=pk)
+                    value = bytes(getattr(record, field))
+                    digest = hashlib.sha256(value).hexdigest()
+                    model.objects.filter(pk=pk).update(**{field: value})
+                    if not blobstore.verify(digest) or bytes(getattr(model.objects.only('pk', field).get(pk=pk), field)) != value:
+                        raise RuntimeError(f'Verification failed for {label}; the transaction was rolled back.')
+                moved += 1
+                total_bytes += size
                 self.stdout.write(f'Moved {label}')
         verb = 'Moved' if apply else 'Would move'
         self.stdout.write(self.style.SUCCESS(f'{verb} {moved} record(s), {total_bytes / 1048576:.1f} MB; {skipped} skipped; {failed} failed.'))

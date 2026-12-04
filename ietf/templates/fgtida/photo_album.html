@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static %}
+{% extends "base.html" %}{% load static fgtida %}
 {% block title %}Photos - {{ meeting.display_title }} | FG-TIDA{% endblock %}
 {% block content %}
 <nav aria-label="Breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a href="{% url 'fgtida:photo-library' %}">Photo library</a></li><li class="breadcrumb-item active" aria-current="page">{{ meeting.display_title }}</li></ol></nav>
@@ -49,4 +49,4 @@
 {% endif %}
 <p class="small text-body-secondary mt-4">To request the removal of a photo in which you appear, contact the <a href="mailto:{{ platform_content.secretariat_email }}">FG-TIDA Secretariat</a>.</p>
 {% endblock %}
-{% block js %}<script src="{% static 'js/fgtida-gallery.js' %}?v=20261204" defer></script>{% endblock %}
+{% block js %}<script src="{% versioned_static 'js/fgtida-gallery.js' %}" defer></script>{% endblock %}

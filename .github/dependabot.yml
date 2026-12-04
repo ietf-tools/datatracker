@@ -17,8 +17,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    reviewers:
-      - "rjsparks"
   - package-ecosystem: "npm"
     directory: "/"
     schedule:

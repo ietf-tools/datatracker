@@ -433,11 +433,13 @@ if DEBUG:
 
 MIDDLEWARE = [
     "ietf.middleware.add_otel_traceparent_header",
+    "ietf.fgtida.ratelimit.RateLimitMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "corsheaders.middleware.CorsMiddleware", # see docs on CORS_REPLACE_HTTPS_REFERER before using it
     "django.middleware.common.CommonMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "ietf.fgtida.email_masking.EmailMaskingMiddleware",
     "django_otp.middleware.OTPMiddleware",
     "ietf.fgtida.mfa.MfaGateMiddleware",
     "ietf.fgtida.security.PublicationBoundaryMiddleware",

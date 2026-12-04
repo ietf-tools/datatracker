@@ -6,6 +6,7 @@ from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from . import core
+from .page_cache import public_page
 from .models import DocumentListing
 
 
@@ -31,6 +32,7 @@ def public_listings():
         statement_date=Coalesce('posted_date', Cast('created', DateField())))
 
 
+@public_page
 def index(request):
     form = LiaisonSearchForm(request.GET)
     records = public_listings()
@@ -92,6 +94,24 @@ def index(request):
 
 
 def detail(request, pk):
-    listing = get_object_or_404(public_listings(), pk=pk)
-    from .views import document
-    return document(request, name=listing.document.name)
+    listing = get_object_or_404(public_listings().select_related('in_reply_to__document'), pk=pk)
+    document = listing.document
+    from .versioning import public_version
+    from .models import DocumentFormat, DocumentVersion
+    version = DocumentVersion.objects.filter(document=document, revision=document.rev).first()
+    metadata = version.source_metadata if version else {}
+    formats = DocumentFormat.objects.filter(document=document, revision=document.rev, is_public=True).order_by('kind')
+    replies = public_listings().filter(in_reply_to=listing).order_by('statement_date', 'pk')
+    attribution = getattr(document, 'tida_attribution', None)
+    today = timezone.localdate()
+    extension = (document.uploaded_filename or '').rsplit('.', 1)[-1].lower() if '.' in (document.uploaded_filename or '') else ''
+    return render(request, 'fgtida/liaison_detail.html', {
+        'listing': listing, 'document': document, 'formats': formats, 'replies': replies,
+        'version': public_version(document) if document.uploaded_filename else '',
+        'file_kind': {'zip': 'ZIP package', 'docx': 'Word document', 'pdf': 'PDF'}.get(extension, extension.upper()),
+        'package_files': metadata.get('package_files', []),
+        'links_removed': bool(metadata.get('external_links_removed')),
+        'contacts': [line for line in (attribution.contacts.splitlines() if attribution else []) if line.strip()],
+        'days_left': (listing.deadline - today).days if listing.deadline else None,
+        'in_reply_to_public': listing.in_reply_to if listing.in_reply_to and core.documents().filter(pk=listing.in_reply_to.document_id).exists() else None,
+    })

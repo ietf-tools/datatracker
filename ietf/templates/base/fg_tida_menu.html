@@ -16,7 +16,7 @@
     <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Documents</a>
     <ul class="dropdown-menu">
         <li><a class="dropdown-item" href="{% url 'fgtida:documents' %}">Search documents</a></li>
-        <li><a class="dropdown-item" href="{% url 'fgtida:submit' %}">Submit NWI(New Work Item)</a></li>
+        <li><a class="dropdown-item" href="{% url 'fgtida:submit' %}">Submit NWI (New Work Item)</a></li>
         <li><a class="dropdown-item" href="{% url 'fgtida:documents' %}?type=tida-template">Templates</a></li>
         <li><a class="dropdown-item" href="{% url 'fgtida:training' %}">Training</a></li>
         <li><a class="dropdown-item" href="{% url 'fgtida:liaisons' %}">Liaison Statements</a></li>
@@ -25,6 +25,7 @@
 <li class="nav-item dropdown">
     <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Meetings</a>
     <ul class="dropdown-menu">
+        {% if menu_meeting %}<li><h6 class="dropdown-header">Meeting of {{ menu_meeting.date|date:"j M Y" }}{% if menu_meeting.city %}, {{ menu_meeting.city }}{% endif %}</h6></li>{% endif %}
         <li><a class="dropdown-item" href="{% url 'fgtida:current-agenda' %}">Agenda</a></li>
         <li><a class="dropdown-item" href="{% url 'fgtida:current-participants' %}">Participants</a></li>
         <li><a class="dropdown-item" href="{% url 'fgtida:current-floor-plan' %}">Floor plan</a></li>
