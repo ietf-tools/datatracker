@@ -34,7 +34,8 @@ class NavigationTests(TestCase):
         for label in ['WGs Charters', 'Request a session', 'Session requests', 'Meeting items', 'Incubation - approval']:
             self.assertNotContains(page, label)
         menu = page.content.decode().split('>Meetings</a>', 1)[1].split('</ul>', 1)[0]
-        self.assertEqual(menu.count('dropdown-divider'), 2)
+        self.assertEqual(menu.count('dropdown-divider'), 3)
+        self.assertIn('>Photo library<', menu)
         self.assertNotIn('>Minutes<', menu)
         self.assertNotIn('>Materials<', menu)
         self.assertNotIn('>Recordings<', menu)

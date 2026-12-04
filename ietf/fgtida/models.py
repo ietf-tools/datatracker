@@ -636,3 +636,49 @@ class MeetingParticipant(models.Model):
     @property
     def display_name(self):
         return self.full_name.strip() or f'{self.first_name} {self.last_name}'.strip()
+
+
+def meeting_photo_path(instance, filename):
+    # Content-addressed names: a changed image always gets a new URL, so
+    # browsers and proxies can cache every rendition indefinitely.
+    return f'meeting-photos/{instance.meeting_id}/{filename}'
+
+
+class MeetingPhoto(models.Model):
+    """A published, re-encoded photo of an FG-TIDA meeting.
+
+    Only Pillow re-encoded JPEG renditions are stored and served. Camera
+    metadata (including any GPS position) is never copied to them.
+    """
+    meeting = models.ForeignKey('meeting.Meeting', on_delete=models.CASCADE, related_name='tida_photos')
+    image = models.ImageField(upload_to=meeting_photo_path, width_field='width', height_field='height', editable=False)
+    thumbnail = models.ImageField(upload_to=meeting_photo_path, editable=False)
+    width = models.PositiveIntegerField(default=0, editable=False)
+    height = models.PositiveIntegerField(default=0, editable=False)
+    original_name = models.CharField(max_length=255, blank=True, editable=False)
+    source_sha256 = models.CharField(max_length=64, blank=True, editable=False, db_index=True,
+        help_text='Checksum of the received original, used to avoid duplicate imports.')
+    image_sha256 = models.CharField(max_length=64, editable=False)
+    perceptual_hash = models.CharField(max_length=64, blank=True, editable=False,
+        help_text='Difference hash used to detect near-identical copies of the same photo.')
+    section = models.CharField(max_length=120, blank=True, help_text='Optional album section, for example “Day 1” or “Networking dinner”.')
+    caption = models.CharField(max_length=300, blank=True)
+    alt_text = models.CharField(max_length=300, blank=True, help_text='Short description for screen readers. Defaults to the caption.')
+    credit = models.CharField(max_length=200, blank=True)
+    taken_at = models.DateTimeField(null=True, blank=True)
+    order = models.PositiveIntegerField(default=0)
+    is_cover = models.BooleanField(default=False, help_text='Use as the album cover on the photo library page.')
+    published = models.BooleanField(default=True, help_text='Unpublish to hide a photo, for example on request of a person shown.')
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'taken_at', 'pk']
+        indexes = [models.Index(fields=['meeting', 'published', 'order'], name='fgtida_photo_album_idx')]
+        constraints = [models.UniqueConstraint(fields=['meeting', 'image_sha256'], name='fgtida_photo_unique_image')]
+
+    def __str__(self):
+        return self.caption or self.original_name or f'Photo {self.pk}'
+
+    @property
+    def description(self):
+        return self.alt_text or self.caption or f'Photo from {self.meeting.display_title}'

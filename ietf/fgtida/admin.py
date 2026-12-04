@@ -1742,6 +1742,10 @@ def can_delete_document_child(request, obj=None):
 
 
 def configure_admin():
+    from .models import MeetingPhoto
+    from .photo_admin import MeetingPhotoAdmin
+    if not admin.site.is_registered(MeetingPhoto):
+        admin.site.register(MeetingPhoto, MeetingPhotoAdmin)
     if not admin.site.is_registered(TrainingCategory):
         admin.site.register(TrainingCategory)
     if not admin.site.is_registered(TrainingVideo):

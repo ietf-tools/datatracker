@@ -1,19 +1,76 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% load static %}
 {% block title %}Liaison Statements | FG-TIDA Datatracker{% endblock %}
 {% block content %}
-<h1>Liaison Statements</h1>
-<p>Browse liaison statements received by and sent from FG-TIDA. Select a title to read its details and materials.</p>
-<form method="get" class="mb-4">
-<label class="visually-hidden" for="{{ form.q.id_for_label }}">Search liaison statements</label><div class="input-group mb-3">{{ form.q }}<button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Search</button></div>
-{{ form.q.errors }}
-<details class="border rounded" {% if request.GET %}open{% endif %}><summary class="p-3 bg-primary-subtle">Additional search criteria</summary><div class="p-3 row g-3">
-{% for field in form %}{% if field.name != 'q' %}<div class="col-md-6"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
-<div class="col-12"><button class="btn btn-primary" type="submit">Search</button> <a class="btn btn-outline-secondary" href="{% url 'fgtida:liaisons' %}">Clear</a></div></div></details>
+<header class="fg-page-header mb-4">
+  <p class="fg-eyebrow">Documents</p>
+  <h1>Liaison Statements</h1>
+  <p class="lead mb-3">Liaison statements received by FG-TIDA from other ITU groups and standards organizations, and those sent by FG-TIDA. Select a title to read the statement and download its original files.</p>
+  <dl class="fg-stat-row">
+    <div><dt>Total</dt><dd>{{ totals.total }}</dd></div>
+    <div><dt>Incoming</dt><dd>{{ totals.inputs }}</dd></div>
+    <div><dt>Outgoing</dt><dd>{{ totals.outputs }}</dd></div>
+    <div class="{% if totals.open_actions %}fg-stat-attention{% endif %}"><dt>Awaiting reply</dt><dd>{{ totals.open_actions }}</dd></div>
+  </dl>
+</header>
+
+<form method="get" class="fg-liaison-toolbar mb-3" role="search">
+  {% if direction %}<input type="hidden" name="direction" value="{{ direction }}">{% endif %}
+  <div class="fg-liaison-search">
+    <label class="visually-hidden" for="{{ form.q.id_for_label }}">Search liaison statements</label>
+    <div class="input-group">{{ form.q }}<button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Search</button></div>
+    {{ form.q.errors }}
+  </div>
+  <div class="fg-liaison-sort">
+    <label class="form-label small mb-1" for="liaison-sort">Sort by</label>
+    <select class="form-select" id="liaison-sort" name="sort" data-fg-autosubmit>{% for value, label in sort_choices %}<option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </div>
+  <details class="fg-liaison-advanced" {% if advanced_open or form.errors %}open{% endif %}>
+    <summary>More filters</summary>
+    <div class="row g-3 pt-2">
+      {% for field in form %}{% if field.name != 'q' and field.name != 'direction' %}<div class="col-sm-6 col-lg-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+      <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Apply filters</button> <a class="btn btn-outline-secondary" href="{% url 'fgtida:liaisons' %}">Clear all</a></div>
+    </div>
+  </details>
 </form>
-{% if perms.doc.add_document %}<p><a href="{% url 'admin:doc_document_add' %}" class="btn btn-outline-primary">Add liaison statement</a> <span class="small text-body-secondary">Choose incoming or outgoing in the document form.</span></p>{% endif %}
-<p>{{ page.paginator.count }} liaison statement{{ page.paginator.count|pluralize }}</p>
-<div class="table-responsive"><table class="table table-striped align-middle fg-mobile-cards fgtida-liaison-table"><thead><tr>{% for label, url in headers %}<th scope="col"><a href="{{ url }}">{{ label }} <i class="bi bi-arrow-down-up small" aria-hidden="true"></i></a></th>{% endfor %}</tr></thead><tbody>
-{% for statement in page %}<tr><td class="text-nowrap" data-label="Date">{{ statement.statement_date|date:'Y-m-d' }}</td><td data-label="From">{{ statement.source|default:'-' }}</td><td data-label="To">{{ statement.destination|default:'-' }}</td><td class="text-nowrap" data-label="Deadline">{{ statement.deadline|date:'Y-m-d'|default:'-' }}</td><td data-label="Title"><a href="{% url 'fgtida:liaison' statement.pk %}">{{ statement.document.title }}</a> <span class="badge text-bg-light border">{% if statement.direction == 'input' %}Input{% else %}Output{% endif %}</span></td></tr>{% empty %}<tr class="fg-empty"><td colspan="5">No liaison statements match these criteria.</td></tr>{% endfor %}
-</tbody></table></div>
-{% if page.has_other_pages %}<nav aria-label="Liaison pages" class="d-flex gap-3">{% if previous_url %}<a href="{{ previous_url }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if next_url %}<a href="{{ next_url }}">Next</a>{% endif %}</nav>{% endif %}
+
+<nav aria-label="Liaison direction" class="mb-3">
+  <ul class="nav nav-pills fg-direction-tabs">
+  {% for value, label, count, link in direction_tabs %}<li class="nav-item"><a class="nav-link {% if direction == value %}active{% endif %}" {% if direction == value %}aria-current="page"{% endif %} href="{% url 'fgtida:liaisons' %}{{ link }}">{{ label }} <span class="badge rounded-pill {% if direction == value %}text-bg-light{% else %}text-bg-secondary{% endif %}">{{ count }}</span></a></li>{% endfor %}
+  </ul>
+</nav>
+
+{% if perms.doc.add_document %}<p class="small"><a href="{% url 'admin:doc_document_add' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add liaison statement</a> <span class="text-body-secondary">Choose incoming or outgoing in the document form.</span></p>{% endif %}
+
+<p class="visually-hidden" aria-live="polite">{{ page.paginator.count }} liaison statement{{ page.paginator.count|pluralize }} shown</p>
+<ol class="fg-liaison-list list-unstyled" aria-label="Liaison statements">
+{% for statement in page %}
+  <li class="fg-liaison-card {% if statement.direction == 'output' %}is-output{% else %}is-input{% endif %}">
+    <div class="fg-liaison-date" aria-hidden="true">
+      <span class="fg-liaison-day">{{ statement.statement_date|date:'j' }}</span>
+      <span class="fg-liaison-month">{{ statement.statement_date|date:'M Y' }}</span>
+    </div>
+    <div class="fg-liaison-main">
+      <p class="fg-liaison-route">
+        <span class="badge {% if statement.direction == 'output' %}text-bg-success{% else %}text-bg-primary{% endif %}"><i class="bi {% if statement.direction == 'output' %}bi-box-arrow-up-right{% else %}bi-box-arrow-in-down-left{% endif %}" aria-hidden="true"></i> {% if statement.direction == 'output' %}Outgoing{% else %}Incoming{% endif %}</span>
+        <span class="fg-liaison-from"><span class="visually-hidden">From </span>{{ statement.source|default:'Sender not recorded' }}</span>
+        {% if statement.destination %}<i class="bi bi-arrow-right text-body-secondary" aria-hidden="true"></i> <span class="fg-liaison-to"><span class="visually-hidden">To </span>{{ statement.destination|truncatechars:120 }}</span>{% endif %}
+      </p>
+      <h2 class="fg-liaison-title"><a href="{% url 'fgtida:liaison' statement.pk %}">{{ statement.document.title }}</a></h2>
+      {% if statement.body or statement.document.abstract %}<p class="fg-liaison-summary">{{ statement.body|default:statement.document.abstract|truncatewords:45 }}</p>{% endif %}
+      <ul class="fg-liaison-meta list-inline">
+        <li class="list-inline-item visually-hidden">Date: <time datetime="{{ statement.statement_date|date:'Y-m-d' }}">{{ statement.statement_date|date:'j F Y' }}</time></li>
+        {% if statement.purpose %}<li class="list-inline-item"><span class="badge {% if 'action' in statement.purpose|lower %}text-bg-warning{% else %}text-bg-light border{% endif %}">{{ statement.purpose }}</span></li>{% endif %}
+        {% if statement.deadline %}<li class="list-inline-item {% if statement.days_left >= 0 %}fg-deadline-open{% else %}text-body-secondary{% endif %}"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Reply by <time datetime="{{ statement.deadline|date:'Y-m-d' }}">{{ statement.deadline|date:'j F Y' }}</time>{% if statement.days_left >= 0 %} ({{ statement.days_left }} day{{ statement.days_left|pluralize }} left){% else %} (closed){% endif %}</li>{% endif %}
+        {% if statement.meeting %}<li class="list-inline-item"><i class="bi bi-people" aria-hidden="true"></i> <a href="{% url 'fgtida:meeting' statement.meeting.number %}">{{ statement.meeting.display_title }}</a></li>{% endif %}
+        {% if statement.file_kind %}<li class="list-inline-item text-body-secondary"><i class="bi {% if statement.file_kind == 'ZIP package' %}bi-file-earmark-zip{% elif statement.file_kind == 'PDF' %}bi-file-earmark-pdf{% else %}bi-file-earmark-word{% endif %}" aria-hidden="true"></i> {{ statement.file_kind }}</li>{% endif %}
+        <li class="list-inline-item text-body-secondary font-monospace small">{{ statement.document.name }}</li>
+      </ul>
+    </div>
+  </li>
+{% empty %}
+  <li class="fg-empty-state"><i class="bi bi-envelope-paper" aria-hidden="true"></i><p class="mb-0">No liaison statements match these criteria.</p>{% if request.GET %}<p class="mb-0"><a href="{% url 'fgtida:liaisons' %}">Clear the filters</a></p>{% endif %}</li>
+{% endfor %}
+</ol>
+{% if page.has_other_pages %}<nav aria-label="Liaison pages" class="d-flex gap-3 align-items-center">{% if previous_url %}<a class="btn btn-sm btn-outline-primary" href="{{ previous_url }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if next_url %}<a class="btn btn-sm btn-outline-primary" href="{{ next_url }}">Next</a>{% endif %}</nav>{% endif %}
 {% endblock %}
+{% block js %}<script src="{% static 'js/fgtida-liaisons.js' %}?v=20261204" defer></script>{% endblock %}

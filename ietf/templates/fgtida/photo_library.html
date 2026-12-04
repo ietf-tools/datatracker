@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Photo library | FG-TIDA Meetings{% endblock %}
+{% block content %}
+<header class="fg-page-header mb-4">
+  <p class="fg-eyebrow">Meetings</p>
+  <h1>Photo library</h1>
+  <p class="lead mb-0">Photos from FG-TIDA meetings, plenaries and side events. Select an album to browse its photos.</p>
+</header>
+{% if perms.fgtida.add_meetingphoto %}<p><a class="btn btn-outline-primary" href="{% url 'admin:fgtida_meetingphoto_add' %}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Add photos</a></p>{% endif %}
+{% if albums %}
+<ul class="fg-album-grid list-unstyled">
+{% for album in albums %}
+  <li class="fg-album-card">
+    <a class="fg-album-link" href="{% url 'fgtida:photo-album' album.number %}">
+      <span class="fg-album-cover">
+        {% if album.cover %}<img src="{% url 'fgtida:photo-image' album.number album.cover.pk album.cover.image_sha256|slice:':20' 'thumb' %}" alt="" width="640" height="427" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" decoding="async">{% endif %}
+        <span class="fg-album-count"><i class="bi bi-images" aria-hidden="true"></i> {{ album.photo_count }} photo{{ album.photo_count|pluralize }}</span>
+      </span>
+      <span class="fg-album-body">
+        <span class="fg-album-title">{{ album.display_title }}</span>
+        <span class="fg-album-meta">{{ album.date|date:"j F Y" }}{% if album.days > 1 %} - {{ album.end_date|date:"j F Y" }}{% endif %}{% if album.city %} · {{ album.city }}{% endif %}</span>
+      </span>
+    </a>
+    {% if album.previews %}<span class="fg-album-strip" aria-hidden="true">{% for photo in album.previews %}<img src="{% url 'fgtida:photo-image' album.number photo.pk photo.image_sha256|slice:':20' 'thumb' %}" alt="" loading="lazy" decoding="async">{% endfor %}</span>{% endif %}
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<div class="fg-empty-state"><i class="bi bi-camera" aria-hidden="true"></i><p class="mb-0">No meeting photos have been published yet.</p></div>
+{% endif %}
+<p class="small text-body-secondary mt-4">Photos are published for the FG-TIDA community. To request the removal of a photo in which you appear, contact the <a href="mailto:{{ platform_content.secretariat_email }}">FG-TIDA Secretariat</a>.</p>
+{% endblock %}

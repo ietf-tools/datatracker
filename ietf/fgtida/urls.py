@@ -11,6 +11,7 @@ from . import document_formats
 from . import training
 from . import liaisons
 from . import github_working
+from . import photos
 
 app_name = 'fgtida'
 urlpatterns = [
@@ -90,6 +91,7 @@ urlpatterns = [
     path('meeting/', views.meetings, name='meetings'),
     path('meeting/registration/', views.registration, name='registration'),
     path('meeting/important-dates/', views.important_dates, name='important-dates'),
+    path('meeting/photos/', photos.index, name='photo-library'),
     path('meeting/upcoming/', views.meetings, name='upcoming'),
     path('meeting/past/', views.meetings, {'scope': 'past'}, name='past'),
     path('meeting/<slug:num>/participants/', views.participants, name='participants'),
@@ -99,6 +101,8 @@ urlpatterns = [
     path('meeting/<slug:num>/materials/', views.meeting, {'section': 'materials'}, name='materials'),
     path('meeting/<slug:num>/important-dates/', views.meeting, {'section': 'dates'}, name='meeting-dates'),
     path('meeting/<slug:num>/calendar.ics', views.calendar, name='meeting-calendar'),
+    path('meeting/<slug:num>/photos/', photos.album, name='photo-album'),
+    path('meeting/<slug:num>/photos/<int:pk>/<slug:digest>/<slug:size>.jpg', photos.image, name='photo-image'),
     path('work/', views.legacy),
     path('work/<path:path>', views.legacy),
 ]

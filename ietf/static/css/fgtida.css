@@ -242,3 +242,97 @@ html { scroll-padding-top: calc(var(--fg-tida-header-height) + 24px); }
     #fg-tida-navbar .navbar-brand img { width: 32px; height: 32px; }
     .fg-mobile-cards td { grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr); }
 }
+
+/* ---- Shared page header and empty states (photo library, liaisons) ---- */
+.fg-page-header h1 { margin-bottom: .35rem; }
+.fg-eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; font-weight: 600; color: #067aa6; margin-bottom: .25rem; }
+.fg-empty-state { display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 3rem 1rem; border: 1px dashed var(--bs-border-color); border-radius: .75rem; color: var(--bs-secondary-color); text-align: center; }
+.fg-empty-state .bi { font-size: 2rem; }
+
+/* ---- Photo library ---- */
+.fg-album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1.5rem; }
+.fg-album-card { border: 1px solid var(--bs-border-color); border-radius: .85rem; overflow: hidden; background: var(--bs-body-bg); transition: box-shadow .2s ease, transform .2s ease; }
+.fg-album-card:hover, .fg-album-card:focus-within { box-shadow: 0 .6rem 1.6rem rgba(6, 42, 59, .14); transform: translateY(-2px); }
+.fg-album-link { display: block; color: inherit; text-decoration: none; }
+.fg-album-link:focus-visible { outline: 3px solid #069cd4; outline-offset: -3px; }
+.fg-album-cover { position: relative; display: block; aspect-ratio: 3 / 2; background: #0b2533; }
+.fg-album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fg-album-count { position: absolute; right: .75rem; bottom: .75rem; background: rgba(0, 0, 0, .68); color: #fff; font-size: .85rem; padding: .25rem .6rem; border-radius: 999px; }
+.fg-album-body { display: flex; flex-direction: column; gap: .2rem; padding: .9rem 1rem 1rem; }
+.fg-album-title { font-weight: 600; font-size: 1.1rem; line-height: 1.3; }
+.fg-album-link:hover .fg-album-title { text-decoration: underline; }
+.fg-album-meta { color: var(--bs-secondary-color); font-size: .9rem; }
+.fg-album-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 0 2px 2px; }
+.fg-album-strip img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; }
+
+/* ---- Photo album and viewer ---- */
+.fg-gallery-heading { position: sticky; top: calc(var(--fg-tida-header-height) + .25rem); z-index: 2; background: var(--bs-body-bg); padding: .4rem 0; margin-bottom: .75rem; border-bottom: 1px solid var(--bs-border-color); }
+.fg-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .5rem; }
+.fg-gallery-grid > li { min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 10rem; }
+.fg-gallery-item { position: relative; display: block; aspect-ratio: 3 / 2; overflow: hidden; border-radius: .5rem; background: var(--bs-tertiary-bg); }
+.fg-gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s ease; }
+.fg-gallery-item:hover img, .fg-gallery-item:focus-visible img { transform: scale(1.04); }
+.fg-gallery-item:focus-visible { outline: 3px solid #069cd4; outline-offset: 2px; }
+.fg-gallery-caption { position: absolute; inset: auto 0 0 0; padding: 1.5rem .6rem .45rem; color: #fff; font-size: .8rem; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
+.fg-album-sections { position: relative; }
+.fg-lightbox { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(5, 12, 17, .96); color: #fff; }
+.fg-lightbox::backdrop { background: rgba(5, 12, 17, .9); }
+.fg-lightbox[open] { display: grid; grid-template-rows: auto 1fr; }
+.fg-lightbox-bar { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; }
+.fg-lightbox-actions { display: flex; gap: .5rem; }
+.fg-lightbox-figure { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; padding: 0 4rem 1rem; }
+.fg-lightbox-figure img { max-width: 100%; max-height: calc(100vh - 7rem); width: auto; height: auto; object-fit: contain; border-radius: .25rem; }
+.fg-lightbox-figure figcaption { margin-top: .6rem; color: #d7e3ea; font-size: .95rem; text-align: center; }
+.fg-lightbox-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 3rem; height: 3rem; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 1.4rem; }
+.fg-lightbox-nav:hover, .fg-lightbox-nav:focus-visible { background: rgba(255, 255, 255, .3); }
+.fg-lightbox-prev { left: 1rem; }
+.fg-lightbox-next { right: 1rem; }
+body.fg-lightbox-open { overflow: hidden; }
+@media (max-width: 575.98px) {
+    .fg-lightbox-figure { padding: 0 .5rem 4.5rem; }
+    .fg-lightbox-nav { top: auto; bottom: 1rem; transform: none; }
+    .fg-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+    .fg-gallery-caption { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fg-album-card, .fg-gallery-item img { transition: none; }
+    .fg-album-card:hover { transform: none; }
+}
+
+/* ---- Liaison statements ---- */
+.fg-stat-row { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0; }
+.fg-stat-row > div { min-width: 8rem; padding: .6rem 1rem; border: 1px solid var(--bs-border-color); border-radius: .65rem; background: var(--bs-tertiary-bg); }
+.fg-stat-row dt { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-secondary-color); }
+.fg-stat-row dd { margin: 0; font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
+.fg-stat-row .fg-stat-attention { border-color: #f0ad00; background: rgba(255, 193, 7, .12); }
+.fg-liaison-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: .75rem 1rem; align-items: end; }
+.fg-liaison-advanced { grid-column: 1 / -1; border: 1px solid var(--bs-border-color); border-radius: .65rem; padding: .5rem 1rem; }
+.fg-liaison-advanced summary { cursor: pointer; font-weight: 500; color: #067aa6; }
+.fg-direction-tabs { gap: .35rem; }
+.fg-liaison-list { display: flex; flex-direction: column; gap: .9rem; }
+.fg-liaison-card { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; padding: 1rem 1.15rem; border: 1px solid var(--bs-border-color); border-left: 4px solid #069cd4; border-radius: .75rem; background: var(--bs-body-bg); transition: box-shadow .2s ease; }
+.fg-liaison-card.is-output { border-left-color: #198754; }
+.fg-liaison-card:hover, .fg-liaison-card:focus-within { box-shadow: 0 .4rem 1.2rem rgba(6, 42, 59, .1); }
+.fg-liaison-date { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: start; padding: .5rem .25rem; border-radius: .6rem; background: var(--bs-tertiary-bg); text-align: center; }
+.fg-liaison-day { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+.fg-liaison-month { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color); margin-top: .2rem; }
+.fg-liaison-route { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .35rem; font-size: .9rem; }
+.fg-liaison-from { font-weight: 600; }
+.fg-liaison-to { color: var(--bs-secondary-color); }
+.fg-liaison-title { font-size: 1.12rem; line-height: 1.35; margin-bottom: .35rem; }
+.fg-liaison-title a { text-decoration: none; }
+.fg-liaison-title a:hover, .fg-liaison-title a:focus { text-decoration: underline; }
+.fg-liaison-summary { color: var(--bs-body-color); opacity: .88; margin-bottom: .5rem; font-size: .95rem; }
+.fg-liaison-meta { margin: 0; font-size: .86rem; display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+.fg-liaison-meta .list-inline-item { margin: 0; }
+.fg-deadline-open { color: #8a5a00; font-weight: 600; }
+[data-bs-theme="dark"] .fg-deadline-open { color: #ffcf5c; }
+@media (max-width: 767.98px) {
+    .fg-liaison-toolbar { grid-template-columns: 1fr; }
+    .fg-liaison-card { grid-template-columns: 1fr; gap: .5rem; padding: .85rem; }
+    .fg-liaison-date { flex-direction: row; gap: .4rem; justify-self: start; padding: .25rem .6rem; }
+    .fg-liaison-day { font-size: 1rem; }
+    .fg-liaison-month { margin-top: 0; }
+    .fg-liaison-title { font-size: 1.02rem; }
+    .fg-stat-row > div { min-width: calc(50% - .4rem); }
+}

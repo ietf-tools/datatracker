@@ -1,9 +1,10 @@
 """One public liaison catalogue backed by existing document/listing records."""
 from django import forms
 from django.core.paginator import Paginator
-from django.db.models import DateField, Q
+from django.db.models import Count, DateField, Q
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from . import core
 from .models import DocumentListing
 
@@ -56,17 +57,36 @@ def index(request):
     if key not in allowed:
         sort, key = '-date', 'date'
     records = records.order_by(('-' if sort.startswith('-') else '') + allowed[key], '-pk')
-    page = Paginator(records, 50).get_page(request.GET.get('page'))
+    page = Paginator(records, 25).get_page(request.GET.get('page'))
+    today = timezone.localdate()
+    page.object_list = list(page.object_list)
+    for statement in page.object_list:
+        extension = (statement.document.uploaded_filename or '').rsplit('.', 1)[-1].lower() if '.' in (statement.document.uploaded_filename or '') else ''
+        statement.file_kind = {'zip': 'ZIP package', 'docx': 'Word', 'pdf': 'PDF'}.get(extension, extension.upper())
+        statement.days_left = (statement.deadline - today).days if statement.deadline else None
+    totals = public_listings().aggregate(total=Count('pk'), inputs=Count('pk', filter=Q(direction='input')),
+        outputs=Count('pk', filter=Q(direction='output')), open_actions=Count('pk', filter=Q(deadline__gte=today)))
 
     def url(**changes):
         params = request.GET.copy()
         params.pop('page', None)
-        params.update(changes)
-        return '?' + params.urlencode()
+        for name, value in changes.items():
+            if value in ('', None):
+                params.pop(name, None)
+            else:
+                params[name] = value
+        encoded = params.urlencode()
+        return '?' + encoded if encoded else '?'
 
-    return render(request, 'fgtida/liaisons.html', {'form': form, 'page': page,
-        'headers': [(label, url(sort=('-' + field) if sort == field else field)) for field, label in
-                    [('date', 'Date'), ('from', 'From'), ('to', 'To'), ('deadline', 'Deadline'), ('title', 'Title')]],
+    direction = request.GET.get('direction', '')
+    return render(request, 'fgtida/liaisons.html', {'form': form, 'page': page, 'today': today, 'totals': totals,
+        'sort': sort, 'direction': direction if direction in ('input', 'output') else '',
+        'sort_choices': [('-date', 'Newest first'), ('date', 'Oldest first'), ('deadline', 'Response deadline'),
+                         ('from', 'Sender (A-Z)'), ('title', 'Title (A-Z)')],
+        'direction_tabs': [('', 'All', totals['total'], url(direction='')),
+                           ('input', 'Incoming', totals['inputs'], url(direction='input')),
+                           ('output', 'Outgoing', totals['outputs'], url(direction='output'))],
+        'advanced_open': any(request.GET.get(name) for name in ('source', 'destination', 'start_date', 'end_date')),
         'previous_url': url(page=page.previous_page_number()) if page.has_previous() else '',
         'next_url': url(page=page.next_page_number()) if page.has_next() else ''})
 

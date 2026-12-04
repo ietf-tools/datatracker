@@ -7,7 +7,7 @@ import subprocess
 
 
 def upload(destination, source, name, identity_file=None):
-    if name not in {'fgtida.json', 'fgtida-files.zip', 'participants.csv'}:
+    if name not in {'fgtida.json', 'fgtida-files.zip', 'participants.csv', 'meeting-photos.zip', 'liaisons.zip'}:
         raise ValueError('Unsupported import filename.')
     source = Path(source)
     ssh = ['ssh', '-T', '-o', 'UpdateHostKeys=no', '-o', 'StrictHostKeyChecking=yes']
@@ -32,12 +32,27 @@ if __name__ == '__main__':
     parser.add_argument('--fixture')
     parser.add_argument('--files')
     parser.add_argument('--participants', help='Transfer an authorized participant CSV privately, without uploading it to GitHub.')
+    parser.add_argument('--photos', help='Transfer a meeting photo bundle ZIP for import_meeting_photos.')
+    parser.add_argument('--liaisons', help='Transfer a liaison bundle ZIP for import_fgtida_liaisons.')
     parser.add_argument('--identity-file', type=Path, help='Private SSH key path; the passphrase is requested by SSH, never passed as an argument.')
     args = parser.parse_args()
     if not re.fullmatch(r'[A-Za-z0-9_-]+@[A-Za-z0-9.-]+', args.destination):
         parser.error('Use only the user@host destination, without the ssh command or options.')
     if args.participants and (args.fixture or args.files):
         parser.error('Use --participants separately from the fixture/files cutover transfer.')
+    if args.photos or args.liaisons:
+        if args.fixture or args.files or args.participants:
+            parser.error('Transfer content bundles separately from the cutover files.')
+        for path in (args.photos, args.liaisons):
+            if path and not (Path(path).is_file() and path.lower().endswith('.zip')):
+                parser.error(f'{path} must be an existing .zip file.')
+        if args.identity_file and not args.identity_file.is_file():
+            parser.error('The specified SSH identity file does not exist.')
+        if args.photos:
+            upload(args.destination, args.photos, 'meeting-photos.zip', args.identity_file)
+        if args.liaisons:
+            upload(args.destination, args.liaisons, 'liaisons.zip', args.identity_file)
+        raise SystemExit(0)
     if args.participants and not Path(args.participants).is_file():
         parser.error('The participant CSV file does not exist.')
     if not args.participants and (not args.fixture or not args.files or not all(Path(path).is_file() for path in (args.fixture, args.files))):

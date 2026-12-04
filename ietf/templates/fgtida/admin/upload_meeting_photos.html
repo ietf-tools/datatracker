@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a> &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a> &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> &rsaquo; {{ title }}</div>{% endblock %}
+{% block content %}
+<p>Select one or more photos. Each photo is checked, rotated upright, stripped of camera and location data, and published in a web size and a thumbnail. Photos already in the album are skipped automatically.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<fieldset class="module aligned">
+{% for field in form %}<div class="form-row{% if field.errors %} errors{% endif %}">{{ field.errors }}<div><div class="flex-container">{{ field.label_tag }}{{ field }}</div>{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}</div></div>{% endfor %}
+</fieldset>
+<div class="submit-row"><input type="submit" class="default" value="Upload photos"></div>
+</form>
+{% endblock %}

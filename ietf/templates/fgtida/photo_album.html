@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Photos - {{ meeting.display_title }} | FG-TIDA{% endblock %}
+{% block content %}
+<nav aria-label="Breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a href="{% url 'fgtida:photo-library' %}">Photo library</a></li><li class="breadcrumb-item active" aria-current="page">{{ meeting.display_title }}</li></ol></nav>
+<header class="fg-page-header mb-3">
+  <h1>{{ meeting.display_title }}</h1>
+  <p class="mb-0 text-body-secondary">{{ meeting.date|date:"j F Y" }}{% if meeting.days > 1 %} - {{ meeting.end_date|date:"j F Y" }}{% endif %}{% if meeting.city %} · {{ meeting.city }}{% endif %} · {{ photo_count }} photo{{ photo_count|pluralize }}</p>
+</header>
+{% include 'fgtida/meeting_nav.html' %}
+{% if perms.fgtida.add_meetingphoto %}<p><a class="btn btn-outline-primary btn-sm" href="{% url 'admin:fgtida_meetingphoto_add' %}?meeting={{ meeting.pk }}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Add photos</a> <a class="btn btn-outline-secondary btn-sm" href="{% url 'admin:fgtida_meetingphoto_changelist' %}?meeting__id__exact={{ meeting.pk }}">Manage photos</a></p>{% endif %}
+{% if sections %}
+{% if sections|length > 1 %}<nav class="fg-album-sections mb-3" aria-label="Album sections"><ul class="nav nav-pills gap-1">{% for label, photos in sections %}<li class="nav-item"><a class="nav-link" href="#photos-{{ forloop.counter }}">{{ label }} <span class="badge text-bg-light">{{ photos|length }}</span></a></li>{% endfor %}</ul></nav>{% endif %}
+<div class="fg-gallery" data-fg-gallery>
+{% for label, photos in sections %}
+<section class="mb-4" id="photos-{{ forloop.counter }}" aria-labelledby="photos-heading-{{ forloop.counter }}">
+  <h2 class="h5 fg-gallery-heading" id="photos-heading-{{ forloop.counter }}">{{ label }}</h2>
+  <ul class="fg-gallery-grid list-unstyled">
+  {% for photo in photos %}{% with digest=photo.image_sha256|slice:':20' %}
+    <li><a class="fg-gallery-item" href="{% url 'fgtida:photo-image' meeting.number photo.pk digest 'full' %}"
+         data-full="{% url 'fgtida:photo-image' meeting.number photo.pk digest 'full' %}"
+         data-download="{% url 'fgtida:photo-image' meeting.number photo.pk digest 'full' %}?download=1"
+         data-caption="{{ photo.caption }}" data-credit="{{ photo.credit }}" data-width="{{ photo.width }}" data-height="{{ photo.height }}">
+      <img src="{% url 'fgtida:photo-image' meeting.number photo.pk digest 'thumb' %}" alt="{{ photo.description }}" width="640" height="{% widthratio photo.height photo.width 640 %}" loading="lazy" decoding="async">
+      {% if photo.caption %}<span class="fg-gallery-caption">{{ photo.caption }}</span>{% endif %}
+    </a></li>
+  {% endwith %}{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+</div>
+{% if credits %}<p class="small text-body-secondary">Photo credit: {{ credits|join:', ' }}</p>{% endif %}
+<dialog class="fg-lightbox" aria-label="Photo viewer" data-fg-lightbox>
+  <div class="fg-lightbox-bar">
+    <span class="fg-lightbox-counter" aria-live="polite"></span>
+    <span class="fg-lightbox-actions">
+      <a class="btn btn-sm btn-light" data-action="download" href="#" download><i class="bi bi-download" aria-hidden="true"></i><span class="visually-hidden">Download photo</span></a>
+      <button type="button" class="btn btn-sm btn-light" data-action="close"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Close</span></button>
+    </span>
+  </div>
+  <figure class="fg-lightbox-figure">
+    <img alt="" data-role="image">
+    <figcaption data-role="caption"></figcaption>
+  </figure>
+  <button type="button" class="fg-lightbox-nav fg-lightbox-prev" data-action="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i><span class="visually-hidden">Previous photo</span></button>
+  <button type="button" class="fg-lightbox-nav fg-lightbox-next" data-action="next"><i class="bi bi-chevron-right" aria-hidden="true"></i><span class="visually-hidden">Next photo</span></button>
+</dialog>
+{% else %}
+<div class="fg-empty-state"><i class="bi bi-camera" aria-hidden="true"></i><p class="mb-0">Photos from this meeting have not been published yet.</p></div>
+{% endif %}
+<p class="small text-body-secondary mt-4">To request the removal of a photo in which you appear, contact the <a href="mailto:{{ platform_content.secretariat_email }}">FG-TIDA Secretariat</a>.</p>
+{% endblock %}
+{% block js %}<script src="{% static 'js/fgtida-gallery.js' %}?v=20261204" defer></script>{% endblock %}
