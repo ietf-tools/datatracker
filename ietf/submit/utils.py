@@ -19,7 +19,6 @@ from shutil import move
 from typing import Optional, Union  # pyflakes:ignore
 from unidecode import unidecode
 from xml2rfc import RfcWriterError
-from xym import xym
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -51,7 +50,7 @@ from ietf.community.utils import update_name_contains_indexes_with_new_doc
 from ietf.submit.mail import ( announce_to_lists, announce_new_version, announce_to_authors,
     send_approval_request, send_submission_confirmation, announce_new_wg_00, send_manual_post_request,
     send_possible_duplicate_person_notice )
-from ietf.submit.checkers import DraftYangChecker
+from ietf.submit.checkers import DraftYangChecker, ModelExtractor, is_model_file_name
 from ietf.submit.models import ( Submission, SubmissionEvent, Preapproval, DraftSubmissionStateName,
     SubmissionCheck, SubmissionExtResource )
 from ietf.utils import log
@@ -1746,15 +1745,25 @@ def populate_yang_model_dirs():
         sys.stdout = xymout
         model_list = []
         try:
-            model_list = xym.xym(str(file), str(file.parent), str(dir), strict=strict, debug_level=-2)
-            for name in model_list:
-                modfile = moddir / name
-                mtime = file.stat().st_mtime
+            # ModelExtractor writes a model whose file name is not a plain model
+            # file name to a placeholder name in dir.
+            extractor = ModelExtractor(
+                str(file), str(dir), strict=strict, strict_examples=False, debug_level=-2
+            )
+            with file.open(encoding="latin-1", errors="ignore") as source:
+                extractor.extract_yang_model_text(source.read())
+            mtime = file.stat().st_mtime
+            for name in extractor.get_extracted_models(False, False):
+                modfile = dir / name
+                if name in extractor.placeholders:
+                    # Keep the model if its name is usable once quotes are removed
+                    name = extractor.placeholders[name].replace('"', '')
+                    if not is_model_file_name(name) or (dir / name).exists():
+                        modfile.unlink()
+                        continue
+                    modfile = modfile.rename(dir / name)
                 os.utime(str(modfile), (mtime, mtime))
-                if '"' in name:
-                    name = name.replace('"', '')
-                    modfile.rename(str(moddir / name))
-            model_list = [n.replace('"', '') for n in model_list]
+                model_list.append(name)
         except Exception as e:
             log.log("Error when extracting from %s: %s" % (file, str(e)))
         finally:
