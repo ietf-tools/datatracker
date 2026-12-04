@@ -65,7 +65,8 @@ from ietf.submit.utils import (expirable_submissions, expire_submission, find_su
                                process_and_validate_submission, apply_yang_checker_to_draft, 
                                run_all_yang_model_checks, ensure_person_email_info_exists,
                                populate_yang_model_dirs,
-                               person_for_submission_entry, unattached_addresses, UnattachedAddress)
+                               person_for_submission_entry, unattached_addresses, UnattachedAddress,
+                               unnamed_authors, UnnamedAuthor)
 from ietf.submit.views import access_token_is_valid, auth_token_is_valid
 from ietf.utils import tool_version
 from ietf.utils.accesstoken import generate_access_token, generate_random_key
@@ -4317,6 +4318,33 @@ class SubmissionPersonMatchingTests(BaseSubmitTestCase):
                 self.assert_existing_person_unchanged()
                 self.assertEqual(len(outbox), 0)
 
+    def test_unnamed_author_is_refused(self):
+        for name in (None, "", "  "):
+            for address in (self.new_address, self.existing.email().address):
+                with self.subTest(name=name, address=address):
+                    person_count = Person.objects.count()
+                    email_count = Email.objects.count()
+                    empty_outbox()
+                    with self.assertRaises(UnnamedAuthor):
+                        ensure_person_email_info_exists(name, address, "draft-foo-bar")
+                    self.assertEqual(Person.objects.count(), person_count)
+                    self.assertEqual(Email.objects.count(), email_count)
+                    self.assert_existing_person_unchanged()
+                    self.assertEqual(len(outbox), 0)
+
+    def test_unnamed_authors(self):
+        named = {"name": "Some Name", "email": "a@example.org"}
+        empty = {"name": "", "email": "b@example.org"}
+        whitespace = {"name": " \t", "email": "c@example.org"}
+        unnamed = {"name": None, "email": "d@example.org"}
+        no_name_key = {"email": "e@example.org"}
+        self.assertEqual(unnamed_authors([]), [])
+        self.assertEqual(unnamed_authors([named]), [])
+        self.assertEqual(
+            unnamed_authors([named, unnamed, empty, named, whitespace, no_name_key]),
+            [unnamed, empty, whitespace, no_name_key],
+        )
+
     def test_unattached_addresses(self):
         Email.objects.create(address="role@example.org", person=None, origin="test")
         known = self.existing.email().address
@@ -4620,6 +4648,127 @@ class SubmissionPersonMatchingTests(BaseSubmitTestCase):
             post_submission(request, submission, "desc", "desc")
         self.assertEqual(DocEvent.objects.count(), events_before)
         self.assert_not_posted(submission, "auth", unattached)
+
+    # --- an author with no name ---
+
+    def remove_author_names(self, submission):
+        for author in submission.authors:
+            author["name"] = None
+        submission.save()
+
+    def assert_unnamed_not_posted(self, submission, state_id, person_count):
+        submission.refresh_from_db()
+        self.assertEqual(submission.state_id, state_id)
+        self.assertFalse(Document.objects.filter(name=submission.name).exists())
+        self.assertFalse(Email.objects.filter(address=self.new_address).exists())
+        self.assertEqual(Person.objects.count(), person_count)
+        self.assert_existing_person_unchanged()
+
+    def test_logged_in_author_with_unnamed_author_does_not_post(self):
+        name = "draft-newname-testing-tests"
+        self.client.login(
+            username=self.existing.user.username, password=self.existing.user.username + "+password"
+        )
+        submission, status_url = self.upload(name, "00", self.existing, self.new_address)
+        self.remove_author_names(submission)
+        person_count = Person.objects.count()
+        empty_outbox()
+        r = self.client.post(status_url, {
+            "action": "autopost",
+            "submitter-name": self.existing.name,
+            "submitter-email": self.existing.email().address,
+            "replaces": [],
+            "resources": "",
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no name")
+        self.assert_unnamed_not_posted(submission, "uploaded", person_count)
+        self.assertEqual(len(outbox), 0)
+
+    def test_confirming_with_unnamed_author_does_not_post(self):
+        name = "draft-newname-testing-tests"
+        submission, status_url = self.upload(name, "00", self.existing, self.new_address)
+        self.supply_submitter(status_url, "Some Submitter", "some.submitter@example.org")
+        submission.refresh_from_db()
+        self.assertEqual(submission.state_id, "auth")
+        confirmation_url = self.confirmation_url()
+        self.remove_author_names(submission)
+        person_count = Person.objects.count()
+
+        r = self.client.post(confirmation_url, {"action": "confirm"}, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no name")
+        self.assert_unnamed_not_posted(submission, "auth", person_count)
+
+    def test_forced_post_with_unnamed_author_does_not_post(self):
+        submission = SubmissionFactory(
+            name="draft-newname-testing-tests",
+            rev="00",
+            state_id="manual",
+            submitter="Some Submitter <some.submitter@example.org>",
+            authors=[{"name": None, "email": self.new_address, "affiliation": "", "country": ""}],
+        )
+        person_count = Person.objects.count()
+        self.client.login(username="secretary", password="secretary+password")
+        status_url = urlreverse("ietf.submit.views.submission_status", kwargs=dict(submission_id=submission.pk))
+        r = self.client.post(status_url, {"action": "forcepost"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no name")
+        self.assert_unnamed_not_posted(submission, "manual", person_count)
+
+    def test_api_submission_with_unnamed_author_is_rejected(self):
+        TestBlobstoreManager().emptyTestBlobstores()
+        xml, author = submission_file(
+            "draft-somebody-test-00", "draft-somebody-test-00.xml", None, "test_submission.xml",
+            author=self.existing, email=self.new_address,
+        )
+        xml_data = xml.read()
+        xml.close()
+        submission = SubmissionFactory(
+            name="draft-somebody-test",
+            rev="00",
+            file_types=".xml",
+            submitter=self.existing.formatted_email(),
+            state_id="validating",
+        )
+        xml_path = Path(settings.IDSUBMIT_STAGING_PATH) / "draft-somebody-test-00.xml"
+        with xml_path.open("w") as f:
+            f.write(xml_data)
+        store_str("staging", "draft-somebody-test-00.xml", xml_data)
+        person_count = Person.objects.count()
+        empty_outbox()
+
+        def process_without_names(sub):
+            process_and_validate_submission(sub)
+            self.remove_author_names(sub)
+
+        with mock.patch(
+            "ietf.submit.utils.process_and_validate_submission", side_effect=process_without_names
+        ), mock.patch("ietf.submit.utils.submitter_is_author", return_value=True):
+            process_and_accept_uploaded_submission(submission)
+        self.assert_unnamed_not_posted(submission, "cancel", person_count)
+        self.assertTrue(submission.submissionevent_set.filter(desc__contains="no name").exists())
+        self.assertFalse(
+            submission.submissionevent_set.filter(desc__contains="Completed submission validation checks").exists()
+        )
+        self.assertEqual(len(outbox), 0)
+
+    def test_post_submission_refuses_unnamed_author(self):
+        submission = SubmissionFactory(
+            name="draft-newname-testing-tests",
+            rev="00",
+            state_id="auth",
+            submitter=f"{self.existing.name} <{self.existing.email().address}>",
+            authors=[{"name": None, "email": self.new_address, "affiliation": "", "country": ""}],
+        )
+        person_count = Person.objects.count()
+        request = RequestFactory().post("/")
+        request.user = self.existing.user
+        events_before = DocEvent.objects.count()
+        with self.assertRaises(UnnamedAuthor):
+            post_submission(request, submission, "desc", "desc")
+        self.assertEqual(DocEvent.objects.count(), events_before)
+        self.assert_unnamed_not_posted(submission, "auth", person_count)
 
 
 class SubmissionInactiveAddressTests(BaseSubmitTestCase):

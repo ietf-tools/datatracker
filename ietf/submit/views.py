@@ -70,7 +70,9 @@ from ietf.submit.utils import (
     update_submission_external_resources,
     NoConfirmationAddress,
     UnattachedAddress,
+    UnnamedAuthor,
     check_submission_addresses,
+    check_submission_author_names,
     unattached_addresses,
 )
 from ietf.stats.utils import clean_country_name
@@ -465,7 +467,8 @@ def submission_status(request, submission_id, access_token=None):
 
                     try:
                         check_submission_addresses(submission)
-                    except UnattachedAddress as err:
+                        check_submission_author_names(submission)
+                    except (UnattachedAddress, UnnamedAuthor) as err:
                         accepted = False
                         message = ("error", err.describe())
                     else:
@@ -478,7 +481,7 @@ def submission_status(request, submission_id, access_token=None):
                 else:
                     try:
                         accept_submission(submission, request, autopost=True)
-                    except UnattachedAddress as err:
+                    except (UnattachedAddress, UnnamedAuthor) as err:
                         accepted = False
                         message = ("error", err.describe())
                     except NoConfirmationAddress:
@@ -534,7 +537,7 @@ def submission_status(request, submission_id, access_token=None):
 
             try:
                 post_submission(request, submission, "WG -00 approved", "Approved and posted submission")
-            except UnattachedAddress as err:
+            except (UnattachedAddress, UnnamedAuthor) as err:
                 message = ("error", err.describe())
             else:
                 return redirect("ietf.doc.views_doc.document_main", name=submission.name)
@@ -545,7 +548,7 @@ def submission_status(request, submission_id, access_token=None):
 
             try:
                 post_submission(request, submission, "WG -00 approved", "Approved and posted submission")
-            except UnattachedAddress as err:
+            except (UnattachedAddress, UnnamedAuthor) as err:
                 message = ("error", err.describe())
             else:
                 return redirect("ietf.doc.views_doc.document_main", name=submission.name)
@@ -561,7 +564,7 @@ def submission_status(request, submission_id, access_token=None):
 
             try:
                 post_submission(request, submission, desc, desc)
-            except UnattachedAddress as err:
+            except (UnattachedAddress, UnnamedAuthor) as err:
                 message = ("error", err.describe())
             else:
                 return redirect("ietf.doc.views_doc.document_main", name=submission.name)
@@ -722,9 +725,9 @@ def confirm_submission(request, submission_id, auth_token):
 
             try:
                 post_submission(request, submission, desc, "Confirmed and posted submission")
-            except UnattachedAddress as err:
+            except (UnattachedAddress, UnnamedAuthor) as err:
                 # Nothing was posted. Let the submission be confirmed again once
-                # the address has been dealt with.
+                # the address or author name has been dealt with.
                 submission.state = state_before_confirming
                 submission.save()
                 messages.error(request, err.describe())
