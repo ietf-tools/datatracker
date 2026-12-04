@@ -88,8 +88,8 @@
     </details>
 
     <p class="mt-12 mb-0 flex flex-wrap justify-center gap-2">
-      <a :href="IETF_SEARCH_URL" :class="[button, 'border-link no-underline']">Search page for www.ietf.org website</a>
-      <a :href="MAIL_ARCHIVE_URL" :class="[button, 'border-link no-underline']">Search page for IETF mail list archives</a>
+      <Anchor :href="IETF_SEARCH_URL" :class="[button, 'border-link no-underline']">Search page for www.ietf.org website</Anchor>
+      <Anchor :href="MAIL_ARCHIVE_URL" :class="[button, 'border-link no-underline']">Search page for IETF mail list archives</Anchor>
     </p>
   </form>
 </template>

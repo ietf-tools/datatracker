@@ -10,7 +10,7 @@
         It contains data about the documents, working groups, meetings, agendas, minutes, presentations, and more, of
         the IETF.
       </p>
-      <p>The primary public face of the IETF is at <a :href="IETF_URL">www.ietf.org</a>.</p>
+      <p>The primary public face of the IETF is at <Anchor :href="IETF_URL">www.ietf.org</Anchor>.</p>
     </section>
     <section class="py-12">
       <DocumentSearchForm v-if="home" :options="home" />

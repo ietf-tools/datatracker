@@ -3,11 +3,11 @@
        wrapping as the Django header at every width. -->
   <header class="fixed inset-x-0 top-0 z-30 bg-nav py-2 text-fg print:hidden">
     <div class="flex w-full flex-wrap items-center justify-between px-3 lg:flex-nowrap">
-      <a :href="HOME_PATH" class="mr-4 shrink-0 py-1.25 text-xl leading-normal whitespace-nowrap text-fg no-underline">
+      <Anchor :href="HOME_PATH" class="mr-4 shrink-0 py-1.25 text-xl leading-normal whitespace-nowrap text-fg no-underline">
         <img :src="IETF_LOGO_NOR_SRC" alt="" class="mr-2 inline h-auto w-15 align-middle dark:hidden" />
         <img :src="IETF_LOGO_NOR_WHITE_SRC" alt="" class="mr-2 hidden h-auto w-15 align-middle dark:inline" />
         Datatracker
-      </a>
+      </Anchor>
       <MainNav
         :menu="menu"
         :user="userNode"
@@ -15,10 +15,10 @@
         :sign-out="mine?.sign_out"
         :pending="pending" />
       <div class="flex items-center">
-        <a :href="BUG_REPORT_URL" target="_blank" rel="noopener" class="mr-6 hidden text-danger no-underline xl:inline">
+        <Anchor :href="BUG_REPORT_URL" target="_blank" class="mr-6 hidden text-danger no-underline xl:inline">
           Report a bug<span class="sr-only"> (opens in a new tab)</span> <BugIcon />
-        </a>
-        <a
+        </Anchor>
+        <Anchor
           v-if="!mine?.authenticated"
           :href="signInHref"
           rel="nofollow"
@@ -26,7 +26,7 @@
           :class="['mr-1 hidden rounded-md border border-transparent bg-accent px-3 py-1.5 text-center leading-normal text-accent-fg no-underline sm:block', pending ? 'invisible' : '']"
           :inert="pending || undefined">
           Sign in
-        </a>
+        </Anchor>
         <DocSearch />
       </div>
       <MobileNav :menu="menu" :user="userNode" :sign-out="mine?.sign_out" />

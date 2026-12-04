@@ -8,9 +8,9 @@
     <h1 class="mb-4 text-3xl">Sign in required</h1>
     <p>You need to sign in to see this page.</p>
     <p>
-      <a :href="signInHref">Sign in</a>
+      <Anchor :href="signInHref">Sign in</Anchor>
       or
-      <a :href="HOME_PATH">go to the home page</a>.
+      <Anchor :href="HOME_PATH">go to the home page</Anchor>.
     </p>
   </div>
   <slot v-else />

@@ -3,7 +3,7 @@
     <Card>
       <DescriptionList v-if="resources.length">
         <DescriptionItem v-for="resource in resources" :key="`${resource.name}-${resource.value}`" :term="resource.display_name || resource.name">
-          <a v-if="isLink(resource.value)" :href="resource.value">{{ resource.value }}</a>
+          <Anchor v-if="isLink(resource.value)" :href="resource.value">{{ resource.value }}</Anchor>
           <template v-else>{{ resource.value }}</template>
         </DescriptionItem>
       </DescriptionList>

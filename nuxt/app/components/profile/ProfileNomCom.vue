@@ -19,11 +19,11 @@
           </p>
           <p class="m-0">
             If you have done so and the calculation is still incorrect, please send a note to
-            <a :href="`mailto:${supportEmail}`">{{ supportEmail }}</a>.
+            <Anchor :href="`mailto:${supportEmail}`">{{ supportEmail }}</Anchor>.
           </p>
           <p class="m-0">
-            See <a :href="links.rfc8713">RFC 8713</a> for eligibility requirements. For the 2021 and 2022 NomComs, see also
-            <a :href="links.rfc9389">RFC 9389</a>.
+            See <Anchor :href="links.rfc8713">RFC 8713</Anchor> for eligibility requirements. For the 2021 and 2022 NomComs, see also
+            <Anchor :href="links.rfc9389">RFC 9389</Anchor>.
           </p>
         </template>
       </Callout>
