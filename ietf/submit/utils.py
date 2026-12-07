@@ -97,7 +97,7 @@ def validate_submission(submission):
     if error:
         errors['document_date'] = error
 
-    # author email addresses
+    # author names and email addresses
     author_error_count = 0
     seen = set()
     if submission.state_id not in ("cancel", "posted"):
@@ -107,6 +107,9 @@ def validate_submission(submission):
     for author in submission.authors:
         email = author['email']
         author['errors'] = []
+        if unnamed_authors([author]):
+            author['errors'].append("Found no author name.  A name is required.")
+            author_error_count += 1
         if not email:
             author['errors'].append("Found no email address.  A valid email address is required.")
             author_error_count += 1
@@ -130,7 +133,7 @@ def validate_submission(submission):
             seen.add(email)
             
     if author_error_count:
-        errors['authors'] = "Author email error (see below)" if author_error_count == 1 else "Author email errors (see below)"
+        errors['authors'] = "Author error (see below)" if author_error_count == 1 else "Author errors (see below)"
 
     return errors
 
@@ -330,11 +333,13 @@ def post_submission(request, submission, approved_doc_desc, approved_subm_desc):
     """Post a submission
 
     Raises UnattachedAddress if the submission names an address that is in the
-    database with no Person. The check comes first, so that the refusal does not
-    depend on which file moves or mail come before update_authors(); the
-    transaction undoes database changes either way.
+    database with no Person, and UnnamedAuthor if an author has no name. The
+    checks come first, so that the refusal does not depend on which file moves
+    or mail come before update_authors(); the transaction undoes database
+    changes either way.
     """
     check_submission_addresses(submission)
+    check_submission_author_names(submission)
     # This is very chatty into the logs, but these could still be useful for quick diagnostics
     log.log(f"{submission.name}: start")
     system = Person.objects.get(name="(System)")
@@ -626,6 +631,21 @@ def person_acting_in_request(request):
         return None
 
 
+class UnnamedAuthor(Exception):
+    """A submission has an author with no name
+
+    A Person is not created for such an author, so the submission cannot be posted.
+    """
+
+    def describe(self):
+        """An explanation for the person submitting"""
+        return (
+            "One or more authors in this submission have no name. You can use the "
+            "adjust metadata tool to fix this and request manual posting by the "
+            "Secretariat, or cancel this submission, fix your document, and resubmit."
+        )
+
+
 class UnattachedAddress(Exception):
     """A submission names an address that is in the database with no Person
 
@@ -677,6 +697,25 @@ def check_submission_addresses(submission):
         raise UnattachedAddress(found)
 
 
+def author_name_is_missing(name):
+    """Return True if name is None, empty, or only whitespace"""
+    return name is None or name.strip() == ""
+
+
+def unnamed_authors(authors):
+    """Get submission author entries with a missing name, in the given order
+
+    See author_name_is_missing().
+    """
+    return [author for author in authors if author_name_is_missing(author.get("name"))]
+
+
+def check_submission_author_names(submission):
+    """Raise UnnamedAuthor if an author of the submission has no name"""
+    if unnamed_authors(submission.authors):
+        raise UnnamedAuthor()
+
+
 def person_for_submission_entry(name, email, acting_person=None):
     """Return the existing Person for a name and email address from a submission, or None
 
@@ -716,11 +755,15 @@ def ensure_person_email_info_exists(name, email, docname, acting_person=None):
 
     Raises UnattachedAddress, before changing anything, if the address is in the
     database with no Person. Naming an address does not make it the namer's.
+    Raises UnnamedAuthor, before changing anything, if name is missing; see
+    author_name_is_missing().
     """
     addr = email
     email = None
     if unattached_addresses([addr]):
         raise UnattachedAddress([addr])
+    if author_name_is_missing(name):
+        raise UnnamedAuthor()
     person = person_for_submission_entry(name, addr, acting_person)
     existing_persons = []
 
@@ -730,7 +773,6 @@ def ensure_person_email_info_exists(name, email, docname, acting_person=None):
         person = Person()
         person.name = name
         person.name_from_draft = name
-        log.assertion('isinstance(person.name, str)')
         person.ascii = unidecode_name(person.name)
         if len(existing_persons) > 0:
             # A more specific notice is sent below
@@ -1189,10 +1231,11 @@ def accept_submission(submission: Submission, request: Optional[HttpRequest] = N
 
     Raises NoConfirmationAddress if the submission has to be confirmed by mail
     and there is no address to mail. Raises UnattachedAddress if the submission
-    names an address that is in the database with no Person. Nothing has been
-    recorded or changed then.
+    names an address that is in the database with no Person, and UnnamedAuthor
+    if an author has no name. Nothing has been recorded or changed then.
     """
     check_submission_addresses(submission)
+    check_submission_author_names(submission)
     doc = submission.existing_document()
     prev_authors = [] if not doc else [ author.person for author in doc.documentauthor_set.all() ]
     # Is the user authenticated as an author who can approve this submission?
@@ -1624,11 +1667,12 @@ def process_and_accept_uploaded_submission(submission):
 
     try:
         check_submission_addresses(submission)
-    except UnattachedAddress as err:
+        check_submission_author_names(submission)
+    except (UnattachedAddress, UnnamedAuthor) as err:
         cancel_submission(submission)  # changes Submission.state
         create_submission_event(None, submission, f"Submission rejected: {err.describe()}")
         return
-        
+
     if not submitter_is_author(submission):
         cancel_submission(submission)  # changes Submission.state
         create_submission_event(
@@ -1648,7 +1692,7 @@ def process_and_accept_uploaded_submission(submission):
             submission,
             "Submission rejected: There is no active email address to send the confirmation request to",
         )
-    except UnattachedAddress as err:
+    except (UnattachedAddress, UnnamedAuthor) as err:
         cancel_submission(submission)  # changes Submission.state
         create_submission_event(None, submission, f"Submission rejected: {err.describe()}")
 

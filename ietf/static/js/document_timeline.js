@@ -75,20 +75,13 @@ function measure_labels(chart) {
 }
 
 function scale_x(right) {
-    var domain_end = d3.max(data, function (d) { return d.published; });
     now = Date.now();
-
-    // documents that don't expire (e.g., RFCs) have a bar that runs up to now
-    var last = data[data.length - 2];
-    if (last && !last.name.match(/^draft-/) && domain_end < now) {
-        domain_end = new Date(now);
-    }
 
     // scale data to width of container minus y label width
     x_scale = d3.scaleTime()
         .domain([
             d3.min(data, function (d) { return d.published; }),
-            domain_end
+            d3.max(data, function (d) { return d.published; })
         ])
         .range([y_label_width, right]);
 
@@ -129,10 +122,13 @@ function layout() {
     var y = 0;
 
     items.forEach(function (d, i) {
+        // bars that run on past the end of the scale (e.g., an RFC, which
+        // doesn't expire) are cut off at the right edge
+        var w = Math.min(bar_width(d, i),
+            Math.max(x_scale.range()[1] - x_scale(d.published), 0));
         d.w = mode === "full" ?
-            Math.max(bar_width(d, i), label_w[d.rev] + label_padding,
-                min_bar_width) :
-            Math.max(bar_width(d, i), 1); // keep very short bars visible
+            Math.max(w, label_w[d.rev] + label_padding, min_bar_width) :
+            Math.max(w, 1); // keep very short bars visible
         right = Math.max(right, x_scale(d.published) + d.w);
     });
 
@@ -178,7 +174,9 @@ function update_timeline() {
     scale_x(width);
     var right = layout();
     var limit = width;
-    for (var tries = 0; right > width && tries < 5; tries++) {
+    // compact mode is strictly proportional, so never squeezed
+    for (var tries = 0; mode === "full" && right > width && tries < 5;
+        tries++) {
         // bars at the end are wider than the room left; squeeze the scale
         limit -= right - width + 0.5;
         scale_x(limit);
