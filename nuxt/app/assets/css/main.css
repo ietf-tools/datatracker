@@ -1,0 +1,47 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: 1.5;
+    background-color: var(--bg-body);
+    color: var(--fg-default);
+  }
+
+  body {
+    margin: 0;
+    font-feature-settings: "calt" off;
+  }
+
+  /* Underlined, so links in running text do not rely on color alone (WCAG 1.4.1). */
+  a {
+    color: var(--fg-link);
+    text-decoration: underline;
+  }
+
+  /* Focus indicator for all focusable elements (WCAG 2.4.7, 2.4.13). */
+  :focus-visible {
+    outline: 2px solid var(--edge-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* In forced colors mode, use the system Highlight color. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

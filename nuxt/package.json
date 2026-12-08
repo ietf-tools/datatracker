@@ -11,7 +11,9 @@
     "test": "npm run test:lint && npm run test:unittests && npm run test:types",
     "test:lint": "oxlint",
     "test:unittests": "vitest run",
-    "test:types": "nuxt typecheck"
+    "test:types": "nuxt typecheck",
+    "tokens": "node scripts/build-tokens.ts",
+    "tokens:derive": "node scripts/derive-bootstrap.mjs"
   },
   "dependencies": {
     "@hey-api/openapi-ts": "0.99.0",
