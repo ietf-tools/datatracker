@@ -29,11 +29,21 @@ class MenuNodeSerializer(serializers.Serializer):
     children = MenuNodeListField(required=False)
 
 
+class FooterSerializer(serializers.Serializer):
+    links = MenuNodeSerializer(many=True)
+    version = serializers.CharField()
+    patch = serializers.CharField()
+    branch = serializers.CharField()
+    git_hash = serializers.CharField()
+    bug_report_email_address = serializers.CharField(allow_null=True)
+
+
 class SiteResponseSerializer(serializers.Serializer):
-    """Header data that is identical for every visitor."""
+    """Header and footer data that is identical for every visitor."""
 
     menu = MenuNodeSerializer(many=True)
     user_menu = MenuNodeSerializer()
+    footer = FooterSerializer()
 
 
 class GroupMenuResponseSerializer(serializers.Serializer):

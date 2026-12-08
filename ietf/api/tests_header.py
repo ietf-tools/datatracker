@@ -76,7 +76,7 @@ class SiteApiTests(HeaderApiTestCase):
         r = self.client.get(self.path)
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         data = r.json()
-        self.assertEqual(set(data), {"menu", "user_menu"})
+        self.assertEqual(set(data), {"menu", "user_menu", "footer"})
         self.assertNodes(data["menu"])
         self.assertEqual(
             [n["label"] for n in data["menu"]],
@@ -84,6 +84,15 @@ class SiteApiTests(HeaderApiTestCase):
         )
         self.assertNodes([data["user_menu"]])
         self.assertEqual(data["user_menu"]["id"], "user")
+        footer = data["footer"]
+        self.assertEqual(
+            set(footer),
+            {"links", "version", "patch", "branch", "git_hash", "bug_report_email_address"},
+        )
+        self.assertNodes(footer["links"])
+        self.assertIn("Privacy Statement", collect_labels(footer["links"]))
+        for key in ("version", "patch", "branch", "git_hash"):
+            self.assertIsInstance(footer[key], str)
 
     def test_node_ids(self):
         ids = collect_node_ids(self.client.get(self.path).json()["menu"])

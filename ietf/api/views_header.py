@@ -1,6 +1,7 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
 """Site header APIs: anonymous site and group menu data, and per-user menu data."""
 
+from django.conf import settings
 from django.middleware.csrf import get_token
 from django.urls import reverse as urlreverse
 from django.utils.decorators import method_decorator
@@ -38,7 +39,7 @@ class AnonymousHeaderAPIView(APIView):
 @extend_schema(
     responses=SiteResponseSerializer,
     description=(
-        "Menu data that is identical for every visitor, so shared caches "
+        "Menus and footer data that are identical for every visitor, so shared caches "
         "may store the response."
     ),
 )
@@ -47,6 +48,7 @@ class SiteView(AnonymousHeaderAPIView):
         response_data = {
             "menu": header_menu.build_site_menu(),
             "user_menu": header_menu.build_anonymous_user_menu(),
+            "footer": header_menu.build_footer_info(settings.BUG_REPORT_EMAIL),
         }
         return Response(SiteResponseSerializer(response_data).data)
 

@@ -13,6 +13,15 @@ export const menuNodeSchema = z.object({
     children: z.array(z.lazy((): any => menuNodeSchema)).optional()
 });
 
+export const footerSchema = z.object({
+    links: z.array(menuNodeSchema),
+    version: z.string(),
+    patch: z.string(),
+    branch: z.string(),
+    git_hash: z.string(),
+    bug_report_email_address: z.string().nullable()
+});
+
 /**
  * Group menus keyed by the id of the parent node in the site menu.
  */
@@ -36,11 +45,12 @@ export const myHeaderResponseSchema = z.object({
 });
 
 /**
- * Header data that is identical for every visitor.
+ * Header and footer data that is identical for every visitor.
  */
 export const siteResponseSchema = z.object({
     menu: z.array(menuNodeSchema),
-    user_menu: menuNodeSchema
+    user_menu: menuNodeSchema,
+    footer: footerSchema
 });
 
 export const anonV1SiteJsonRetrieveResponseSchema = siteResponseSchema;

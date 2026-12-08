@@ -4,9 +4,10 @@ import type { MenuNode } from './menu'
 
 // Types inferred from the generated Zod schemas (nuxt/openapi/schema.json). Only the recursive
 // MenuNode fields are restated.
-export type SiteResponse = Omit<z.infer<typeof siteResponseSchema>, 'menu' | 'user_menu'> & {
+export type SiteResponse = Omit<z.infer<typeof siteResponseSchema>, 'menu' | 'user_menu' | 'footer'> & {
   menu: MenuNode[]
   user_menu: MenuNode
+  footer: Omit<z.infer<typeof siteResponseSchema>['footer'], 'links'> & { links: MenuNode[] }
 }
 
 export type GroupMenuResponse = Record<string, MenuNode[]>

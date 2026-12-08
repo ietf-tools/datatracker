@@ -9,7 +9,7 @@
         "/api/anon/v1/_site.json": {
             "get": {
                 "operationId": "anon_v1__site.json_retrieve",
-                "description": "Menu data that is identical for every visitor, so shared caches may store the response.",
+                "description": "Menus and footer data that are identical for every visitor, so shared caches may store the response.",
                 "tags": [
                     "anon"
                 ],
@@ -84,6 +84,41 @@
     },
     "components": {
         "schemas": {
+            "Footer": {
+                "type": "object",
+                "properties": {
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MenuNode"
+                        }
+                    },
+                    "version": {
+                        "type": "string"
+                    },
+                    "patch": {
+                        "type": "string"
+                    },
+                    "branch": {
+                        "type": "string"
+                    },
+                    "git_hash": {
+                        "type": "string"
+                    },
+                    "bug_report_email_address": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "branch",
+                    "bug_report_email_address",
+                    "git_hash",
+                    "links",
+                    "patch",
+                    "version"
+                ]
+            },
             "GroupMenuResponse": {
                 "type": "object",
                 "description": "Group menus keyed by the id of the parent node in the site menu.",
@@ -192,7 +227,7 @@
             },
             "SiteResponse": {
                 "type": "object",
-                "description": "Header data that is identical for every visitor.",
+                "description": "Header and footer data that is identical for every visitor.",
                 "properties": {
                     "menu": {
                         "type": "array",
@@ -202,9 +237,13 @@
                     },
                     "user_menu": {
                         "$ref": "#/components/schemas/MenuNode"
+                    },
+                    "footer": {
+                        "$ref": "#/components/schemas/Footer"
                     }
                 },
                 "required": [
+                    "footer",
                     "menu",
                     "user_menu"
                 ]

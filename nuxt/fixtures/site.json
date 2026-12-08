@@ -347,5 +347,50 @@
         ]
       }
     ]
+  },
+  "footer": {
+    "links": [
+      {
+        "label": "IETF",
+        "href": "https://www.ietf.org/"
+      },
+      {
+        "label": "IESG",
+        "href": "https://www.ietf.org/iesg/"
+      },
+      {
+        "label": "IAB",
+        "href": "https://www.iab.org/"
+      },
+      {
+        "label": "IRTF",
+        "href": "https://www.irtf.org/"
+      },
+      {
+        "label": "IETF LLC",
+        "href": "https://www.ietf.org/llc/"
+      },
+      {
+        "label": "IPMC",
+        "href": "https://www.ietf-ipm.org"
+      },
+      {
+        "label": "RFC Editor",
+        "href": "https://www.rfc-editor.org/"
+      },
+      {
+        "label": "IANA",
+        "href": "https://www.iana.org/"
+      },
+      {
+        "label": "Privacy Statement",
+        "href": "https://www.ietf.org/privacy-statement/"
+      }
+    ],
+    "version": "-dev",
+    "patch": "",
+    "branch": "nuxt-gen",
+    "git_hash": "head",
+    "bug_report_email_address": "tools-help@ietf.org"
   }
 }

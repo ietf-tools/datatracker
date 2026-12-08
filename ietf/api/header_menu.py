@@ -5,7 +5,7 @@ A menu node is a dict with a ``label`` and optionally ``href``, ``children`` and
 with children and no ``href`` is a labelled group.
 
 The anonymous builders (``build_site_menu``, ``build_anonymous_user_menu``,
-``build_group_menus_by_parent_id``) MUST NOT depend on the user.
+``build_footer_links``, ``build_group_menus_by_parent_id``) MUST NOT depend on the user.
 ``build_user_menu_items_by_node_id`` and ``build_authenticated_user_menu`` hold all role logic.
 
 ``build_user_menu_items_by_node_id`` returns nodes keyed by the ``id`` of the node they are
@@ -19,6 +19,7 @@ The node id values are part of the JSON contract with the Nuxt front end. Do not
 from django.urls import reverse as urlreverse
 from django.utils.text import capfirst
 
+from ietf import __version__, __patch__, __release_branch__, __release_hash__
 from ietf.doc.templatetags.managed_groups import (
     docman_groups,
     managed_review_groups,
@@ -32,7 +33,7 @@ from ietf.ietfauth.utils import has_role
 from ietf.meeting.helpers import can_request_interim_meeting
 from ietf.name.models import GroupTypeName
 
-# Absolute URLs of off-site pages linked from the menus.
+# Absolute URLs of off-site pages linked from the menus and footer.
 MEETING_REGISTRATION_URL = "https://www.ietf.org/how/meetings/register/"
 SYSTEM_STATUS_URL = "https://status.ietf.org"
 BUG_REPORT_URL = "https://github.com/ietf-tools/datatracker/issues/new/choose"
@@ -40,6 +41,15 @@ IETF_MAILING_LISTS_URL = "https://mailman3.ietf.org/mailman3/lists/"
 IRTF_MAILING_LISTS_URL = "https://mailman3.irtf.org/mailman3/lists/"
 IAB_MAILING_LISTS_URL = "https://mailman3.iab.org/mailman3/lists/"
 RFC_EDITOR_MAILING_LISTS_URL = "https://mailman3.rfc-editor.org/mailman3/lists/"
+IETF_HOME_URL = "https://www.ietf.org/"
+IESG_HOME_URL = "https://www.ietf.org/iesg/"
+IAB_HOME_URL = "https://www.iab.org/"
+IRTF_HOME_URL = "https://www.irtf.org/"
+IETF_LLC_HOME_URL = "https://www.ietf.org/llc/"
+IPMC_HOME_URL = "https://www.ietf-ipm.org"
+RFC_EDITOR_HOME_URL = "https://www.rfc-editor.org/"
+IANA_HOME_URL = "https://www.iana.org/"
+PRIVACY_STATEMENT_URL = "https://www.ietf.org/privacy-statement/"
 
 IAB_ACRONYM = "iab"
 IESG_ACRONYM = "iesg"
@@ -247,6 +257,31 @@ def build_anonymous_user_menu():
         _build_subscriptions_menu(),
         node_id=USER_NODE_ID,
     )
+
+
+def build_footer_links():
+    return [
+        build_menu_node("IETF", href=IETF_HOME_URL),
+        build_menu_node("IESG", href=IESG_HOME_URL),
+        build_menu_node("IAB", href=IAB_HOME_URL),
+        build_menu_node("IRTF", href=IRTF_HOME_URL),
+        build_menu_node("IETF LLC", href=IETF_LLC_HOME_URL),
+        build_menu_node("IPMC", href=IPMC_HOME_URL),
+        build_menu_node("RFC Editor", href=RFC_EDITOR_HOME_URL),
+        build_menu_node("IANA", href=IANA_HOME_URL),
+        build_menu_node("Privacy Statement", href=PRIVACY_STATEMENT_URL),
+    ]
+
+
+def build_footer_info(bug_report_email_address):
+    return {
+        "links": build_footer_links(),
+        "version": __version__,
+        "patch": __patch__ or "",
+        "branch": __release_branch__ or "",
+        "git_hash": __release_hash__ or "",
+        "bug_report_email_address": bug_report_email_address or None,
+    }
 
 
 def build_group_menus_by_parent_id():

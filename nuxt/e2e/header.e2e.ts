@@ -70,11 +70,12 @@ test('skip link is the first tab stop, becomes visible, and moves focus to the h
   expect(new URL(page.url()).hash).toBe('')
 })
 
-test('landmarks: one banner, one labelled main nav, main', async ({ page }) => {
+test('landmarks: one banner, one labelled main nav, main, contentinfo', async ({ page }) => {
   await openPageWhenReady(page)
   await expect(page.getByRole('banner')).toHaveCount(1)
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(1)
   await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page.getByRole('contentinfo')).toHaveCount(1)
 })
 
 test('without JavaScript the menu iframe is below the header and does not cover the page', async ({ browser }) => {
@@ -195,7 +196,7 @@ test('survives the WCAG 1.4.12 text spacing overrides without clipping or overfl
     content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }'
   })
   const clipped = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('header *'))
+    Array.from(document.querySelectorAll('header *, footer *:not(.sr-only)'))
       .filter((el) => !el.classList.contains('sr-only'))
       .filter((el) => {
         const style = getComputedStyle(el)
