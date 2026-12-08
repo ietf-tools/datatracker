@@ -9,6 +9,7 @@ import {
   FAVICON_32_PATH,
   FONT_STYLESHEET_URLS,
   MASK_ICON_PATH,
+  STATUS_LATEST_PATH,
   WEB_MANIFEST_PATH
 } from './app/utils/urls'
 
@@ -41,7 +42,8 @@ export default defineNuxtConfig({
     devProxy: {
       // Django rejects a POST whose Origin differs from its Host (CSRF), so the Origin is Django's.
       [API_PATH_PREFIX]: { target: `${djangoOrigin}${API_PATH_PREFIX}`, changeOrigin: true, headers: { Origin: djangoOrigin } },
-      [DOC_SEARCH_SUGGESTIONS_PATH]: { target: `${djangoOrigin}${DOC_SEARCH_SUGGESTIONS_PATH}`, changeOrigin: true }
+      [DOC_SEARCH_SUGGESTIONS_PATH]: { target: `${djangoOrigin}${DOC_SEARCH_SUGGESTIONS_PATH}`, changeOrigin: true },
+      [STATUS_LATEST_PATH]: { target: `${djangoOrigin}${STATUS_LATEST_PATH}`, changeOrigin: true }
     }
   },
   runtimeConfig: {

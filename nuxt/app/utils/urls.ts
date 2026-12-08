@@ -9,6 +9,7 @@ export const PROFILE_PATH = `${ACCOUNTS_PATH_PREFIX}profile/` as const
 export const ABOUT_PATH = '/release/about'
 export const DOC_SEARCH_PATH = '/doc/search/'
 export const DOC_SEARCH_SUGGESTIONS_PATH = '/doc/select2search/document/all/'
+export const STATUS_LATEST_PATH = '/status/latest.json'
 
 // Django APIs. The OpenAPI schema (openapi/schema.json) describes them.
 export const API_PATH_PREFIX = '/api/'

@@ -6,7 +6,7 @@ import { normaliseIds } from './support/normalise'
 import { DESKTOP_VIEWPORT, REFLOW_SHORT_VIEWPORT } from './support/viewports'
 import { HTTP_STATUS } from '../app/utils/http.ts'
 import { WCAG22_MIN_FOCUS_OUTLINE_PX, WCAG22_MIN_TARGET_SIZE_PX, WCAG2_NON_TEXT_CONTRAST_RATIO_MIN, WCAG2_REFLOW_VIEWPORT_WIDTH_PX, WCAG2_TEXT_CONTRAST_RATIO_MIN } from '../design/wcag2/thresholds.ts'
-import { API_MY_HEADER_PATH, DOC_SEARCH_SUGGESTIONS_PATH, HOME_PATH } from '../app/utils/urls'
+import { API_MY_HEADER_PATH, DOC_SEARCH_SUGGESTIONS_PATH, HOME_PATH, STATUS_LATEST_PATH } from '../app/utils/urls'
 import { measureBoundingBox } from './support/measureBoundingBox'
 
 const SHORT_DESKTOP_VIEWPORT = { width: DESKTOP_VIEWPORT.width, height: 500 }
@@ -19,6 +19,7 @@ const WIDTHS_ACROSS_BREAKPOINTS_PX = [WCAG2_REFLOW_VIEWPORT_WIDTH_PX, 576, SEARC
 const TARGET_SIZE_VIEWPORT_HEIGHT_PX = 800
 const FOCUS_LABEL_MAX_CHARS = 30
 const MAX_NO_JS_HEADER_HEIGHT_PX = 100
+const LONGER_THAN_TOAST_AUTO_DISMISS_MS = 6000
 const GROUP_PANE_HEIGHT_TOLERANCE_PX = 1
 const MIN_DECLARED_ICON_LINKS = 5
 const DEFAULT_MAX_FOCUS_STOPS = 120
@@ -207,6 +208,32 @@ test('survives the WCAG 1.4.12 text spacing overrides without clipping or overfl
   expect(clipped).toEqual([])
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
+})
+
+test.describe('site status notice', () => {
+  const notice = { hasMessage: true, id: 7, title: 'Maintenance tonight', body: 'Brief downtime.', url: '/status/maintenance', date: '2026-12-02' }
+
+  test('shows an active notice, does not time out, and stays dismissed', async ({ page }) => {
+    await page.route(`**${STATUS_LATEST_PATH}`, (route) => route.fulfill({ json: notice }))
+    await openPageWhenReady(page)
+    const toast = page.getByTestId('status-7')
+    await expect(toast).toBeVisible()
+    await expect(toast.getByRole('link', { name: /Read more/ })).toHaveAttribute('href', '/status/maintenance')
+    await page.waitForTimeout(LONGER_THAN_TOAST_AUTO_DISMISS_MS) // Reka's default auto-dismiss is 5s
+    await expect(toast).toBeVisible()
+    expect((await createAxeBuilder(page).analyze()).violations).toEqual([])
+    await toast.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(toast).toHaveCount(0)
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByTestId('status-7')).toHaveCount(0)
+  })
+
+  test('shows nothing when there is no notice', async ({ page }) => {
+    await page.route(`**${STATUS_LATEST_PATH}`, (route) => route.fulfill({ json: { hasMessage: false } }))
+    await openPageWhenReady(page)
+    await expect(page.getByTestId('status-7')).toHaveCount(0)
+  })
 })
 
 test('no API contract warnings are logged in the browser', async ({ page }) => {
