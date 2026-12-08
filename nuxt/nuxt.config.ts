@@ -21,6 +21,9 @@ const themeScriptJs = `(()=>{try{var t=localStorage.getItem('theme')||'auto';if(
 const djangoOrigin = process.env.DJANGO_ORIGIN ?? DJANGO_ORIGIN_DEFAULT
 
 const NUXT_DEV_PORT = 8001
+// Expiry policy of the global anonymous data cache, in seconds.
+const SITE_CACHE_MAX_AGE_SECONDS = 300
+const SITE_CACHE_STALE_MAX_AGE_SECONDS = 3600
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -48,7 +51,11 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     // Django origin for anonymous SSR data. Cookies MUST NOT be forwarded.
-    djangoOrigin
+    djangoOrigin,
+    // Expiry policy, in seconds, for the global anonymous data that the server caches in memory.
+    // Within maxAgeSeconds it is reused. Up to staleMaxAgeSeconds it is served stale while refreshing.
+    // Override with NUXT_SITE_CACHE_MAX_AGE_SECONDS and NUXT_SITE_CACHE_STALE_MAX_AGE_SECONDS.
+    siteCache: { maxAgeSeconds: SITE_CACHE_MAX_AGE_SECONDS, staleMaxAgeSeconds: SITE_CACHE_STALE_MAX_AGE_SECONDS }
   },
   app: {
     head: {
