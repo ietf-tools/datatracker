@@ -1,3 +1,5 @@
+// Paths and URLs used by the app. Django-owned routes are linked with plain anchors (see routes.ts).
+
 // Nuxt routes
 export const HOME_PATH = '/'
 export const SITE_MENU_PATH = '/site-menu'
@@ -10,9 +12,16 @@ export const ABOUT_PATH = '/release/about'
 export const DOC_SEARCH_PATH = '/doc/search/'
 export const DOC_SEARCH_SUGGESTIONS_PATH = '/doc/select2search/document/all/'
 export const STATUS_LATEST_PATH = '/status/latest.json'
+// Requested by the Django-rendered sign-in page, so the dev server proxies it.
+export const LEGACY_GROUP_MENU_PATH = '/group/groupmenu.json'
+
+// Django assets
+export const STATIC_PATH_PREFIX = '/static/'
+export const SHARED_STATIC_PATH_PREFIX = '/_static/'
 
 // Django APIs. The OpenAPI schema (openapi/schema.json) describes them.
 export const API_PATH_PREFIX = '/api/'
+// Nuxt server route that serves the cached global anonymous data to server-side rendering
 export const INTERNAL_SITE_PATH = '/_internal/site.json'
 export const API_SITE_PATH = `${API_PATH_PREFIX}anon/v1/_site.json` as const
 export const API_GROUP_MENU_PATH = `${API_PATH_PREFIX}anon/v1/group-menu.json` as const
@@ -59,4 +68,3 @@ export const buildLoginRelativeUrl = (returnToRelativeUrl: string) =>
 
 export const buildDocSearchRelativeUrl = (name: string) =>
   `${DOC_SEARCH_PATH}?name=${encodeURIComponent(name)}&rfcs=on&activedrafts=on&olddrafts=on` as const
-

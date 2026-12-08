@@ -8,7 +8,10 @@ import {
   FAVICON_16_PATH,
   FAVICON_32_PATH,
   FONT_STYLESHEET_URLS,
+  LEGACY_GROUP_MENU_PATH,
   MASK_ICON_PATH,
+  SHARED_STATIC_PATH_PREFIX,
+  STATIC_PATH_PREFIX,
   STATUS_LATEST_PATH,
   WEB_MANIFEST_PATH
 } from './app/utils/urls'
@@ -41,12 +44,18 @@ export default defineNuxtConfig({
   },
   devServer: { port: NUXT_DEV_PORT },
   nitro: {
-    // Dev only. Proxies the API, as the Cloudflare Worker does in production.
+    // Dev only. Proxies the API and the Django routes that the sign-in page uses, as the Cloudflare
+    // Worker does in production.
     devProxy: {
       // Django rejects a POST whose Origin differs from its Host (CSRF), so the Origin is Django's.
       [API_PATH_PREFIX]: { target: `${djangoOrigin}${API_PATH_PREFIX}`, changeOrigin: true, headers: { Origin: djangoOrigin } },
       [DOC_SEARCH_SUGGESTIONS_PATH]: { target: `${djangoOrigin}${DOC_SEARCH_SUGGESTIONS_PATH}`, changeOrigin: true },
-      [STATUS_LATEST_PATH]: { target: `${djangoOrigin}${STATUS_LATEST_PATH}`, changeOrigin: true }
+      [STATUS_LATEST_PATH]: { target: `${djangoOrigin}${STATUS_LATEST_PATH}`, changeOrigin: true },
+      // Assets of the Django-rendered pages that the dev server serves, such as the sign-in page.
+      // The /accounts/ routes are proxied by server/middleware/django-accounts.dev.ts.
+      [LEGACY_GROUP_MENU_PATH]: { target: `${djangoOrigin}${LEGACY_GROUP_MENU_PATH}`, changeOrigin: true },
+      [STATIC_PATH_PREFIX]: { target: `${djangoOrigin}${STATIC_PATH_PREFIX}`, changeOrigin: true },
+      [SHARED_STATIC_PATH_PREFIX]: { target: `${djangoOrigin}${SHARED_STATIC_PATH_PREFIX}`, changeOrigin: true }
     }
   },
   runtimeConfig: {
