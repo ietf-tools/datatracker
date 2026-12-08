@@ -1,0 +1,43 @@
+{
+  "name": "datatracker-nuxt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "test": "npm run test:lint && npm run test:unittests && npm run test:types",
+    "test:lint": "oxlint",
+    "test:unittests": "vitest run",
+    "test:types": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vueuse/core": "^15.1.0",
+    "es-toolkit": "^1.53.2",
+    "nuxt": "^4.7.0",
+    "reka-ui": "^2.12.0",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.46",
+    "vue-router": "^5.5.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.62.1",
+    "@types/node": "^24.19.4",
+    "oxlint": "^1.96.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "overrides": {
+    "playwright-core": "$@playwright/test"
+  }
+}
