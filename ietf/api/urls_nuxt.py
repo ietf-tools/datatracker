@@ -12,7 +12,7 @@ run in the dev container whenever the serializers or views change, and MUST be f
 
 from django.urls import include, path
 
-from ietf.api import views_header, views_home
+from ietf.api import views_header, views_home, views_profile
 
 nuxt_patterns = [
     path("anon/v1/_site.json", views_header.SiteView.as_view(), name="ietf.api.header.site"),
@@ -23,6 +23,32 @@ nuxt_patterns = [
     ),
     path("my/v1/header.json", views_header.MyHeaderView.as_view(), name="ietf.api.header.my"),
     path("anon/v1/home.json", views_home.HomeView.as_view(), name="ietf.api.home"),
+    path("my/v1/accounts/profile.json", views_profile.ProfileView.as_view(), name="ietf.api.profile"),
+    path(
+        "my/v1/accounts/profile/details/",
+        views_profile.ProfileDetailsView.as_view(),
+        name="ietf.api.profile.details",
+    ),
+    path(
+        "my/v1/accounts/profile/ascii-suggestion/",
+        views_profile.AsciiSuggestionView.as_view(),
+        name="ietf.api.profile.ascii-suggestion",
+    ),
+    path(
+        "my/v1/accounts/profile/emails/",
+        views_profile.ProfileEmailsView.as_view(),
+        name="ietf.api.profile.emails",
+    ),
+    path(
+        "my/v1/accounts/profile/new-email/",
+        views_profile.NewEmailsView.as_view(),
+        name="ietf.api.profile.new-email",
+    ),
+    path(
+        "my/v1/accounts/profile/roles/",
+        views_profile.ProfileRolesView.as_view(),
+        name="ietf.api.profile.roles",
+    ),
 ]
 
 urlpatterns = [path("api/", include(nuxt_patterns))]

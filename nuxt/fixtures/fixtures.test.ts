@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { groupMenuResponseSchema, homeResponseSchema, myHeaderResponseSchema, siteResponseSchema } from '../app/api/generated/zod.gen'
+import { groupMenuResponseSchema, homeResponseSchema, myHeaderResponseSchema, profileResponseSchema, siteResponseSchema } from '../app/api/generated/zod.gen'
 import type { MenuNode } from '../app/types/menu'
 import { mergeMenuItems } from '../app/utils/menu'
 import groupMenu from './group-menu.json'
 import home from './home.json'
 import myAnonymous from './my-header.anonymous.json'
 import myAd from './my-header.ad.json'
+import profile from './profile.json'
 import site from './site.json'
 
 // site.json, group-menu.json, home.json and my-header.anonymous.json are captured from the endpoints.
@@ -18,6 +19,7 @@ describe('fixtures match the OpenAPI contract', () => {
   test('home.json', () => expect(homeResponseSchema.safeParse(home).error?.issues ?? []).toEqual([]))
   test('my-header.anonymous.json', () => expect(myHeaderResponseSchema.safeParse(myAnonymous).error?.issues ?? []).toEqual([]))
   test('my-header.ad.json', () => expect(myHeaderResponseSchema.safeParse(myAd).error?.issues ?? []).toEqual([]))
+  test('profile.json', () => expect(profileResponseSchema.safeParse(profile).error?.issues ?? []).toEqual([]))
 })
 
 describe('fixtures agree with each other', () => {

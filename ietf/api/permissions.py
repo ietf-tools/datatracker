@@ -37,3 +37,12 @@ class BelongsToOwnPerson(permissions.BasePermission):
         return (
             hasattr(obj, "person") and obj.person == request.user.person
         )
+
+
+class HasPerson(permissions.BasePermission):
+    """Permission for a signed-in user that has a Person"""
+
+    message = "Your account has no person record."
+
+    def has_permission(self, request, view):
+        return hasattr(request.user, "person")

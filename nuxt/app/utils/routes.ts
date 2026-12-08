@@ -1,8 +1,8 @@
-import { HOME_PATH, SITE_MENU_PATH } from './urls'
+import { HOME_PATH, PROFILE_PATH, SITE_MENU_PATH } from './urls'
 
 // Routes served by Nuxt. Links to any other route MUST be plain <a>, because Django serves it.
 // This list MUST stay in sync with the Cloudflare Worker allowlist.
-export const nuxtOwnedPaths: readonly string[] = [HOME_PATH, SITE_MENU_PATH]
+export const nuxtOwnedPaths: readonly string[] = [HOME_PATH, SITE_MENU_PATH, PROFILE_PATH]
 
 /** The character that starts the query or the fragment of an href. */
 const QUERY_OR_FRAGMENT_START_PATTERN = /[?#]/

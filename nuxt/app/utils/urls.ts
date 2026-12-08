@@ -18,6 +18,12 @@ export const API_SITE_PATH = `${API_PATH_PREFIX}anon/v1/_site.json` as const
 export const API_GROUP_MENU_PATH = `${API_PATH_PREFIX}anon/v1/group-menu.json` as const
 export const API_HOME_PATH = `${API_PATH_PREFIX}anon/v1/home.json` as const
 export const API_MY_HEADER_PATH = `${API_PATH_PREFIX}my/v1/header.json` as const
+export const API_PROFILE_PATH = `${API_PATH_PREFIX}my/v1/accounts/profile.json` as const
+export const API_PROFILE_DETAILS_PATH = `${API_PATH_PREFIX}my/v1/accounts/profile/details/` as const
+export const API_PROFILE_ASCII_SUGGESTION_PATH = `${API_PATH_PREFIX}my/v1/accounts/profile/ascii-suggestion/` as const
+export const API_PROFILE_EMAILS_PATH = `${API_PATH_PREFIX}my/v1/accounts/profile/emails/` as const
+export const API_PROFILE_NEW_EMAIL_PATH = `${API_PATH_PREFIX}my/v1/accounts/profile/new-email/` as const
+export const API_PROFILE_ROLES_PATH = `${API_PATH_PREFIX}my/v1/accounts/profile/roles/` as const
 
 // Images served from public/
 export const IETF_LOGO_PATH = '/ietf-logo.svg'
