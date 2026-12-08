@@ -1,0 +1,44 @@
+{
+  "is_authenticated": true,
+  "username": "area.director",
+  "display_name": "Area Director",
+  "user_menu": {
+    "label": "area.director",
+    "id": "user",
+    "children": [
+      { "label": "Account info", "href": "/accounts/profile/" },
+      { "label": "Public profile page", "href": "/person/Area%20Director" },
+      { "label": "Preferences", "href": "/accounts/settings/" },
+      { "label": "Change password", "href": "/accounts/changepw/" },
+      { "label": "Change username", "href": "/accounts/changeusername/" },
+      {
+        "label": "List subscriptions",
+        "id": "user.subscriptions",
+        "children": [
+          { "label": "IETF Lists", "href": "https://mailman3.ietf.org/mailman3/lists/" },
+          { "label": "IRTF Lists", "href": "https://mailman3.irtf.org/mailman3/lists/" }
+        ]
+      },
+      {
+        "label": "AD dashboard",
+        "children": [
+          { "label": "My docs", "href": "/doc/ad/area.director/" },
+          { "label": "Next telechat", "href": "/iesg/agenda/documents/" },
+          { "label": "Discusses", "href": "/iesg/discusses/" },
+          { "label": "Milestone review", "href": "/iesg/milestones/" },
+          { "label": "Last Call docs", "href": "/doc/in-last-call/" }
+        ]
+      }
+    ]
+  },
+  "items": {
+    "documents": [
+      { "label": "My tracked docs", "href": "/personal/area.director/" },
+      { "label": "RFC status changes", "href": "/doc/status-changes/" }
+    ],
+    "meetings": [
+      { "label": "Request an interim meeting", "href": "/meeting/interim/request/" }
+    ]
+  },
+  "sign_out": { "post_url": "/accounts/logout/", "csrf_token": "fixture-csrf-token" }
+}

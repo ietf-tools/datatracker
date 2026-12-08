@@ -1,0 +1,831 @@
+{
+  "groups.iab": [
+    {
+      "label": "Top Level Groups",
+      "children": [
+        {
+          "label": "iab — Internet Architecture Board",
+          "href": "/group/iab/"
+        }
+      ]
+    },
+    {
+      "label": "IAB Programs",
+      "children": [
+        {
+          "label": "edm — Evolvability, Deployability, & Maintainability",
+          "href": "/program/edm/"
+        }
+      ]
+    },
+    {
+      "label": "IAB Administrative Support Groups",
+      "children": [
+        {
+          "label": "iabisoc — IAB-ISOC Policy Coordination",
+          "href": "/iabasg/iabisoc/"
+        },
+        {
+          "label": "ietf3gpp — IETF-3GPP",
+          "href": "/iabasg/ietf3gpp/"
+        },
+        {
+          "label": "ietfiana — IETF-IANA",
+          "href": "/iabasg/ietfiana/"
+        },
+        {
+          "label": "ietfieee — IETF-IEEE",
+          "href": "/iabasg/ietfieee/"
+        },
+        {
+          "label": "ietfw3c — IETF-W3C",
+          "href": "/iabasg/ietfw3c/"
+        }
+      ]
+    },
+    {
+      "label": "Area Groups",
+      "children": [
+        {
+          "label": "iabopen — IAB Open Meeting",
+          "href": "/ag/iabopen/"
+        }
+      ]
+    }
+  ],
+  "groups.int": [
+    {
+      "label": "Working Groups",
+      "children": [
+        {
+          "label": "6lo — IPv6 over Networks of Resource-constrained Nodes",
+          "href": "/wg/6lo/"
+        },
+        {
+          "label": "6man — IPv6 Maintenance",
+          "href": "/wg/6man/"
+        },
+        {
+          "label": "add — Adaptive DNS Discovery",
+          "href": "/wg/add/"
+        },
+        {
+          "label": "bpf — BPF/eBPF",
+          "href": "/wg/bpf/"
+        },
+        {
+          "label": "deleg — DNS Delegation",
+          "href": "/wg/deleg/"
+        },
+        {
+          "label": "dhc — Dynamic Host Configuration",
+          "href": "/wg/dhc/"
+        },
+        {
+          "label": "dmm — Distributed Mobility Management",
+          "href": "/wg/dmm/"
+        },
+        {
+          "label": "dnssd — Extensions for Scalable DNS Service Discovery",
+          "href": "/wg/dnssd/"
+        },
+        {
+          "label": "dtn — Delay/Disruption Tolerant Networking",
+          "href": "/wg/dtn/"
+        },
+        {
+          "label": "intarea — Internet Area Working Group",
+          "href": "/wg/intarea/"
+        },
+        {
+          "label": "ntp — Network Time Protocols",
+          "href": "/wg/ntp/"
+        },
+        {
+          "label": "schc — Static Context Header Compression",
+          "href": "/wg/schc/"
+        },
+        {
+          "label": "snac — Stub Network Auto Configuration for IPv6",
+          "href": "/wg/snac/"
+        },
+        {
+          "label": "tiptop — Taking IP To Other Planets",
+          "href": "/wg/tiptop/"
+        }
+      ]
+    }
+  ],
+  "groups.sec": [
+    {
+      "label": "Working Groups",
+      "children": [
+        {
+          "label": "ace — Authentication and Authorization for Constrained Environments",
+          "href": "/wg/ace/"
+        },
+        {
+          "label": "acme — Automated Certificate Management Environment",
+          "href": "/wg/acme/"
+        },
+        {
+          "label": "cose — CBOR Object Signing and Encryption",
+          "href": "/wg/cose/"
+        },
+        {
+          "label": "dance — DANE Authentication for Network Clients Everywhere",
+          "href": "/wg/dance/"
+        },
+        {
+          "label": "dult — Detecting Unwanted Location Trackers",
+          "href": "/wg/dult/"
+        },
+        {
+          "label": "emu — EAP Method Update",
+          "href": "/wg/emu/"
+        },
+        {
+          "label": "hpke — HPKE Publication, Kept Efficient",
+          "href": "/wg/hpke/"
+        },
+        {
+          "label": "ipsecme — IP Security Maintenance and Extensions",
+          "href": "/wg/ipsecme/"
+        },
+        {
+          "label": "jose — Javascript Object Signing and Encryption",
+          "href": "/wg/jose/"
+        },
+        {
+          "label": "keytrans — Key Transparency",
+          "href": "/wg/keytrans/"
+        },
+        {
+          "label": "kitten — Common Authentication Technology Next Generation",
+          "href": "/wg/kitten/"
+        },
+        {
+          "label": "lake — Lightweight Authenticated Key Exchange",
+          "href": "/wg/lake/"
+        },
+        {
+          "label": "lamps — Limited Additional Mechanisms for PKIX and SMIME",
+          "href": "/wg/lamps/"
+        },
+        {
+          "label": "mls — Messaging Layer Security",
+          "href": "/wg/mls/"
+        },
+        {
+          "label": "oauth — Web Authorization Protocol",
+          "href": "/wg/oauth/"
+        },
+        {
+          "label": "openpgp — Open Specification for Pretty Good Privacy",
+          "href": "/wg/openpgp/"
+        },
+        {
+          "label": "plants — PKI, Logs, And Tree Signatures",
+          "href": "/wg/plants/"
+        },
+        {
+          "label": "ppm — Privacy Preserving Measurement",
+          "href": "/wg/ppm/"
+        },
+        {
+          "label": "pquip — Post-Quantum Use In Protocols",
+          "href": "/wg/pquip/"
+        },
+        {
+          "label": "privacypass — Privacy Pass",
+          "href": "/wg/privacypass/"
+        },
+        {
+          "label": "radext — RADIUS EXTensions",
+          "href": "/wg/radext/"
+        },
+        {
+          "label": "rats — Remote ATtestation ProcedureS",
+          "href": "/wg/rats/"
+        },
+        {
+          "label": "scim — System for Cross-domain Identity Management",
+          "href": "/wg/scim/"
+        },
+        {
+          "label": "scitt — Supply Chain Integrity, Transparency, and Trust",
+          "href": "/wg/scitt/"
+        },
+        {
+          "label": "seat — Secure Evidence and Attestation Transport",
+          "href": "/wg/seat/"
+        },
+        {
+          "label": "secdispatch — Security Dispatch",
+          "href": "/wg/secdispatch/"
+        },
+        {
+          "label": "spice — Secure Patterns for Internet CrEdentials",
+          "href": "/wg/spice/"
+        },
+        {
+          "label": "sshm — Secure Shell Maintenance",
+          "href": "/wg/sshm/"
+        },
+        {
+          "label": "suit — Software Updates for Internet of Things",
+          "href": "/wg/suit/"
+        },
+        {
+          "label": "tls — Transport Layer Security",
+          "href": "/wg/tls/"
+        },
+        {
+          "label": "uta — Using TLS in Applications",
+          "href": "/wg/uta/"
+        }
+      ]
+    },
+    {
+      "label": "Area Groups",
+      "children": [
+        {
+          "label": "saag — Security Area Open Meeting",
+          "href": "/ag/saag/"
+        }
+      ]
+    }
+  ],
+  "groups.wit": [
+    {
+      "label": "Working Groups",
+      "children": [
+        {
+          "label": "aipref — AI Preferences",
+          "href": "/wg/aipref/"
+        },
+        {
+          "label": "avtcore — Audio/Video Transport Core Maintenance",
+          "href": "/wg/avtcore/"
+        },
+        {
+          "label": "ccwg — Congestion Control Working Group",
+          "href": "/wg/ccwg/"
+        },
+        {
+          "label": "cdni — Content Delivery Networks Interconnection",
+          "href": "/wg/cdni/"
+        },
+        {
+          "label": "core — Constrained RESTful Environments",
+          "href": "/wg/core/"
+        },
+        {
+          "label": "happy — Heuristics and Algorithms to Prioritize Protocol deploYment",
+          "href": "/wg/happy/"
+        },
+        {
+          "label": "httpapi — Building Blocks for HTTP APIs",
+          "href": "/wg/httpapi/"
+        },
+        {
+          "label": "httpbis — HTTP",
+          "href": "/wg/httpbis/"
+        },
+        {
+          "label": "masque — Multiplexed Application Substrate over QUIC Encryption",
+          "href": "/wg/masque/"
+        },
+        {
+          "label": "moq — Media Over QUIC",
+          "href": "/wg/moq/"
+        },
+        {
+          "label": "nfsv4 — Network File System Version 4",
+          "href": "/wg/nfsv4/"
+        },
+        {
+          "label": "quic — QUIC",
+          "href": "/wg/quic/"
+        },
+        {
+          "label": "scone — Standard Communication with Network Elements",
+          "href": "/wg/scone/"
+        },
+        {
+          "label": "tcpm — TCP Maintenance and Minor Extensions",
+          "href": "/wg/tcpm/"
+        },
+        {
+          "label": "tsvwg — Transport and Services Working Group",
+          "href": "/wg/tsvwg/"
+        },
+        {
+          "label": "webbotauth — Web Bot Auth",
+          "href": "/wg/webbotauth/"
+        },
+        {
+          "label": "webtrans — WebTransport",
+          "href": "/wg/webtrans/"
+        },
+        {
+          "label": "wish — WebRTC Ingest Signaling over HTTPS",
+          "href": "/wg/wish/"
+        }
+      ]
+    },
+    {
+      "label": "Area Groups",
+      "children": [
+        {
+          "label": "witarea — Web and Internet Transport Area Open Meeting",
+          "href": "/ag/witarea/"
+        }
+      ]
+    }
+  ],
+  "groups.ops": [
+    {
+      "label": "Working Groups",
+      "children": [
+        {
+          "label": "anima — Autonomic Networking Integrated Model and Approach",
+          "href": "/wg/anima/"
+        },
+        {
+          "label": "bmwg — Benchmarking Methodology",
+          "href": "/wg/bmwg/"
+        },
+        {
+          "label": "dconn — Domain Connect",
+          "href": "/wg/dconn/"
+        },
+        {
+          "label": "dnsop — Domain Name System Operations",
+          "href": "/wg/dnsop/"
+        },
+        {
+          "label": "green — Getting Ready for Energy-Efficient Networking",
+          "href": "/wg/green/"
+        },
+        {
+          "label": "grow — Global Routing Operations",
+          "href": "/wg/grow/"
+        },
+        {
+          "label": "iotops — IOT Operations",
+          "href": "/wg/iotops/"
+        },
+        {
+          "label": "ippm — IP Performance Measurement",
+          "href": "/wg/ippm/"
+        },
+        {
+          "label": "ivy — Network Inventory YANG",
+          "href": "/wg/ivy/"
+        },
+        {
+          "label": "mboned — MBONE Deployment",
+          "href": "/wg/mboned/"
+        },
+        {
+          "label": "mops — Media OPerationS",
+          "href": "/wg/mops/"
+        },
+        {
+          "label": "netconf — Network Configuration",
+          "href": "/wg/netconf/"
+        },
+        {
+          "label": "netmod — Network Modeling",
+          "href": "/wg/netmod/"
+        },
+        {
+          "label": "nmop — Network Management Operations",
+          "href": "/wg/nmop/"
+        },
+        {
+          "label": "onsen — Operationalizing Network & SErvice abstractioNs",
+          "href": "/wg/onsen/"
+        },
+        {
+          "label": "opsawg — Operations and Management Area Working Group",
+          "href": "/wg/opsawg/"
+        },
+        {
+          "label": "regext — Registration Protocols Extensions",
+          "href": "/wg/regext/"
+        },
+        {
+          "label": "sidrops — SIDR Operations",
+          "href": "/wg/sidrops/"
+        },
+        {
+          "label": "srv6ops — SRv6 Operations",
+          "href": "/wg/srv6ops/"
+        },
+        {
+          "label": "v6ops — IPv6 Operations",
+          "href": "/wg/v6ops/"
+        }
+      ]
+    },
+    {
+      "label": "Area Groups",
+      "children": [
+        {
+          "label": "opsarea — Operations & Management Area Open Meeting",
+          "href": "/ag/opsarea/"
+        }
+      ]
+    }
+  ],
+  "groups.art": [
+    {
+      "label": "Working Groups",
+      "children": [
+        {
+          "label": "asdf — A Semantic Definition Format for Data and Interactions of Things",
+          "href": "/wg/asdf/"
+        },
+        {
+          "label": "atp — Authenticated Transfer",
+          "href": "/wg/atp/"
+        },
+        {
+          "label": "calext — Calendaring Extensions",
+          "href": "/wg/calext/"
+        },
+        {
+          "label": "cbor — Concise Binary Object Representation Maintenance and Extensions",
+          "href": "/wg/cbor/"
+        },
+        {
+          "label": "cellar — Codec Encoding for LossLess Archiving and Realtime transmission",
+          "href": "/wg/cellar/"
+        },
+        {
+          "label": "diem — Digital Emblems",
+          "href": "/wg/diem/"
+        },
+        {
+          "label": "dispatch — Dispatch",
+          "href": "/wg/dispatch/"
+        },
+        {
+          "label": "dkim — Domain Keys Identified Mail",
+          "href": "/wg/dkim/"
+        },
+        {
+          "label": "dmarc — Domain-based Message Authentication, Reporting & Conformance",
+          "href": "/wg/dmarc/"
+        },
+        {
+          "label": "ecrit — Emergency Context Resolution with Internet Technologies",
+          "href": "/wg/ecrit/"
+        },
+        {
+          "label": "ediint — Electronic Data Interchange-Internet Integration",
+          "href": "/wg/ediint/"
+        },
+        {
+          "label": "emailcore — Revision of core Email specifications",
+          "href": "/wg/emailcore/"
+        },
+        {
+          "label": "jmap — JSON Mail Access Protocol",
+          "href": "/wg/jmap/"
+        },
+        {
+          "label": "jsonschema — JSON Schema",
+          "href": "/wg/jsonschema/"
+        },
+        {
+          "label": "mailmaint — Mail Maintenance",
+          "href": "/wg/mailmaint/"
+        },
+        {
+          "label": "mediaman — Media Type Maintenance",
+          "href": "/wg/mediaman/"
+        },
+        {
+          "label": "mimi — More Instant Messaging Interoperability",
+          "href": "/wg/mimi/"
+        },
+        {
+          "label": "mlcodec — Machine Learning for Audio Coding",
+          "href": "/wg/mlcodec/"
+        },
+        {
+          "label": "ocm — Open Cloud Mesh",
+          "href": "/wg/ocm/"
+        },
+        {
+          "label": "rpp — RESTful Provisioning Protocol",
+          "href": "/wg/rpp/"
+        },
+        {
+          "label": "satp — Secure Asset Transfer Protocol",
+          "href": "/wg/satp/"
+        },
+        {
+          "label": "sipcore — Session Initiation Protocol Core",
+          "href": "/wg/sipcore/"
+        },
+        {
+          "label": "sml — Structured Email",
+          "href": "/wg/sml/"
+        },
+        {
+          "label": "stir — Secure Telephone Identity Revisited",
+          "href": "/wg/stir/"
+        },
+        {
+          "label": "vcon — Virtualized Conversations",
+          "href": "/wg/vcon/"
+        },
+        {
+          "label": "wimse — Workload Identity in Multi System Environments",
+          "href": "/wg/wimse/"
+        }
+      ]
+    },
+    {
+      "label": "Area Groups",
+      "children": [
+        {
+          "label": "artarea — Applications and Real-Time Area Open Meeting",
+          "href": "/ag/artarea/"
+        }
+      ]
+    }
+  ],
+  "groups.rtg": [
+    {
+      "label": "Working Groups",
+      "children": [
+        {
+          "label": "bess — BGP Enabled ServiceS",
+          "href": "/wg/bess/"
+        },
+        {
+          "label": "bfd — Bidirectional Forwarding Detection",
+          "href": "/wg/bfd/"
+        },
+        {
+          "label": "bier — Bit Indexed Explicit Replication",
+          "href": "/wg/bier/"
+        },
+        {
+          "label": "cats — Computing-Aware Traffic Steering",
+          "href": "/wg/cats/"
+        },
+        {
+          "label": "ccamp — Common Control and Measurement Plane",
+          "href": "/wg/ccamp/"
+        },
+        {
+          "label": "detnet — Deterministic Networking",
+          "href": "/wg/detnet/"
+        },
+        {
+          "label": "fann — Fast Network Notifications",
+          "href": "/wg/fann/"
+        },
+        {
+          "label": "idr — Inter-Domain Routing",
+          "href": "/wg/idr/"
+        },
+        {
+          "label": "lisp — Locator/ID Separation Protocol",
+          "href": "/wg/lisp/"
+        },
+        {
+          "label": "lsr — Link State Routing",
+          "href": "/wg/lsr/"
+        },
+        {
+          "label": "lsvr — Link State Vector Routing",
+          "href": "/wg/lsvr/"
+        },
+        {
+          "label": "manet — Mobile Ad-hoc Networks",
+          "href": "/wg/manet/"
+        },
+        {
+          "label": "mpls — Multiprotocol Label Switching",
+          "href": "/wg/mpls/"
+        },
+        {
+          "label": "nvo3 — Network Virtualization Overlays",
+          "href": "/wg/nvo3/"
+        },
+        {
+          "label": "pce — Path Computation Element",
+          "href": "/wg/pce/"
+        },
+        {
+          "label": "pim — Protocols for IP Multicast",
+          "href": "/wg/pim/"
+        },
+        {
+          "label": "rift — Routing In Fat Trees",
+          "href": "/wg/rift/"
+        },
+        {
+          "label": "roll — Routing Over Low power and Lossy networks",
+          "href": "/wg/roll/"
+        },
+        {
+          "label": "rtgwg — Routing Area Working Group",
+          "href": "/wg/rtgwg/"
+        },
+        {
+          "label": "savnet — Source Address Validation in Intra-domain and Inter-domain Networks",
+          "href": "/wg/savnet/"
+        },
+        {
+          "label": "spring — Source Packet Routing in Networking",
+          "href": "/wg/spring/"
+        },
+        {
+          "label": "teas — Traffic Engineering Architecture and Signaling",
+          "href": "/wg/teas/"
+        },
+        {
+          "label": "tvr — Time-Variant Routing",
+          "href": "/wg/tvr/"
+        }
+      ]
+    },
+    {
+      "label": "Area Groups",
+      "children": [
+        {
+          "label": "rtgarea — Routing Area Open Meeting",
+          "href": "/ag/rtgarea/"
+        }
+      ]
+    }
+  ],
+  "groups.gen": [
+    {
+      "label": "Working Groups",
+      "children": [
+        {
+          "label": "gendispatch — General Area Dispatch",
+          "href": "/wg/gendispatch/"
+        },
+        {
+          "label": "ianabis — Update to IANA Considerations",
+          "href": "/wg/ianabis/"
+        },
+        {
+          "label": "procon — Process Document Consolidation",
+          "href": "/wg/procon/"
+        }
+      ]
+    },
+    {
+      "label": "Area Groups",
+      "children": [
+        {
+          "label": "genarea — General Area Open Meeting",
+          "href": "/ag/genarea/"
+        }
+      ]
+    }
+  ],
+  "groups.ietfadminllc": [
+    {
+      "label": "Teams",
+      "children": [
+        {
+          "label": "llc-comms — IETF LLC Comms",
+          "href": "/team/llc-comms/"
+        },
+        {
+          "label": "tools — The Tools Team",
+          "href": "/team/tools/"
+        }
+      ]
+    },
+    {
+      "label": "Administrative Groups",
+      "children": [
+        {
+          "label": "llc-board — IETF Administration LLC Board of Directors",
+          "href": "/adm/llc-board/"
+        },
+        {
+          "label": "llc-staff — IETF LLC employees",
+          "href": "/adm/llc-staff/"
+        }
+      ]
+    }
+  ],
+  "groups.irtf": [
+    {
+      "label": "Research Groups",
+      "children": [
+        {
+          "label": "cfrg — Crypto Forum",
+          "href": "/rg/cfrg/"
+        },
+        {
+          "label": "dinrg — Decentralization of the Internet Research Group",
+          "href": "/rg/dinrg/"
+        },
+        {
+          "label": "gaia — Global Access to the Internet for All",
+          "href": "/rg/gaia/"
+        },
+        {
+          "label": "hrpc — Human Rights Protocol Considerations",
+          "href": "/rg/hrpc/"
+        },
+        {
+          "label": "iccrg — Internet Congestion Control",
+          "href": "/rg/iccrg/"
+        },
+        {
+          "label": "icnrg — Information-Centric Networking",
+          "href": "/rg/icnrg/"
+        },
+        {
+          "label": "maprg — Measurement and Analysis for Protocols",
+          "href": "/rg/maprg/"
+        },
+        {
+          "label": "nmrg — Network Management",
+          "href": "/rg/nmrg/"
+        },
+        {
+          "label": "panrg — Path Aware Networking RG",
+          "href": "/rg/panrg/"
+        },
+        {
+          "label": "pearg — Privacy Enhancements and Assessments Research Group",
+          "href": "/rg/pearg/"
+        },
+        {
+          "label": "qirg — Quantum Internet Research Group",
+          "href": "/rg/qirg/"
+        },
+        {
+          "label": "rasprg — Research and Analysis of Standard-Setting Processes Research Group",
+          "href": "/rg/rasprg/"
+        },
+        {
+          "label": "space — Systems and Protocol Aspects for Circumstellar Environments",
+          "href": "/rg/space/"
+        },
+        {
+          "label": "sustain — Sustainability and the Internet",
+          "href": "/rg/sustain/"
+        },
+        {
+          "label": "t2trg — Thing-to-Thing",
+          "href": "/rg/t2trg/"
+        },
+        {
+          "label": "ufmrg — Usable Formal Methods Research Group",
+          "href": "/rg/ufmrg/"
+        }
+      ]
+    },
+    {
+      "label": "Research Area Groups",
+      "children": [
+        {
+          "label": "anrw — ACM/IRTF Applied Networking Research Workshop",
+          "href": "/rag/anrw/"
+        },
+        {
+          "label": "irtfopen — IRTF Open Meeting",
+          "href": "/rag/irtfopen/"
+        }
+      ]
+    }
+  ],
+  "groups.rfceditor": [
+    {
+      "label": "Editorial Stream Working Groups",
+      "children": [
+        {
+          "label": "rswg — RFC Series Working Group",
+          "href": "/edwg/rswg/"
+        }
+      ]
+    },
+    {
+      "label": "Editorial Stream Approval Groups",
+      "children": [
+        {
+          "label": "rsab — RFC Series Approval Board",
+          "href": "/edappr/rsab/"
+        }
+      ]
+    }
+  ]
+}

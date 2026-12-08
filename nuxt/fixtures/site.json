@@ -1,0 +1,351 @@
+{
+  "menu": [
+    {
+      "label": "Groups",
+      "id": "groups",
+      "children": [
+        {
+          "label": "By area/parent",
+          "children": [
+            {
+              "label": "Apps & Realtime",
+              "href": "/wg/#ART",
+              "id": "groups.art"
+            },
+            {
+              "label": "General",
+              "href": "/wg/#GEN",
+              "id": "groups.gen"
+            },
+            {
+              "label": "Internet",
+              "href": "/wg/#INT",
+              "id": "groups.int"
+            },
+            {
+              "label": "Ops & Management",
+              "href": "/wg/#OPS",
+              "id": "groups.ops"
+            },
+            {
+              "label": "Routing",
+              "href": "/wg/#RTG",
+              "id": "groups.rtg"
+            },
+            {
+              "label": "Security",
+              "href": "/wg/#SEC",
+              "id": "groups.sec"
+            },
+            {
+              "label": "Web and Internet Transport",
+              "href": "/wg/#WIT",
+              "id": "groups.wit"
+            },
+            {
+              "label": "IESG",
+              "href": "/group/iesg/about/"
+            },
+            {
+              "label": "IAB",
+              "href": "/program/",
+              "id": "groups.iab"
+            },
+            {
+              "label": "IRTF",
+              "href": "/rg/",
+              "id": "groups.irtf"
+            },
+            {
+              "label": "IETF LLC",
+              "href": "/adm/",
+              "id": "groups.ietfadminllc"
+            },
+            {
+              "label": "RFC Editor",
+              "href": "/rfcedtyp/",
+              "id": "groups.rfceditor"
+            },
+            {
+              "label": "Other",
+              "href": "/group/",
+              "id": "groups.other",
+              "children": [
+                {
+                  "label": "Active AGs",
+                  "href": "/ag/"
+                },
+                {
+                  "label": "Active Areas",
+                  "href": "/area/"
+                },
+                {
+                  "label": "Active Directorates",
+                  "href": "/dir/"
+                },
+                {
+                  "label": "Active IAB Workshops",
+                  "href": "/iabworkshop/"
+                },
+                {
+                  "label": "Active Programs",
+                  "href": "/program/"
+                },
+                {
+                  "label": "Active RAGs",
+                  "href": "/rag/"
+                },
+                {
+                  "label": "Active Teams",
+                  "href": "/team/"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "New work",
+          "children": [
+            {
+              "label": "Chartering groups",
+              "href": "/group/chartering/"
+            },
+            {
+              "label": "BOFs",
+              "href": "/wg/bofs/"
+            },
+            {
+              "label": "BOF Requests",
+              "href": "/doc/bof-requests"
+            }
+          ]
+        },
+        {
+          "label": "Other groups",
+          "children": [
+            {
+              "label": "Concluded groups",
+              "href": "/group/concluded/"
+            },
+            {
+              "label": "Non-WG lists",
+              "href": "/list/nonwg"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Documents",
+      "id": "documents",
+      "children": [
+        {
+          "label": "Search",
+          "href": "/doc/search"
+        },
+        {
+          "label": "Recent I-Ds",
+          "href": "/doc/recent"
+        },
+        {
+          "label": "Submit an Internet-Draft",
+          "href": "/submit/"
+        },
+        {
+          "label": "RFC streams",
+          "children": [
+            {
+              "label": "IAB",
+              "href": "/stream/iab/"
+            },
+            {
+              "label": "IRTF",
+              "href": "/stream/irtf/"
+            },
+            {
+              "label": "ISE",
+              "href": "/stream/ise/"
+            },
+            {
+              "label": "Editorial",
+              "href": "/stream/editorial/"
+            }
+          ]
+        },
+        {
+          "label": "Subseries",
+          "children": [
+            {
+              "label": "STD",
+              "href": "/doc/std"
+            },
+            {
+              "label": "BCP",
+              "href": "/doc/bcp"
+            },
+            {
+              "label": "FYI",
+              "href": "/doc/fyi"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Meetings",
+      "id": "meetings",
+      "children": [
+        {
+          "label": "Agenda",
+          "href": "/meeting/agenda"
+        },
+        {
+          "label": "Materials",
+          "href": "/meeting/materials"
+        },
+        {
+          "label": "Floor plan",
+          "href": "/meeting/floor-plan"
+        },
+        {
+          "label": "Registration",
+          "href": "https://www.ietf.org/how/meetings/register/"
+        },
+        {
+          "label": "Important dates",
+          "href": "/meeting/important-dates/"
+        },
+        {
+          "label": "Request a session",
+          "href": "/meeting/session/request/"
+        },
+        {
+          "label": "Session requests",
+          "href": "/meeting/requests"
+        },
+        {
+          "label": "Upcoming meetings",
+          "children": [
+            {
+              "label": "Upcoming meetings",
+              "href": "/meeting/upcoming"
+            }
+          ]
+        },
+        {
+          "label": "Past meetings",
+          "children": [
+            {
+              "label": "Past IETF meetings",
+              "href": "/meeting/past"
+            },
+            {
+              "label": "Past interim meetings",
+              "href": "/meeting/past/interim"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Other",
+      "id": "other",
+      "children": [
+        {
+          "label": "IPR disclosures",
+          "href": "/ipr/"
+        },
+        {
+          "label": "Liaison statements",
+          "href": "/liaison/"
+        },
+        {
+          "label": "IESG agenda",
+          "href": "/iesg/agenda/"
+        },
+        {
+          "label": "NomComs",
+          "href": "/nomcom/"
+        },
+        {
+          "label": "Downref registry",
+          "href": "/doc/downref"
+        },
+        {
+          "label": "Statistics",
+          "id": "other.statistics",
+          "children": [
+            {
+              "label": "I-Ds/RFCs",
+              "href": "/stats/document/"
+            },
+            {
+              "label": "Meetings",
+              "href": "/stats/meeting/"
+            }
+          ]
+        },
+        {
+          "label": "API Help",
+          "href": "/api/"
+        },
+        {
+          "label": "Release notes",
+          "href": "/release/"
+        },
+        {
+          "label": "System status",
+          "href": "https://status.ietf.org"
+        },
+        {
+          "label": "Report a bug",
+          "href": "https://github.com/ietf-tools/datatracker/issues/new/choose"
+        }
+      ]
+    }
+  ],
+  "user_menu": {
+    "label": "User",
+    "id": "user",
+    "children": [
+      {
+        "label": "Sign in",
+        "href": "/accounts/login/"
+      },
+      {
+        "label": "Password reset",
+        "href": "/accounts/reset/"
+      },
+      {
+        "label": "Preferences",
+        "href": "/accounts/settings/"
+      },
+      {
+        "label": "New account",
+        "href": "/accounts/create/"
+      },
+      {
+        "label": "List subscriptions",
+        "id": "user.subscriptions",
+        "children": [
+          {
+            "label": "IETF Lists",
+            "href": "https://mailman3.ietf.org/mailman3/lists/"
+          },
+          {
+            "label": "IRTF Lists",
+            "href": "https://mailman3.irtf.org/mailman3/lists/"
+          },
+          {
+            "label": "IAB Lists",
+            "href": "https://mailman3.iab.org/mailman3/lists/"
+          },
+          {
+            "label": "RFC-Editor Lists",
+            "href": "https://mailman3.rfc-editor.org/mailman3/lists/"
+          }
+        ]
+      }
+    ]
+  }
+}

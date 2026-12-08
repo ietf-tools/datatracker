@@ -8,10 +8,11 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "test": "npm run test:lint && npm run test:unittests && npm run test:types",
+    "test": "npm run test:lint && npm run test:unittests && npm run test:types && npm run test:e2e",
     "test:lint": "oxlint",
     "test:unittests": "vitest run",
     "test:types": "nuxt typecheck",
+    "test:e2e": "playwright test",
     "tokens": "node scripts/build-tokens.ts",
     "tokens:derive": "node scripts/derive-bootstrap.mjs",
     "api:generate": "openapi-ts"
