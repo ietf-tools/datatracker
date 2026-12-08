@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import {
   API_GROUP_MENU_PATH,
+  API_HOME_PATH,
   API_MY_HEADER_PATH,
   API_SITE_PATH,
   DOC_SEARCH_SUGGESTIONS_PATH,
@@ -16,6 +17,7 @@ const readFixtureFile = (name: string): string => readFileSync(new URL(`../../fi
 const responses: Record<string, string> = {
   [API_SITE_PATH]: readFixtureFile('site.json'),
   [API_GROUP_MENU_PATH]: readFixtureFile('group-menu.json'),
+  [API_HOME_PATH]: readFixtureFile('home.json'),
   [API_MY_HEADER_PATH]: readFixtureFile('my-header.anonymous.json'),
   [STATUS_LATEST_PATH]: JSON.stringify({ hasMessage: false }),
   [DOC_SEARCH_SUGGESTIONS_PATH]: JSON.stringify([{ id: 1, url: '/doc/rfc9000/', text: 'RFC9000' }])

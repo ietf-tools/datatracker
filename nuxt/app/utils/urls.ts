@@ -16,6 +16,7 @@ export const API_PATH_PREFIX = '/api/'
 export const INTERNAL_SITE_PATH = '/_internal/site.json'
 export const API_SITE_PATH = `${API_PATH_PREFIX}anon/v1/_site.json` as const
 export const API_GROUP_MENU_PATH = `${API_PATH_PREFIX}anon/v1/group-menu.json` as const
+export const API_HOME_PATH = `${API_PATH_PREFIX}anon/v1/home.json` as const
 export const API_MY_HEADER_PATH = `${API_PATH_PREFIX}my/v1/header.json` as const
 
 // Images served from public/

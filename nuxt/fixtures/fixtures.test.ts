@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { groupMenuResponseSchema, myHeaderResponseSchema, siteResponseSchema } from '../app/api/generated/zod.gen'
+import { groupMenuResponseSchema, homeResponseSchema, myHeaderResponseSchema, siteResponseSchema } from '../app/api/generated/zod.gen'
 import type { MenuNode } from '../app/types/menu'
 import { mergeMenuItems } from '../app/utils/menu'
 import groupMenu from './group-menu.json'
+import home from './home.json'
 import myAnonymous from './my-header.anonymous.json'
 import myAd from './my-header.ad.json'
 import site from './site.json'
@@ -14,6 +15,7 @@ const ids = (nodes: MenuNode[]): string[] => nodes.flatMap((n) => [...(n.id ? [n
 describe('fixtures match the OpenAPI contract', () => {
   test('site.json', () => expect(siteResponseSchema.safeParse(site).error?.issues ?? []).toEqual([]))
   test('group-menu.json', () => expect(groupMenuResponseSchema.safeParse(groupMenu).error?.issues ?? []).toEqual([]))
+  test('home.json', () => expect(homeResponseSchema.safeParse(home).error?.issues ?? []).toEqual([]))
   test('my-header.anonymous.json', () => expect(myHeaderResponseSchema.safeParse(myAnonymous).error?.issues ?? []).toEqual([]))
   test('my-header.ad.json', () => expect(myHeaderResponseSchema.safeParse(myAd).error?.issues ?? []).toEqual([]))
 })

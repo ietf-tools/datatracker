@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import type { myHeaderResponseSchema, signOutSchema, siteResponseSchema } from '~/api/generated/zod.gen'
+import type { homeResponseSchema, myHeaderResponseSchema, signOutSchema, siteResponseSchema } from '~/api/generated/zod.gen'
 import type { MenuNode } from './menu'
 
 // Types inferred from the generated Zod schemas (nuxt/openapi/schema.json). Only the recursive
@@ -18,3 +18,5 @@ export type MyHeaderResponse = Omit<z.infer<typeof myHeaderResponseSchema>, 'use
 }
 
 export type SignOut = z.infer<typeof signOutSchema>
+
+export type HomeResponse = z.infer<typeof homeResponseSchema>

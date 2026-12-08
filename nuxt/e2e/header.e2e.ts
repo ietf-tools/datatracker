@@ -10,6 +10,7 @@ import { API_MY_HEADER_PATH, DOC_SEARCH_SUGGESTIONS_PATH, HOME_PATH, STATUS_LATE
 import { measureBoundingBox } from './support/measureBoundingBox'
 
 const SHORT_DESKTOP_VIEWPORT = { width: DESKTOP_VIEWPORT.width, height: 500 }
+const PHONE_SHORT_VIEWPORT = { width: WCAG2_REFLOW_VIEWPORT_WIDTH_PX, height: 256 }
 /** The message of the browser for the 404 of a route that does not exist. */
 const NOT_FOUND_RESOURCE_PATTERN = /status of 404/
 /** The text of Nuxt's warning about markup that differs between the server and the browser. */
@@ -18,11 +19,16 @@ const SEARCH_VISIBLE_MIN_WIDTH_PX = 768
 const WIDTHS_ACROSS_BREAKPOINTS_PX = [WCAG2_REFLOW_VIEWPORT_WIDTH_PX, 576, SEARCH_VISIBLE_MIN_WIDTH_PX, 992, 1200, DESKTOP_VIEWPORT.width]
 const TARGET_SIZE_VIEWPORT_HEIGHT_PX = 800
 const FOCUS_LABEL_MAX_CHARS = 30
+const SCROLLED_PAST_HEADER_PX = 200
+const COVERED_BY_HEADER_TOLERANCE_PX = 0.5
+const MAX_TAB_PRESSES = 200
+const MIN_FOCUS_STOPS_WITH_CRITERIA_OPEN = 20
 const MAX_NO_JS_HEADER_HEIGHT_PX = 100
 const LONGER_THAN_TOAST_AUTO_DISMISS_MS = 6000
 const GROUP_PANE_HEIGHT_TOLERANCE_PX = 1
 const MIN_DECLARED_ICON_LINKS = 5
 const DEFAULT_MAX_FOCUS_STOPS = 120
+const HOME_MAX_FOCUS_STOPS = 200
 const MENU_DIALOG_MAX_FOCUS_STOPS = 60
 const MIN_FOCUS_STOPS_VISITED = 5
 const VERY_SHORT_VIEWPORT_HEIGHT_PX = 300
@@ -78,6 +84,57 @@ test('landmarks: one banner, one labelled main nav, main, contentinfo', async ({
   await expect(page.getByRole('main')).toHaveCount(1)
   await expect(page.getByRole('contentinfo')).toHaveCount(1)
 })
+
+test('the header is fixed and stays visible while the page scrolls, as in Django', async ({ page }) => {
+  await openPageWhenReady(page)
+  await page.getByText('Additional search criteria').click()
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(SCROLLED_PAST_HEADER_PX)
+  const header = page.getByRole('banner')
+  expect(await header.evaluate((el) => getComputedStyle(el).position)).toBe('fixed')
+  expect((await measureBoundingBox(header)).y).toBe(0)
+})
+
+for (const size of [DESKTOP_VIEWPORT, PHONE_SHORT_VIEWPORT]) {
+  test(`the fixed header never covers a focused element (WCAG 2.4.11) at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await openPageWhenReady(page)
+    await page.getByText('Additional search criteria').click()
+    const covered: string[] = []
+    const check = async () => {
+      const stop = await page.evaluate((labelMax) => {
+        const el = document.activeElement
+        if (!(el instanceof HTMLElement) || el === document.body || el.tagName.toLowerCase().startsWith('devframes')) return null
+        const repeated = el.dataset.coverStop === 'seen'
+        el.dataset.coverStop = 'seen'
+        const headerElement = document.querySelector('header')
+        if (!headerElement) throw new Error('The page has no header element')
+        const header = headerElement.getBoundingClientRect()
+        const rect = el.getBoundingClientRect()
+        return { repeated, inHeader: !!el.closest('header'), top: rect.top, headerBottom: header.bottom, label: `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') || el.getAttribute('name') || el.textContent || '').trim().slice(0, labelMax)}"` }
+      }, FOCUS_LABEL_MAX_CHARS)
+      if (stop && !stop.inHeader && stop.top < stop.headerBottom - COVERED_BY_HEADER_TOLERANCE_PX) {
+        covered.push(`${stop.label} top ${stop.top.toFixed(1)}, header bottom ${stop.headerBottom.toFixed(1)}`)
+      }
+      return stop
+    }
+    // Forward, which scrolls elements in at the bottom edge. Then backward, which scrolls them in at
+    // the top edge, where the header is.
+    let stops = 0
+    for (let i = 0; i < MAX_TAB_PRESSES; i++) {
+      await page.keyboard.press('Tab')
+      const stop = await check()
+      if (!stop || stop.repeated) break
+      stops++
+    }
+    for (let i = 0; i < stops; i++) {
+      await page.keyboard.press('Shift+Tab')
+      await check()
+    }
+    expect(stops).toBeGreaterThan(MIN_FOCUS_STOPS_WITH_CRITERIA_OPEN)
+    expect(covered).toEqual([])
+  })
+}
 
 test('without JavaScript the menu iframe is below the header and does not cover the page', async ({ browser }) => {
   const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage()
@@ -434,6 +491,12 @@ const stopsWithoutIndicator = async (page: Page, maxStops = DEFAULT_MAX_FOCUS_ST
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`every keyboard focus stop shows a focus indicator (${colorScheme})`, () => {
     test.use({ colorScheme })
+
+    test('home page with the criteria open', async ({ page }) => {
+      await openPageWhenReady(page)
+      await page.getByText('Additional search criteria').click()
+      expect(await stopsWithoutIndicator(page, HOME_MAX_FOCUS_STOPS)).toEqual([])
+    })
 
     test('small-screen menu dialog', async ({ page }) => {
       await page.setViewportSize(REFLOW_SHORT_VIEWPORT)

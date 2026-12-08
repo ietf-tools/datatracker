@@ -27,6 +27,29 @@ export const footerSchema = z.object({
  */
 export const groupMenuResponseSchema = z.record(z.string(), z.array(menuNodeSchema));
 
+export const optionSchema = z.object({
+    value: z.string(),
+    label: z.string()
+});
+
+export const optionGroupSchema = z.object({
+    label: z.string(),
+    options: z.array(optionSchema)
+});
+
+/**
+ * Choices for the document search form. Each list is the choice list of the SearchForm field of the same purpose.
+ */
+export const homeResponseSchema = z.object({
+    document_types: z.array(optionSchema),
+    areas: z.array(optionSchema),
+    streams: z.array(optionSchema),
+    area_directors: z.array(optionGroupSchema),
+    iesg_states: z.array(optionSchema),
+    iesg_substates: z.array(optionSchema),
+    irtf_states: z.array(optionSchema)
+});
+
 export const signOutSchema = z.object({
     post_url: z.string(),
     csrf_token: z.string()
@@ -56,5 +79,7 @@ export const siteResponseSchema = z.object({
 export const anonV1SiteJsonRetrieveResponseSchema = siteResponseSchema;
 
 export const anonV1GroupMenuJsonRetrieveResponseSchema = groupMenuResponseSchema;
+
+export const anonV1HomeJsonRetrieveResponseSchema = homeResponseSchema;
 
 export const myV1HeaderJsonRetrieveResponseSchema = myHeaderResponseSchema;

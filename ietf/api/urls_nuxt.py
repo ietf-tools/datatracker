@@ -12,7 +12,7 @@ run in the dev container whenever the serializers or views change, and MUST be f
 
 from django.urls import include, path
 
-from ietf.api import views_header
+from ietf.api import views_header, views_home
 
 nuxt_patterns = [
     path("anon/v1/_site.json", views_header.SiteView.as_view(), name="ietf.api.header.site"),
@@ -22,6 +22,7 @@ nuxt_patterns = [
         name="ietf.api.header.group-menu",
     ),
     path("my/v1/header.json", views_header.MyHeaderView.as_view(), name="ietf.api.header.my"),
+    path("anon/v1/home.json", views_home.HomeView.as_view(), name="ietf.api.home"),
 ]
 
 urlpatterns = [path("api/", include(nuxt_patterns))]
