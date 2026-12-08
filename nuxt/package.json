@@ -13,7 +13,8 @@
     "test:unittests": "vitest run",
     "test:types": "nuxt typecheck",
     "tokens": "node scripts/build-tokens.ts",
-    "tokens:derive": "node scripts/derive-bootstrap.mjs"
+    "tokens:derive": "node scripts/derive-bootstrap.mjs",
+    "api:generate": "openapi-ts"
   },
   "dependencies": {
     "@hey-api/openapi-ts": "0.99.0",

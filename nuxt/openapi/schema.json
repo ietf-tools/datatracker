@@ -1,0 +1,20 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Datatracker API",
+        "version": "1.0.0",
+        "description": "Datatracker API"
+    },
+    "paths": {},
+    "components": {},
+    "servers": [
+        {
+            "url": "http://localhost:8000",
+            "description": "local dev server"
+        },
+        {
+            "url": "https://datatracker.ietf.org",
+            "description": "production server"
+        }
+    ]
+}
