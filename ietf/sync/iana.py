@@ -4,16 +4,13 @@
 
 import base64
 import datetime
-import email
 import json
 import re
 import requests
 
-from email.utils import parsedate_to_datetime
 from urllib.parse import quote as urlquote
 
 from django.conf import settings
-from django.utils import timezone
 from django.utils.encoding import smart_bytes, force_str
 
 import debug                            # pyflakes:ignore
@@ -23,7 +20,6 @@ from ietf.doc.models import Document, DocEvent, State, StateDocEvent, StateType
 from ietf.doc.utils import add_state_change_event
 from ietf.person.models import Person
 from ietf.utils.log import log
-from ietf.utils.mail import parseaddr, get_payload_text
 
 
 #PROTOCOLS_URL = "https://www.iana.org/protocols/"
@@ -216,110 +212,3 @@ def update_history_with_changes(changes, send_email=True):
 
 
     return added_events, warnings
-
-
-def find_document_name(text):
-    prefixes = ['draft','conflict-review','status-change','charter']
-    leading_delimiter_re = r'(?<![-a-zA-Z0-9])'
-    prefix_re = r'(%s)' % '|'.join(prefixes)
-    tail_re = r'(-[a-z0-9]+)+?(-\d\d\.txt)?'
-    trailing_delimiter_re = r'((?![-a-zA-Z0-9])|$)'
-    name_re = r'%s(%s%s)%s' % (leading_delimiter_re, prefix_re, tail_re, trailing_delimiter_re)
-    m = re.search(name_re,text)
-    return m and m.group(0).lower()
-
-def strip_version_extension(text):
-    if re.search(r"\.\w{3}$", text): # strip off extension
-        text = text[:-4]
-    if re.search(r"-\d{2}$", text): # strip off revision
-        text = text[:-3]
-    return text
-
-def parse_review_email(text):
-    msg = email.message_from_string(force_str(text))
-    # doc
-    doc_name = find_document_name(msg["Subject"]) or ""
-    doc_name = strip_version_extension(doc_name)
-
-    # date
-    review_time = timezone.now()
-    if "Date" in msg:
-        review_time = parsedate_to_datetime(msg["Date"])
-        # parsedate_to_datetime() may return a naive timezone - treat as UTC
-        if review_time.tzinfo is None or review_time.tzinfo.utcoffset(review_time) is None:
-            review_time = review_time.replace(tzinfo=datetime.UTC)
-
-    # by
-    by = None
-    name, __ = parseaddr(msg["From"])
-    if name.endswith(" via RT"):
-        name = name[:-len(" via RT")]
-        
-    by = Person.objects.filter(alias__name=name, role__group__acronym="iana").first()
-
-    if not by:
-        by = Person.objects.get(name="(System)")
-
-    # comment
-    body = get_payload_text(msg).replace("\r", "")
-
-    begin_search = re.search(r'\(BEGIN\s+IANA\s+(LAST\s+CALL\s+)?COMMENTS?(\s*:\s*[a-zA-Z0-9-\.]*)?\s*\)',body)
-    end_search = re.search(r'\(END\s+IANA\s+(LAST\s+CALL\s+)?COMMENTS?\)',body)
-    if begin_search and end_search:
-        begin_string = begin_search.group(0)
-        end_string = end_search.group(0)
-        b = body.find(begin_string)
-        e = body.find(end_string)
-        comment = body[b + len(begin_string):e].strip()
-        embedded_name = strip_version_extension(find_document_name(begin_string) or "")
-        if embedded_name:
-            doc_name = embedded_name
-    else:
-        comment = ""
-
-    # strip leading IESG:
-    if comment.startswith("IESG:"):
-        comment = comment[len("IESG:"):].lstrip()
-
-    # strip ending Thanks, followed by signature
-    m = re.compile(r"^Thanks,\n\n", re.MULTILINE).search(comment)
-    if m:
-        comment = comment[:m.start()].rstrip()
-
-    m = re.search(r"<(.*)>", msg["From"])
-    if m:
-        comment = '(Via %s): %s' % ( m.group(1).strip() , comment )
-
-    return doc_name, review_time, by, comment
-
-def add_review_comment(doc_name, review_time, by, comment):
-    if comment:
-        try:
-            e = DocEvent.objects.get(doc__name=doc_name, time=review_time, type="iana_review")
-        except DocEvent.DoesNotExist:
-            doc = Document.objects.get(name=doc_name)
-            e = DocEvent(doc=doc, rev=doc.rev, time=review_time, type="iana_review")
-
-        e.desc = comment
-        e.by = by
-
-        e.save()
-
-
-def ingest_review_email(message: bytes):
-    from ietf.api.views import EmailIngestionError  # avoid circular import
-    try:
-        doc_name, review_time, by, comment = parse_review_email(message)
-    except Exception as err:
-        raise EmailIngestionError("Unable to parse message as IANA review email") from err
-    log(f"Read IANA review email for {doc_name} at {review_time} by {by}")
-    if by.name == "(System)":
-        log("WARNING: person responsible for email does not have a IANA role")  # (sic)
-    try:
-        add_review_comment(doc_name, review_time, by, comment)
-    except Document.DoesNotExist:
-        log(f"ERROR: unknown document {doc_name}")
-        raise EmailIngestionError(f"Unknown document {doc_name}")
-    except Exception as err:
-        raise EmailIngestionError("Error ingesting IANA review email") from err
-    
