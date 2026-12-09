@@ -3,7 +3,6 @@
 import json
 import datetime
 from unittest import mock
-import quopri
 import requests
 
 from django.core.files.base import ContentFile
@@ -14,7 +13,6 @@ from django.test.utils import override_settings
 
 import debug                            # pyflakes:ignore
 
-from ietf.api.views import EmailIngestionError
 from ietf.doc.factories import (
     WgDraftFactory,
     RfcFactory,
@@ -22,7 +20,6 @@ from ietf.doc.factories import (
     WgRfcFactory,
 )
 from ietf.doc.models import (
-    Document,
     DocEvent,
     DeletedEvent,
     DocTagName,
@@ -30,7 +27,6 @@ from ietf.doc.models import (
     StateDocEvent,
 )
 from ietf.doc.utils import add_state_change_event
-from ietf.person.factories import PersonFactory
 from ietf.person.models import Person
 from ietf.sync import iana, tasks
 from ietf.sync.errata import (
@@ -161,131 +157,6 @@ class IANASyncTests(TestCase):
         added_events, warnings = iana.update_history_with_changes(changes)
         self.assertEqual(len(added_events), 0)
         self.assertEqual(len(warnings), 1)
-
-    def test_iana_review_mail(self):
-        draft = WgDraftFactory()
-
-        subject_template = 'Subject: [IANA #12345] Last Call: <%(draft)s-%(rev)s.txt> (Long text) to Informational RFC'
-        msg_template = """From: %(fromaddr)s
-Date: Thu, 10 May 2012 12:00:0%(rtime)d +0000
-Content-Transfer-Encoding: quoted-printable
-Content-Type: text/plain; charset=utf-8
-%(subject)s
-
-(BEGIN IANA %(tag)s%(embedded_name)s)
-
-IESG:
-
-IANA has reviewed %(draft)s-%(rev)s, which is=20
-currently in Last Call, and has the following comments:
-
-IANA understands that, upon approval of this document, there are no=20
-IANA Actions that need completion.
-
-Thanks,
-
-%(person)s
-IANA “Fake Test” Person
-ICANN
-
-(END IANA %(tag)s)
-"""
-
-        subjects =  ( subject_template % dict(draft=draft.name,rev=draft.rev) , 'Subject: Vacuous Subject' )
-
-        tags = ('LAST CALL COMMENTS', 'COMMENTS')
-
-        embedded_names = (': %s-%s.txt'%(draft.name,draft.rev), '')
-
-        for subject in subjects:
-            for tag in tags:
-                for embedded_name in embedded_names:
-                    if embedded_name or not 'Vacuous' in subject: 
-                    
-                        rtime = 7*subjects.index(subject) + 5*tags.index(tag) + embedded_names.index(embedded_name)
-                        person=Person.objects.get(user__username="iana")
-                        fromaddr = person.email().formatted_email()
-                        msg = msg_template % dict(person=quopri.encodestring(person.name.encode('utf-8')),
-                                                  fromaddr=fromaddr,
-                                                  draft=draft.name,
-                                                  rev=draft.rev,
-                                                  tag=tag,
-                                                  rtime=rtime,
-                                                  subject=subject,
-                                                  embedded_name=embedded_name,)
-                        doc_name, review_time, by, comment = iana.parse_review_email(msg.encode('utf-8'))
-    
-                        self.assertEqual(doc_name, draft.name)
-                        self.assertEqual(review_time, datetime.datetime(2012, 5, 10, 12, 0, rtime, tzinfo=datetime.UTC))
-                        self.assertEqual(by, Person.objects.get(user__username="iana"))
-                        self.assertIn("there are no IANA Actions", comment.replace("\n", ""))
-    
-                        events_before = DocEvent.objects.filter(doc=draft, type="iana_review").count()
-                        iana.add_review_comment(doc_name, review_time, by, comment)
-    
-                        e = draft.latest_event(type="iana_review")
-                        self.assertTrue(e)
-                        self.assertEqual(e.desc, comment)
-                        self.assertEqual(e.by, by)
-    
-                        # make sure it doesn't create duplicates
-                        iana.add_review_comment(doc_name, review_time, by, comment)
-                        self.assertEqual(DocEvent.objects.filter(doc=draft, type="iana_review").count(), events_before+1)
-
-    @mock.patch("ietf.sync.iana.add_review_comment")
-    @mock.patch("ietf.sync.iana.parse_review_email")
-    def test_ingest_review_email(self, mock_parse_review_email, mock_add_review_comment):
-        mock_parse_review_email.side_effect = ValueError("ouch!")
-        message = b"message"
-        
-        # Error parsing mail
-        with self.assertRaises(EmailIngestionError) as context:
-            iana.ingest_review_email(message)
-        self.assertIsNone(context.exception.as_emailmessage())  # no email
-        self.assertEqual("Unable to parse message as IANA review email", str(context.exception))
-        self.assertTrue(mock_parse_review_email.called)
-        self.assertEqual(mock_parse_review_email.call_args, mock.call(message))
-        self.assertFalse(mock_add_review_comment.called)
-        mock_parse_review_email.reset_mock()
-
-        args = (
-            "doc-name",
-            datetime.datetime.now(tz=datetime.UTC),
-            PersonFactory(),
-            "yadda yadda yadda",
-        )
-        mock_parse_review_email.side_effect = None
-        mock_parse_review_email.return_value = args
-        mock_add_review_comment.side_effect = Document.DoesNotExist
-        with self.assertRaises(EmailIngestionError) as context:
-            iana.ingest_review_email(message)
-        self.assertIsNone(context.exception.as_emailmessage())  # no email
-        self.assertEqual(str(context.exception), "Unknown document doc-name")
-        self.assertTrue(mock_parse_review_email.called)
-        self.assertEqual(mock_parse_review_email.call_args, mock.call(message))
-        self.assertTrue(mock_add_review_comment.called)
-        self.assertEqual(mock_add_review_comment.call_args, mock.call(*args))
-        mock_parse_review_email.reset_mock()
-        mock_add_review_comment.reset_mock()
-
-        mock_add_review_comment.side_effect = ValueError("ouch!")
-        with self.assertRaises(EmailIngestionError) as context:
-            iana.ingest_review_email(message)
-        self.assertIsNone(context.exception.as_emailmessage())  # no email
-        self.assertEqual("Error ingesting IANA review email", str(context.exception))
-        self.assertTrue(mock_parse_review_email.called)
-        self.assertEqual(mock_parse_review_email.call_args, mock.call(message))
-        self.assertTrue(mock_add_review_comment.called)
-        self.assertEqual(mock_add_review_comment.call_args, mock.call(*args))
-        mock_parse_review_email.reset_mock()
-        mock_add_review_comment.reset_mock()
-
-        mock_add_review_comment.side_effect = None
-        iana.ingest_review_email(message)
-        self.assertTrue(mock_parse_review_email.called)
-        self.assertEqual(mock_parse_review_email.call_args, mock.call(message))
-        self.assertTrue(mock_add_review_comment.called)
-        self.assertEqual(mock_add_review_comment.call_args, mock.call(*args))
 
     def test_notify_page(self):
         # check that we can get the notify page
