@@ -1,22 +1,15 @@
 # Copyright The IETF Trust 2012-2020, All Rights Reserved
 # -*- coding: utf-8 -*-
 
-import datetime
-import json
-
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.http import HttpResponse, HttpResponseRedirect, Http404
+from django.http import HttpResponse, Http404
 from django.shortcuts import render
-from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from ietf.doc.models import DeletedEvent, StateDocEvent, DocEvent
-from ietf.ietfauth.utils import role_required, has_role
+from ietf.ietfauth.utils import has_role
 from ietf.sync import tasks
-from ietf.utils.serialize import object_as_shallow_dict
 from ietf.utils.log import log
 from ietf.utils.response import permission_denied
 
@@ -87,53 +80,3 @@ def notify(request, org, notification):
                        notification=notification,
                        help_text=known_notifications[notification],
                   ))
-
-@role_required('Secretariat', 'RFC Editor')
-def rfceditor_undo(request):
-    """Undo a DocEvent."""
-    events = []
-    events.extend(StateDocEvent.objects.filter(
-        state_type="draft-rfceditor",
-        time__gte=timezone.now() - datetime.timedelta(weeks=1)
-    ).order_by("-time", "-id"))
-
-    events.extend(DocEvent.objects.filter(
-        type="sync_from_rfc_editor",
-        time__gte=timezone.now() - datetime.timedelta(weeks=1)
-    ).order_by("-time", "-id"))
-
-    events.sort(key=lambda e: (e.time, e.id), reverse=True)
-
-    if request.method == "POST":
-        try:
-            eid = int(request.POST.get("event", ""))
-        except ValueError:
-            return HttpResponse("Could not parse event id")
-
-        for e in events:
-            if e.id == eid:
-                break
-        else:
-            return HttpResponse("Event does not exist")
-
-        doc = e.doc
-
-        # possibly reset the state of the document
-        all_events = StateDocEvent.objects.filter(doc=doc, state_type="draft-rfceditor").order_by("-time", "-id")
-        if all_events and all_events[0] == e:
-            if len(all_events) > 1:
-                doc.set_state(all_events[1].state)
-            else:
-                doc.unset_state("draft-rfceditor")
-
-        dump = DeletedEvent()
-        dump.content_type = ContentType.objects.get_for_model(type(e))
-        dump.json = json.dumps(object_as_shallow_dict(e), indent=2)
-        dump.by = request.user.person
-        dump.save()
-
-        e.delete()
-
-        return HttpResponseRedirect("")
-
-    return render(request, 'sync/rfceditor_undo.html', dict(events=events))

@@ -21,12 +21,9 @@ from ietf.doc.factories import (
 )
 from ietf.doc.models import (
     DocEvent,
-    DeletedEvent,
     DocTagName,
-    State,
     StateDocEvent,
 )
-from ietf.doc.utils import add_state_change_event
 from ietf.person.models import Person
 from ietf.sync import iana, tasks
 from ietf.sync.errata import (
@@ -167,49 +164,6 @@ class IANASyncTests(TestCase):
         self.assertContains(r, "new changes at")
 
         # we don't actually try posting as that would trigger a real run
-
-class RFCEditorUndoTests(TestCase):
-    def test_rfceditor_undo(self):
-        draft = WgDraftFactory()
-
-        e1 = add_state_change_event(draft, Person.objects.get(name="(System)"), None,
-                                   State.objects.get(used=True, type="draft-rfceditor", slug="auth"))
-        e1.desc = "First"
-        e1.save()
-
-        e2 = add_state_change_event(draft, Person.objects.get(name="(System)"), None,
-                                   State.objects.get(used=True, type="draft-rfceditor", slug="edit"))
-        e2.desc = "Second"
-        e2.save()
-        
-        url = urlreverse('ietf.sync.views.rfceditor_undo')
-        login_testing_unauthorized(self, "rfc", url)
-
-        # get
-        r = self.client.get(url)
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, e2.doc.name)
-
-        # delete e2
-        deleted_before = DeletedEvent.objects.count()
-
-        r = self.client.post(url, dict(event=e2.id))
-        self.assertEqual(r.status_code, 302)
-
-        self.assertEqual(StateDocEvent.objects.filter(id=e2.id).count(), 0)
-        self.assertEqual(draft.get_state("draft-rfceditor").slug, "auth")
-        self.assertEqual(DeletedEvent.objects.count(), deleted_before + 1)
-
-        # delete e1
-        draft.state_cache = None
-        r = self.client.post(url, dict(event=e1.id))
-        self.assertEqual(draft.get_state("draft-rfceditor"), None)
-
-        # let's just test we can recover
-        e = DeletedEvent.objects.all().order_by("-time", "-id")[0]
-
-        e.content_type.model_class().objects.create(**json.loads(e.json))
-        self.assertTrue(StateDocEvent.objects.filter(desc="First", doc=draft))
 
 
 class ErrataTests(TestCase):
