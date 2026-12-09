@@ -32,3 +32,24 @@ def is_allowed_address(value):
             raise ValidationError(
                 "This email address is not valid in a datatracker account"
             )
+
+
+def ascii_cleaner(supposedly_ascii):
+    outside_printable_ascii_pattern = r"[^\x20-\x7F]"
+    if re.search(outside_printable_ascii_pattern, supposedly_ascii):
+        raise forms.ValidationError("Only unaccented Latin characters are allowed.")
+    return supposedly_ascii
+
+
+def clean_full_name(name):
+    """Validate a full name. Raises ValidationError, returns the name."""
+    prevent_at_symbol(name)
+    prevent_system_name(name)
+    return name
+
+
+def clean_ascii_name(name):
+    """Validate an ASCII name. Raises ValidationError, returns the name."""
+    prevent_at_symbol(name)
+    prevent_system_name(name)
+    return ascii_cleaner(name)

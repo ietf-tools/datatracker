@@ -87,7 +87,7 @@ from ietf.group.utils import (can_manage_all_groups_of_type,
                               construct_group_menu_context, get_group_materials,
                               save_group_in_history, can_manage_group, update_role_set,
                               get_group_or_404, setup_default_community_list_for_group, fill_in_charter_info,
-                              get_group_email_aliases)                              
+                              get_group_email_aliases, get_menu_groups_queryset)
 #
 from ietf.ietfauth.utils import has_role, is_authorized_in_group
 from ietf.mailtrigger.utils import gather_relevant_expansions
@@ -1495,17 +1495,7 @@ def stream_edit(request, acronym):
 @cache_control(public=True, max_age=30 * 60)
 @cache_page(30 * 60)
 def group_menu_data(request):
-    groups = (
-        Group.objects.filter(state="active", parent__state="active")
-        .filter(
-            Q(type__features__acts_like_wg=True)
-            | Q(type_id__in=["program", "iabasg", "iabworkshop"])
-            | Q(parent__acronym="ietfadminllc")
-            | Q(parent__acronym="rfceditor")
-        )
-        .order_by("-type_id", "acronym")
-        .select_related("type")
-    )
+    groups = get_menu_groups_queryset()
 
     groups_by_parent = defaultdict(list)
     for g in groups:
