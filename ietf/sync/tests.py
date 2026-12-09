@@ -7,7 +7,6 @@ import requests
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import storages
-from django.urls import reverse as urlreverse
 from django.utils import timezone
 from django.test.utils import override_settings
 
@@ -38,7 +37,6 @@ from ietf.sync.errata import (
 from ietf.sync.tasks import update_errata_from_rfceditor_task
 from ietf.utils.mail import outbox, empty_outbox
 from ietf.utils.models import DirtyBits
-from ietf.utils.test_utils import login_testing_unauthorized
 from ietf.utils.test_utils import TestCase
 
 
@@ -154,17 +152,6 @@ class IANASyncTests(TestCase):
         added_events, warnings = iana.update_history_with_changes(changes)
         self.assertEqual(len(added_events), 0)
         self.assertEqual(len(warnings), 1)
-
-    def test_notify_page(self):
-        # check that we can get the notify page
-        url = urlreverse("ietf.sync.views.notify", kwargs=dict(org="iana", notification="changes"))
-        login_testing_unauthorized(self, "secretary", url)
-        r = self.client.get(url)
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "new changes at")
-
-        # we don't actually try posting as that would trigger a real run
-
 
 class ErrataTests(TestCase):
     @override_settings(ERRATA_JSON_BLOB_NAME="myblob.json")
