@@ -77,6 +77,7 @@ from ietf.ietfauth.utils import ( has_role, is_authorized_in_doc_stream, user_is
     role_required, is_individual_draft_author, can_request_rfc_publication)
 from ietf.name.models import StreamName, BallotPositionName
 from ietf.utils.history import find_history_active_at
+from ietf.utils.html import liberal_clean_html
 from ietf.doc.views_ballot import parse_ballot_edit_return_point
 from ietf.doc.forms import InvestigateForm, TelechatForm, NotifyForm, ActionHoldersForm, DocAuthorForm, DocAuthorChangeBasisForm
 from ietf.doc.mails import email_comment, email_remind_action_holders
@@ -981,7 +982,15 @@ def document_main(request, name, rev=None, document_html=False):
         else:
             session = doc.presentations.last().session
         pathname = Path(session.meeting.get_materials_path()) / doc.type_id / doc.uploaded_filename
-        content = get_unicode_document_content(doc.name, str(pathname))
+        try:
+            content = json.loads(get_unicode_document_content(doc.name, str(pathname)))
+        except json.JSONDecodeError:
+            content = []
+        if doc.type_id == "chatlog" and isinstance(content, list):
+            # The chat log component shows each entry's text as HTML
+            for entry in content:
+                if isinstance(entry, dict) and isinstance(entry.get("text"), str):
+                    entry["text"] = liberal_clean_html(entry["text"])
         return render(
             request, 
             f"doc/document_{doc.type_id}.html",

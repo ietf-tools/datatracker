@@ -3789,6 +3789,64 @@ class MaterialsTests(TestCase):
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
 
+    def _write_session_json_doc(self, type_id, data):
+        doc = DocumentFactory(type_id=type_id, name=f"{type_id}-72-mars-197001010000")
+        session = SessionPresentationFactory(document=doc).session
+        doc.uploaded_filename = f"{doc.name}-{doc.rev}.json"
+        doc.save()
+        path = Path(session.meeting.get_materials_path()) / type_id
+        path.mkdir(parents=True)
+        (path / doc.uploaded_filename).write_text(json.dumps(data))
+        return doc
+
+    def test_chatlog_content(self):
+        doc = self._write_session_json_doc(
+            "chatlog",
+            [
+                {
+                    "author": "A <i>Person</i>",
+                    "text": '<p onclick="x()">Some <em>text</em><iframe></iframe></p>',
+                    "time": "1970-01-01T00:00:00Z",
+                },
+            ],
+        )
+        r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=doc.name)))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "<iframe>")
+        self.assertNotContains(r, "<i>Person</i>")
+        q = PyQuery(r.content)
+        data = json.loads(q("script#chat-data").text())
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["author"], "A <i>Person</i>")
+        self.assertEqual(data[0]["text"], "<p>Some <em>text</em></p>")
+
+    def test_polls_content(self):
+        polls = [
+            {
+                "text": "Is <i>this</i> clear?",
+                "start_time": "1970-01-01T00:00:00Z",
+                "end_time": "1970-01-01T00:01:00Z",
+                "raise_hand": 3,
+                "do_not_raise_hand": 1,
+            },
+        ]
+        doc = self._write_session_json_doc("polls", polls)
+        r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=doc.name)))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "<i>this</i>")
+        q = PyQuery(r.content)
+        self.assertEqual(json.loads(q("script#polls-data").text()), polls)
+
+    def test_chatlog_and_polls_unreadable_content(self):
+        for type_id in ("chatlog", "polls"):
+            doc = DocumentFactory(type_id=type_id, name=f"{type_id}-72-mars-197001010000")
+            SessionPresentationFactory(document=doc)
+            r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=doc.name)))
+            self.assertEqual(r.status_code, 200)
+            q = PyQuery(r.content)
+            element_id = "chat-data" if type_id == "chatlog" else "polls-data"
+            self.assertEqual(json.loads(q(f"script#{element_id}").text()), [])
+
 
 class Idnits2SupportTests(TestCase):
     settings_temp_path_overrides = TestCase.settings_temp_path_overrides + ['DERIVED_DIR']
