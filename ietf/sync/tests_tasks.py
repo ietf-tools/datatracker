@@ -895,38 +895,44 @@ class RecreateAllRfcBibxmlTaskTests(TestCase):
         for number in (9003, 9000, 9004, 9001, 9002):
             RfcFactory(rfc_number=number)
 
-    @mock.patch("ietf.sync.tasks.update_rfc_bibxml_task.delay")
-    def test_dispatches_all_rfcs_in_batches(self, mock_delay):
+    def assert_chained(self, mock_chain, *signatures):
+        mock_chain.assert_called_once_with(*signatures)
+        mock_chain.return_value.delay.assert_called_once_with()
+        mock_chain.reset_mock()
+
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_dispatches_all_rfcs_in_batches(self, mock_chain):
+        rfc_batch = tasks.update_rfc_bibxml_task.si
         tasks.recreate_all_rfc_bibxml_task(batch_size=2)
-        self.assertEqual(
-            mock_delay.call_args_list,
-            [mock.call([9000, 9001]), mock.call([9002, 9003]), mock.call([9004])],
+        self.assert_chained(
+            mock_chain,
+            rfc_batch([9000, 9001]),
+            rfc_batch([9002, 9003]),
+            rfc_batch([9004]),
         )
 
-    @mock.patch("ietf.sync.tasks.update_rfc_bibxml_task.delay")
-    def test_start_and_end_are_inclusive(self, mock_delay):
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_start_and_end_are_inclusive(self, mock_chain):
+        rfc_batch = tasks.update_rfc_bibxml_task.si
         tasks.recreate_all_rfc_bibxml_task(batch_size=2, start=9001, end=9003)
-        self.assertEqual(
-            mock_delay.call_args_list,
-            [mock.call([9001, 9002]), mock.call([9003])],
-        )
+        self.assert_chained(mock_chain, rfc_batch([9001, 9002]), rfc_batch([9003]))
 
-    @mock.patch("ietf.sync.tasks.update_rfc_bibxml_task.delay")
-    def test_start_or_end_alone(self, mock_delay):
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_start_or_end_alone(self, mock_chain):
+        rfc_batch = tasks.update_rfc_bibxml_task.si
         tasks.recreate_all_rfc_bibxml_task(start=9003)
-        mock_delay.assert_called_once_with([9003, 9004])
-        mock_delay.reset_mock()
+        self.assert_chained(mock_chain, rfc_batch([9003, 9004]))
         tasks.recreate_all_rfc_bibxml_task(end=9001)
-        mock_delay.assert_called_once_with([9000, 9001])
+        self.assert_chained(mock_chain, rfc_batch([9000, 9001]))
 
-    @mock.patch("ietf.sync.tasks.update_rfc_bibxml_task.delay")
-    def test_empty_range_dispatches_nothing(self, mock_delay):
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_empty_range_dispatches_nothing(self, mock_chain):
         tasks.recreate_all_rfc_bibxml_task(start=9003, end=9001)
-        mock_delay.assert_not_called()
+        mock_chain.assert_not_called()
 
-    @mock.patch("ietf.sync.tasks.update_rfc_bibxml_task.delay")
-    @mock.patch("ietf.sync.tasks.update_subseries_bibxml_task.delay")
-    def test_subseries_types(self, mock_subseries_delay, mock_rfc_delay):
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_subseries_types(self, mock_chain):
+        subseries_batch = tasks.update_subseries_bibxml_task.si
         rfc = Document.objects.get(type_id="rfc", rfc_number=9000)
         # numbered so that numeric and lexical order differ
         for number in (2, 10, 1, 3):
@@ -935,24 +941,20 @@ class RecreateAllRfcBibxmlTaskTests(TestCase):
         FyiFactory(name="fyi7", contains=[rfc])
 
         tasks.recreate_all_rfc_bibxml_task("bcp", batch_size=2)
-        self.assertEqual(
-            mock_subseries_delay.call_args_list,
-            [mock.call("bcp", [1, 2]), mock.call("bcp", [3, 10])],
+        self.assert_chained(
+            mock_chain,
+            subseries_batch("bcp", [1, 2]),
+            subseries_batch("bcp", [3, 10]),
         )
-        mock_subseries_delay.reset_mock()
 
         tasks.recreate_all_rfc_bibxml_task("bcp", start=2, end=3)
-        mock_subseries_delay.assert_called_once_with("bcp", [2, 3])
-        mock_subseries_delay.reset_mock()
+        self.assert_chained(mock_chain, subseries_batch("bcp", [2, 3]))
 
         tasks.recreate_all_rfc_bibxml_task("std")
-        mock_subseries_delay.assert_called_once_with("std", [5])
-        mock_subseries_delay.reset_mock()
+        self.assert_chained(mock_chain, subseries_batch("std", [5]))
 
         tasks.recreate_all_rfc_bibxml_task("fyi")
-        mock_subseries_delay.assert_called_once_with("fyi", [7])
-
-        mock_rfc_delay.assert_not_called()
+        self.assert_chained(mock_chain, subseries_batch("fyi", [7]))
 
     def test_unsupported_doc_type(self):
         with self.assertRaises(ValueError):

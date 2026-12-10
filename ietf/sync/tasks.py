@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 import requests
 
-from celery import shared_task
+from celery import chain, shared_task
 
 from django.conf import settings
 from django.db.models import F, IntegerField
@@ -641,17 +641,17 @@ def recreate_all_rfc_bibxml_task(
     start: int | None = None,
     end: int | None = None,
 ) -> None:
-    """Fan out BibXML regeneration for every RFC, BCP, STD or FYI in batches.
+    """Regenerate BibXML for every RFC, BCP, STD or FYI in batches.
 
     ``doc_type`` is one of ``rfc``, ``bcp``, ``std`` or ``fyi``. The document
     numbers of that type are split into batches of ``batch_size``, and the
-    batches run in parallel across Celery workers rather than in a single
-    long-running task:
+    batches run one after another as a chain of Celery tasks, so only one
+    worker is used at a time rather than a single long-running task:
 
     * RFC batches are dispatched to ``update_rfc_bibxml_task``, which
       regenerates those RFCs and the subseries (BCP/STD/FYI) that contain them.
       A subseries whose member RFCs fall in more than one batch is regenerated
-      once per such batch; this is redundant but harmless (last write wins).
+      once per such batch; this is redundant but harmless.
     * BCP, STD and FYI batches are dispatched to
       ``update_subseries_bibxml_task``, which regenerates only those subseries.
 
@@ -673,9 +673,20 @@ def recreate_all_rfc_bibxml_task(
         docs = docs.filter(number__gte=start)
     if end is not None:
         docs = docs.filter(number__lte=end)
-    numbers = docs.order_by("number").values_list("number", flat=True).iterator()
-    for batch in batched(numbers, batch_size):
-        if doc_type == "rfc":
-            update_rfc_bibxml_task.delay(list(batch))
-        else:
-            update_subseries_bibxml_task.delay(doc_type, list(batch))
+    numbers = docs.order_by("number").values_list("number", flat=True)
+    # Immutable signatures (si) so each batch ignores the previous batch's
+    # return value.
+    if doc_type == "rfc":
+        signatures = [
+            update_rfc_bibxml_task.si(list(batch))
+            for batch in batched(numbers, batch_size)
+        ]
+    else:
+        signatures = [
+            update_subseries_bibxml_task.si(doc_type, list(batch))
+            for batch in batched(numbers, batch_size)
+        ]
+    # Chain the batches rather than fanning them out so that only one worker
+    # is used at a time.
+    if signatures:
+        chain(*signatures).delay()
