@@ -37,6 +37,31 @@ urlpatterns = [
     ),
     path(r"subject/<str:subject_id>/person/", views_rpc.SubjectPersonView.as_view()),
     path(
+        r"group/batch/",
+        views_rpc.GroupBatchView.as_view(),
+        name="ietf.api.purple_api.group_batch",
+    ),
+    path(
+        r"group/<str:acronym>/",
+        views_rpc.GroupView.as_view(),
+        name="ietf.api.purple_api.group",
+    ),
+    path(
+        r"meetings/ietf/",
+        views_rpc.IetfMeetingsView.as_view(),
+        name="ietf.api.purple_api.ietf_meetings",
+    ),
+    path(
+        r"names/stream/",
+        views_rpc.StreamNamesView.as_view(),
+        name="ietf.api.purple_api.stream_names",
+    ),
+    path(
+        r"names/std_level/",
+        views_rpc.StdLevelNamesView.as_view(),
+        name="ietf.api.purple_api.std_level_names",
+    ),
+    path(
         r"queue/process/",
         views_rpc.ProcessRpcQueueView.as_view(),
         name="ietf.api.purple_api.process_rpc_queue",
