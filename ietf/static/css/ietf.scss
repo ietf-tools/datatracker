@@ -336,35 +336,78 @@ th,
       }
     }
 
-    $timeline-bar-text-color: $gray-900;
+    // Light mode: dark bars with white text. Dark mode: light bars with black text.
+    // Colors are the Okabe-Ito color-blind-safe palette (bluish green and
+    // vermillion), which stay distinguishable under red-green color blindness and
+    // are distinct from the blue buttons and links elsewhere on the page. As hue
+    // alone is a weak cue, the two also differ in lightness (about 2:1): the green
+    // is the darker bar in light mode and the lighter bar in dark mode. They meet
+    // WCAG 1.4.11 (3:1, bar against the page background) and 1.4.3 (4.5:1, text on
+    // the bar). Hover/focus moves further from the page background in each theme so
+    // contrast only increases. Ratios against the page background (in light mode
+    // text vs bar is the same, in dark mode it is higher):
+    //   light: green 9.6, vermillion 4.7; hover green 14, vermillion 6.9
+    //   dark:  green 8.4, vermillion 4.0; hover green 10.8, vermillion 6.0
+    $okabe-ito-bluish-green: #009e73;
+    $okabe-ito-vermillion: #d55e00;
+
+    $timeline-bar-text-color: $white;
+    $timeline-bar-text-darkmode-color: $black;
+
+    $timeline-odd-color: shade-color($okabe-ito-bluish-green, 50%);
+    $timeline-odd-hover-color: shade-color($okabe-ito-bluish-green, 70%);
+    $timeline-even-color: shade-color($okabe-ito-vermillion, 10%);
+    $timeline-even-hover-color: shade-color($okabe-ito-vermillion, 30%);
+
+    $timeline-odd-darkmode-color: tint-color($okabe-ito-bluish-green, 50%);
+    $timeline-odd-darkmode-hover-color: tint-color($okabe-ito-bluish-green, 70%);
+    $timeline-even-darkmode-color: $okabe-ito-vermillion;
+    $timeline-even-darkmode-hover-color: tint-color($okabe-ito-vermillion, 30%);
+
     .bar text {
         fill: $timeline-bar-text-color;
         dominant-baseline: central;
         pointer-events: none;
-    }
 
-    $timeline-odd-color: $info;
-    $timeline-odd-hover-color: shift-color($timeline-odd-color, $link-shade-percentage) !default;
+        [data-bs-theme='dark'] & {
+            fill: $timeline-bar-text-darkmode-color;
+        }
+    }
 
     .bar:nth-child(odd) rect {
         fill: $timeline-odd-color;
-    }
 
-    .bar:nth-child(odd) rect:hover,
-    .bar:nth-child(odd) rect:focus {
-        fill: $timeline-odd-hover-color;
-    }
+        &:hover,
+        &:focus {
+            fill: $timeline-odd-hover-color;
+        }
 
-    $timeline-even-color: $warning;
-    $timeline-even-hover-color: shift-color($timeline-even-color, $link-shade-percentage) !default;
+        [data-bs-theme='dark'] & {
+            fill: $timeline-odd-darkmode-color;
+
+            &:hover,
+            &:focus {
+                fill: $timeline-odd-darkmode-hover-color;
+            }
+        }
+    }
 
     .bar:nth-child(even) rect {
         fill: $timeline-even-color;
-    }
 
-    .bar:nth-child(even) rect:hover,
-    .bar:nth-child(even) rect:focus {
-        fill: $timeline-even-hover-color;
+        &:hover,
+        &:focus {
+            fill: $timeline-even-hover-color;
+        }
+
+        [data-bs-theme='dark'] & {
+            fill: $timeline-even-darkmode-color;
+
+            &:hover,
+            &:focus {
+                fill: $timeline-even-darkmode-hover-color;
+            }
+        }
     }
 }
 
