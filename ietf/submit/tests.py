@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 from email.utils import parseaddr
 from io import StringIO
@@ -63,7 +64,9 @@ from ietf.submit.utils import (expirable_submissions, expire_submission, find_su
                                process_submission_xml, process_uploaded_submission, 
                                process_and_validate_submission, apply_yang_checker_to_draft, 
                                run_all_yang_model_checks, ensure_person_email_info_exists,
-                               person_for_submission_entry, unattached_addresses, UnattachedAddress)
+                               populate_yang_model_dirs,
+                               person_for_submission_entry, unattached_addresses, UnattachedAddress,
+                               unnamed_authors, UnnamedAuthor, validate_submission)
 from ietf.submit.views import access_token_is_valid, auth_token_is_valid
 from ietf.utils import tool_version
 from ietf.utils.accesstoken import generate_access_token, generate_random_key
@@ -1889,7 +1892,7 @@ class SubmitTests(BaseSubmitTestCase):
         q = PyQuery(r.content)
         m = q('p.text-danger').text()
 
-        self.assertIn('Author email error', m)
+        self.assertIn('Author error', m)
         self.assertIn('Found no email address.', m)
 
     def test_submit_bad_author_email(self):
@@ -1904,7 +1907,7 @@ class SubmitTests(BaseSubmitTestCase):
         q = PyQuery(r.content)
         m = q('p.text-danger').text()
 
-        self.assertIn('Author email error', m)
+        self.assertIn('Author error', m)
         self.assertIn('Invalid email address.', m)
 
     def test_submit_invalid_yang(self):
@@ -2748,6 +2751,50 @@ class DraftYangCheckerModelFileTests(TestCase):
         self.assertEqual(info["code"]["yang"], ["test-model.yang"])
         self.assertTrue((Path(settings.SUBMIT_YANG_DRAFT_MODEL_DIR) / "test-model.yang").exists())
         self.assertEqual(self.stray_files(), [])
+
+    def test_ftp_link(self):
+        """Model is hard-linked in FTP_DIR, overwriting an existing file"""
+        dest = Path(settings.SUBMIT_YANG_DRAFT_MODEL_DIR) / "test-model.yang"
+        ftp_dest = Path(settings.FTP_DIR) / "yang" / "draftmod" / "test-model.yang"
+
+        def hardlink_logs(log_mock):
+            """Helper to extract logs referring to the hardlink dest file"""
+            return [
+                c for c in log_mock.call_args_list if str(ftp_dest) in str(c.args[0])
+            ]
+
+        with mock.patch("ietf.submit.checkers.log") as log_mock:
+            # No file in FTP_DIR yet
+            self.assertFalse(ftp_dest.exists())
+            self.check("test-model.yang")
+            self.assertTrue(ftp_dest.samefile(dest))
+            self.assertEqual(hardlink_logs(log_mock), [])
+
+            # Re-run and confirm the new model is linked and no logs were emitted 
+            log_mock.reset_mock()
+            self.check("test-model.yang")
+            self.assertTrue(ftp_dest.samefile(dest))
+            self.assertEqual(hardlink_logs(log_mock), [])
+
+            # Unrelated file in place should be overwritten, again without logs
+            log_mock.reset_mock()
+            ftp_dest.unlink()
+            ftp_dest.write_text("not the model")
+            self.check("test-model.yang")
+            self.assertTrue(ftp_dest.samefile(dest))
+            self.assertNotEqual(ftp_dest.read_text(), "not the model")
+            self.assertEqual(hardlink_logs(log_mock), [])
+
+            # If link creation fails, a log is emitted
+            log_mock.reset_mock()
+            with mock.patch(
+                "ietf.submit.checkers.os.link", side_effect=OSError("link failed")
+            ):
+                self.check("test-model.yang")
+            logs = hardlink_logs(log_mock)
+            self.assertEqual(len(logs), 1)
+            self.assertIn("link failed", logs[0].args[0])
+            self.assertFalse(ftp_dest.exists())
 
     def test_model_file_name_is_normalized_from_module(self):
         """A file name that is not a plain model name is replaced using the module's own name"""
@@ -4087,6 +4134,93 @@ class YangCheckerTests(TestCase):
         self.assertEqual(checker.check_file_txt.call_args, mock.call(draft.get_file_name()))
 
 
+class PopulateYangModelDirsTests(TestCase):
+    """Which files populate_yang_model_dirs() writes for the models in drafts and RFCs"""
+
+    MODEL_TEMPLATE = """
+1.  A model
+
+   <CODE BEGINS> file "{file_name}"
+   module {module_name} {{
+     namespace "urn:example:test-model";
+     prefix tm;
+   }}
+   <CODE ENDS>
+"""
+
+    def setUp(self):
+        super().setUp()
+        # Everything the function writes should be in the two model directories
+        self.scratch = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.scratch, ignore_errors=True)
+        self.draft_moddir = self.scratch / "inner" / "draftmod"
+        self.rfc_moddir = self.scratch / "inner" / "rfcmod"
+        overrides = override_settings(
+            SUBMIT_YANG_DRAFT_MODEL_DIR=str(self.draft_moddir),
+            SUBMIT_YANG_RFC_MODEL_DIR=str(self.rfc_moddir),
+        )
+        overrides.enable()
+        self.addCleanup(overrides.disable)
+
+    def populate(self, source_path, file_name, module_name="test-model", mtime=None):
+        source_path.write_text(
+            self.MODEL_TEMPLATE.format(file_name=file_name, module_name=module_name)
+        )
+        if mtime is not None:
+            os.utime(source_path, (mtime, mtime))
+        with mock.patch("ietf.submit.utils.subprocess.call") as mock_call:
+            populate_yang_model_dirs()
+        self.assertEqual(mock_call.call_count, 1)  # the copy of the draft models
+        return sorted(str(p.relative_to(self.scratch)) for p in self.scratch.rglob("*") if p.is_file())
+
+    def test_draft_model(self):
+        draft_path = Path(settings.INTERNET_DRAFT_PATH) / "draft-test-model-00.txt"
+        self.assertEqual(
+            self.populate(draft_path, "test-model@2024-01-01.yang"),
+            ["inner/draftmod/test-model@2024-01-01.yang"],
+        )
+        self.assertAlmostEqual(
+            (self.draft_moddir / "test-model@2024-01-01.yang").stat().st_mtime,
+            draft_path.stat().st_mtime,
+            places=3,
+        )
+        # example models are not kept
+        self.assertEqual(self.populate(draft_path, "example-model.yang", "example-model"), [])
+
+    def test_draft_model_with_unusable_file_name(self):
+        draft_path = Path(settings.INTERNET_DRAFT_PATH) / "draft-test-model-00.txt"
+        for file_name in [
+            "../outside.yang",
+            "../../outside.yang",
+            "sub/dir.yang",
+            "with space.yang",
+            "test-model.yang.txt",
+            str(self.scratch / "absolute.yang"),
+        ]:
+            with self.subTest(file_name=file_name):
+                self.assertEqual(self.populate(draft_path, file_name), [])
+
+    def test_quotes_are_removed_from_file_name(self):
+        draft_path = Path(settings.INTERNET_DRAFT_PATH) / "draft-test-model-00.txt"
+        self.assertEqual(
+            self.populate(draft_path, 'test-"model".yang'),
+            ["inner/draftmod/test-model.yang"],
+        )
+        self.assertEqual(self.populate(draft_path, '"../outside".yang'), [])
+
+    def test_rfc_model(self):
+        rfc_path = Path(settings.RFC_PATH) / "rfc9999.txt"
+        self.assertEqual(
+            self.populate(rfc_path, "ietf-test-model.yang", "ietf-test-model"),
+            ["inner/rfcmod/ietf-test-model.yang"],
+        )
+        # An RFC is only read if it is newer than the newest file in the directory
+        self.assertEqual(
+            self.populate(rfc_path, "../outside.yang", "ietf-other-model", mtime=time.time() + 60),
+            ["inner/rfcmod/ietf-test-model.yang"],
+        )
+
+
 class SubmissionPersonMatchingTests(BaseSubmitTestCase):
     """Tests of how a name and email address from a submission are matched to a Person"""
 
@@ -4227,6 +4361,33 @@ class SubmissionPersonMatchingTests(BaseSubmitTestCase):
                 self.assertEqual(Person.objects.count(), person_count)
                 self.assert_existing_person_unchanged()
                 self.assertEqual(len(outbox), 0)
+
+    def test_unnamed_author_is_refused(self):
+        for name in (None, "", "  "):
+            for address in (self.new_address, self.existing.email().address):
+                with self.subTest(name=name, address=address):
+                    person_count = Person.objects.count()
+                    email_count = Email.objects.count()
+                    empty_outbox()
+                    with self.assertRaises(UnnamedAuthor):
+                        ensure_person_email_info_exists(name, address, "draft-foo-bar")
+                    self.assertEqual(Person.objects.count(), person_count)
+                    self.assertEqual(Email.objects.count(), email_count)
+                    self.assert_existing_person_unchanged()
+                    self.assertEqual(len(outbox), 0)
+
+    def test_unnamed_authors(self):
+        named = {"name": "Some Name", "email": "a@example.org"}
+        empty = {"name": "", "email": "b@example.org"}
+        whitespace = {"name": " \t", "email": "c@example.org"}
+        unnamed = {"name": None, "email": "d@example.org"}
+        no_name_key = {"email": "e@example.org"}
+        self.assertEqual(unnamed_authors([]), [])
+        self.assertEqual(unnamed_authors([named]), [])
+        self.assertEqual(
+            unnamed_authors([named, unnamed, empty, named, whitespace, no_name_key]),
+            [unnamed, empty, whitespace, no_name_key],
+        )
 
     def test_unattached_addresses(self):
         Email.objects.create(address="role@example.org", person=None, origin="test")
@@ -4531,6 +4692,191 @@ class SubmissionPersonMatchingTests(BaseSubmitTestCase):
             post_submission(request, submission, "desc", "desc")
         self.assertEqual(DocEvent.objects.count(), events_before)
         self.assert_not_posted(submission, "auth", unattached)
+
+    # --- an author with no name ---
+
+    def remove_author_names(self, submission):
+        for author in submission.authors:
+            author["name"] = None
+        submission.save()
+
+    def assert_unnamed_not_posted(self, submission, state_id, person_count):
+        submission.refresh_from_db()
+        self.assertEqual(submission.state_id, state_id)
+        self.assertFalse(Document.objects.filter(name=submission.name).exists())
+        self.assertFalse(Email.objects.filter(address=self.new_address).exists())
+        self.assertEqual(Person.objects.count(), person_count)
+        self.assert_existing_person_unchanged()
+
+    def test_logged_in_author_with_unnamed_author_does_not_post(self):
+        name = "draft-newname-testing-tests"
+        self.client.login(
+            username=self.existing.user.username, password=self.existing.user.username + "+password"
+        )
+        submission, status_url = self.upload(name, "00", self.existing, self.new_address)
+        self.remove_author_names(submission)
+        person_count = Person.objects.count()
+        empty_outbox()
+        r = self.client.post(status_url, {
+            "action": "autopost",
+            "submitter-name": self.existing.name,
+            "submitter-email": self.existing.email().address,
+            "replaces": [],
+            "resources": "",
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no name")
+        self.assert_unnamed_not_posted(submission, "uploaded", person_count)
+        self.assertEqual(len(outbox), 0)
+
+    def test_confirming_with_unnamed_author_does_not_post(self):
+        name = "draft-newname-testing-tests"
+        submission, status_url = self.upload(name, "00", self.existing, self.new_address)
+        self.supply_submitter(status_url, "Some Submitter", "some.submitter@example.org")
+        submission.refresh_from_db()
+        self.assertEqual(submission.state_id, "auth")
+        confirmation_url = self.confirmation_url()
+        self.remove_author_names(submission)
+        person_count = Person.objects.count()
+
+        r = self.client.post(confirmation_url, {"action": "confirm"}, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no name")
+        self.assert_unnamed_not_posted(submission, "auth", person_count)
+
+    def test_forced_post_with_unnamed_author_does_not_post(self):
+        submission = SubmissionFactory(
+            name="draft-newname-testing-tests",
+            rev="00",
+            state_id="manual",
+            submitter="Some Submitter <some.submitter@example.org>",
+            authors=[{"name": None, "email": self.new_address, "affiliation": "", "country": ""}],
+        )
+        person_count = Person.objects.count()
+        self.client.login(username="secretary", password="secretary+password")
+        status_url = urlreverse("ietf.submit.views.submission_status", kwargs=dict(submission_id=submission.pk))
+        r = self.client.post(status_url, {"action": "forcepost"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no name")
+        self.assert_unnamed_not_posted(submission, "manual", person_count)
+
+    def test_api_submission_with_unnamed_author_is_rejected(self):
+        TestBlobstoreManager().emptyTestBlobstores()
+        xml, author = submission_file(
+            "draft-somebody-test-00", "draft-somebody-test-00.xml", None, "test_submission.xml",
+            author=self.existing, email=self.new_address,
+        )
+        xml_data = xml.read()
+        xml.close()
+        submission = SubmissionFactory(
+            name="draft-somebody-test",
+            rev="00",
+            file_types=".xml",
+            submitter=self.existing.formatted_email(),
+            state_id="validating",
+        )
+        xml_path = Path(settings.IDSUBMIT_STAGING_PATH) / "draft-somebody-test-00.xml"
+        with xml_path.open("w") as f:
+            f.write(xml_data)
+        store_str("staging", "draft-somebody-test-00.xml", xml_data)
+        person_count = Person.objects.count()
+        empty_outbox()
+
+        def process_without_names(sub):
+            process_and_validate_submission(sub)
+            self.remove_author_names(sub)
+
+        with mock.patch(
+            "ietf.submit.utils.process_and_validate_submission", side_effect=process_without_names
+        ), mock.patch("ietf.submit.utils.submitter_is_author", return_value=True):
+            process_and_accept_uploaded_submission(submission)
+        self.assert_unnamed_not_posted(submission, "cancel", person_count)
+        self.assertTrue(submission.submissionevent_set.filter(desc__contains="no name").exists())
+        self.assertFalse(
+            submission.submissionevent_set.filter(desc__contains="Completed submission validation checks").exists()
+        )
+        self.assertEqual(len(outbox), 0)
+
+    def test_post_submission_refuses_unnamed_author(self):
+        submission = SubmissionFactory(
+            name="draft-newname-testing-tests",
+            rev="00",
+            state_id="auth",
+            submitter=f"{self.existing.name} <{self.existing.email().address}>",
+            authors=[{"name": None, "email": self.new_address, "affiliation": "", "country": ""}],
+        )
+        person_count = Person.objects.count()
+        request = RequestFactory().post("/")
+        request.user = self.existing.user
+        events_before = DocEvent.objects.count()
+        with self.assertRaises(UnnamedAuthor):
+            post_submission(request, submission, "desc", "desc")
+        self.assertEqual(DocEvent.objects.count(), events_before)
+        self.assert_unnamed_not_posted(submission, "auth", person_count)
+
+    def test_validate_submission_reports_missing_author_names(self):
+        submission = SubmissionFactory(
+            name="draft-newname-testing-tests",
+            rev="00",
+            state_id="uploaded",
+            authors=[
+                {"name": "Some Name", "email": "a@example.org", "affiliation": "", "country": ""},
+                {"name": None, "email": "b@example.org", "affiliation": "", "country": ""},
+                {"name": "", "email": "c@example.org", "affiliation": "", "country": ""},
+                {"name": "  ", "email": "d@example.org", "affiliation": "", "country": ""},
+            ],
+        )
+        errors = validate_submission(submission)
+        self.assertEqual(errors["authors"], "Author errors (see below)")
+        self.assertEqual(submission.authors[0]["errors"], [])
+        for author in submission.authors[1:]:
+            self.assertEqual(author["errors"], ["Found no author name.  A name is required."])
+
+    def test_missing_author_name_is_reported_before_submitting(self):
+        for number, author_name in enumerate([None, ""]):
+            with self.subTest(author_name=author_name):
+                name = f"draft-newname-testing-tests{number}"
+                submission, status_url = self.upload(name, "00", self.existing, self.new_address)
+                for author in submission.authors:
+                    author["name"] = author_name
+                submission.save()
+                r = self.client.get(status_url)
+                self.assertEqual(r.status_code, 200)
+                q = PyQuery(r.content)
+                self.assertIn("Found no author name.", q(".text-danger").text())
+                # no button to submit
+                self.assertEqual(len(q('input[name="action"][value="autopost"]')), 0)
+
+    def test_missing_author_name_can_be_supplied_by_adjusting_metadata(self):
+        name = "draft-newname-testing-tests"
+        submission, status_url = self.upload(name, "00", self.existing, self.new_address)
+        self.remove_author_names(submission)
+        r = self.client.post(status_url, {"action": "edit"})
+        self.assertEqual(r.status_code, 302)
+        edit_url = r["Location"]
+
+        r = self.client.get(edit_url)
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        self.assertEqual(q('input[name="authors-0-name"]').val() or "", "")
+
+        r = self.client.post(edit_url, {
+            "edit-title": "some title",
+            "edit-rev": "00",
+            "edit-document_date": date_today().strftime("%Y-%m-%d"),
+            "edit-abstract": "some abstract",
+            "edit-pages": "123",
+            "submitter-name": "Some Submitter",
+            "submitter-email": "some.submitter@example.org",
+            "authors-0-name": "Supplied Name",
+            "authors-0-email": self.new_address,
+            "authors-prefix": ["authors-", "authors-0"],
+        })
+        self.assertNoFormPostErrors(r, ".invalid-feedback,.alert-danger")
+        submission.refresh_from_db()
+        self.assertEqual(submission.state_id, "manual")
+        self.assertEqual(submission.authors[0]["name"], "Supplied Name")
+        self.assertEqual(validate_submission(submission).get("authors"), None)
 
 
 class SubmissionInactiveAddressTests(BaseSubmitTestCase):

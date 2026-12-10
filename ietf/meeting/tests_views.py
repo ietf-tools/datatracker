@@ -141,13 +141,18 @@ class BaseMeetingTestCase(TestCase):
         # files will upload to the locations specified in settings.py.
         # Note that this will affect any use of the storage class in
         # meeting.models - i.e., FloorPlan.image and MeetingHost.logo
-        self.patcher = patch('ietf.meeting.models.BlobShadowFileSystemStorage.base_location',
-                             new_callable=PropertyMock)
-        mocked = self.patcher.start()
-        mocked.return_value = self.storage_dir
+        # Both are mocked because the storage caches location after its first use.
+        self.patchers = [
+            patch(f'ietf.meeting.models.BlobShadowFileSystemStorage.{attr}', new_callable=PropertyMock)
+            for attr in ('base_location', 'location')
+        ]
+        for patcher in self.patchers:
+            mocked = patcher.start()
+            mocked.return_value = self.storage_dir
 
     def tearDown(self):
-        self.patcher.stop()
+        for patcher in self.patchers:
+            patcher.stop()
         #
         shutil.rmtree(self.storage_dir)
         shutil.rmtree(self.materials_dir)
@@ -699,6 +704,21 @@ class MeetingTests(BaseMeetingTestCase):
         session = Session.objects.filter(meeting=meeting, group__acronym="mars").first()
         self.do_test_materials(meeting, session)
 
+    def test_materials_after_correction_cutoff(self):
+        """After the correction cutoff, the page closes up to IETF 96 and redirects to the proceedings after it"""
+        meeting = MeetingFactory(type_id='ietf', number='96', date=datetime.date(2016, 7, 17))
+        r = self.client.get(urlreverse('ietf.meeting.views.materials', kwargs={'num': meeting.number}))
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, 'meeting/materials_upload_closed.html')
+
+        meeting = MeetingFactory(type_id='ietf', number='97', date=datetime.date(2016, 11, 13))
+        r = self.client.get(urlreverse('ietf.meeting.views.materials', kwargs={'num': meeting.number}))
+        self.assertRedirects(
+            r,
+            urlreverse('ietf.meeting.views.proceedings', kwargs={'num': meeting.number}),
+            fetch_redirect_response=False,
+        )
+
     def test_interim_materials(self):
         make_meeting_test_data()
         group = Group.objects.get(acronym='mars')
@@ -767,6 +787,101 @@ class MeetingTests(BaseMeetingTestCase):
                 expected_url = material.get_href(meeting)
             self.assertFalse(plain_row.find(f'a[href="{expected_url}"]'))
             self.assertTrue(named_row.find(f'a[href="{expected_url}"]'))
+
+    def test_materials_attendance_links(self):
+        """Sessions with recorded attendance should link to it on the materials page"""
+        meeting = MeetingFactory(type_id='ietf', number='100')
+        meeting.importantdate_set.create(name_id='revsub',date=date_today() + datetime.timedelta(days=20))
+        attended = SessionFactory(meeting=meeting)
+        not_attended = SessionFactory(meeting=meeting)
+        AttendedFactory(session=attended)
+
+        r = self.client.get(urlreverse('ietf.meeting.views.materials', kwargs={'num': meeting.number}))
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        for session, expect_link in ((attended, True), (not_attended, False)):
+            row = q(f'div#{session.group.acronym}').closest('tr')
+            self.assertTrue(row)
+            attendance_url = urlreverse(
+                'ietf.meeting.views.session_attendance',
+                kwargs={'num': meeting.number, 'session_id': session.pk},
+            )
+            self.assertEqual(bool(row.find(f'a[href="{attendance_url}"]')), expect_link)
+
+    def test_materials_last_update(self):
+        """Each row's Updated time is the newest agenda or slides among its group's sessions"""
+        meeting = MeetingFactory(type_id='ietf', number='100')
+        meeting.importantdate_set.create(name_id='revsub',date=date_today() + datetime.timedelta(days=20))
+        group = GroupFactory()
+        plain_session = SessionFactory(meeting=meeting, group=group)
+        named_session = SessionFactory(meeting=meeting, group=group, name='I Got a Name')
+        SessionPresentationFactory(
+            session=plain_session,
+            document__type_id='slides',
+            document__time=datetime.datetime(2017, 11, 1, 10, 0, 0, tzinfo=datetime.UTC),
+        )
+        SessionPresentationFactory(
+            session=named_session,
+            document__type_id='agenda',
+            document__time=datetime.datetime(2017, 11, 2, 11, 30, 15, tzinfo=datetime.UTC),
+        )
+        no_materials = SessionFactory(meeting=meeting)
+
+        r = self.client.get(urlreverse('ietf.meeting.views.materials', kwargs={'num': meeting.number}))
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        for label in (f'div#{group.acronym}', f'div#{slugify(named_session.name)}'):
+            row = q(label).closest('tr')
+            self.assertIn('2017-11-02', row.text())
+            self.assertIn('11:30:15', row.text())
+        no_materials_row = q(f'div#{no_materials.group.acronym}').closest('tr')
+        self.assertNotIn('UTC', no_materials_row.text())
+
+    def test_materials_last_update_other(self):
+        """Rows in the Other table also show their Updated time"""
+        meeting = MeetingFactory(type_id='ietf', number='100')
+        meeting.importantdate_set.create(name_id='revsub',date=date_today() + datetime.timedelta(days=20))
+        session = SessionFactory(meeting=meeting, group__type_id='adhoc')
+        SessionPresentationFactory(
+            session=session,
+            document__type_id='slides',
+            document__time=datetime.datetime(2017, 11, 2, 11, 30, 15, tzinfo=datetime.UTC),
+        )
+
+        r = self.client.get(urlreverse('ietf.meeting.views.materials', kwargs={'num': meeting.number}))
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        row = q(f'h2#other ~ table div#{session.group.acronym}').closest('tr')
+        self.assertTrue(row)
+        self.assertIn('2017-11-02', row.text())
+        self.assertIn('11:30:15', row.text())
+
+    def test_materials_query_count(self):
+        """The number of queries for the materials page does not grow with the number of sessions"""
+        meeting = MeetingFactory(type_id='ietf', number='100')
+        meeting.importantdate_set.create(name_id='revsub',date=date_today() + datetime.timedelta(days=20))
+        area = GroupFactory(type_id='area')
+        url = urlreverse('ietf.meeting.views.materials', kwargs={'num': meeting.number})
+
+        def add_groups(count):
+            for _ in range(count):
+                group = GroupFactory(parent=area)
+                for _ in range(2):
+                    session = SessionFactory(meeting=meeting, group=group)
+                    for doc_type_id in ('agenda', 'minutes', 'slides', 'draft'):
+                        SessionPresentationFactory(session=session, document__type_id=doc_type_id)
+                    AttendedFactory(session=session)
+
+        def count_queries():
+            with CaptureQueriesContext(connection) as context:
+                r = self.client.get(url)
+            self.assertEqual(r.status_code, 200)
+            return len(context.captured_queries)
+
+        add_groups(2)
+        queries_for_few = count_queries()
+        add_groups(3)
+        self.assertEqual(count_queries(), queries_for_few)
 
     @override_settings(MEETING_MATERIALS_SERVE_LOCALLY=True)
     def test_meeting_materials_non_utf8(self):
@@ -5648,7 +5763,8 @@ class InterimTests(TestCase):
         last_week = today - datetime.timedelta(days=7)
         ietf = SessionFactory(meeting__type_id='ietf',meeting__date=last_week,group__state_id='active',group__parent=GroupFactory(state_id='active'))
         SessionFactory(meeting__type_id='interim',meeting__date=last_week,status_id='canceled',group__state_id='active',group__parent=GroupFactory(state_id='active'))
-        old_ietf = MeetingFactory(type_id='ietf', number='5', date=last_week - datetime.timedelta(days=365))
+        old_ietf = MeetingFactory(type_id='ietf', number='6', date=last_week - datetime.timedelta(days=365))
+        no_proceedings_ietf = MeetingFactory(type_id='ietf', number='5', date=last_week - datetime.timedelta(days=730))
         url = urlreverse('ietf.meeting.views.past')
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
@@ -5663,8 +5779,14 @@ class InterimTests(TestCase):
             len(plenary('a[href="%s"]' % urlreverse('ietf.meeting.views.proceedings', kwargs=dict(num=ietf.meeting.number)))),
             1,
         )
-        self.assertEqual(len(plenary('a[href="https://www.ietf.org/proceedings/05.pdf"]')), 1)
+        self.assertEqual(len(plenary('a[href="https://www.ietf.org/proceedings/06.pdf"]')), 1)
         self.assertIn('IETF %s' % old_ietf.number, plenary('h2').text())
+        # IETF 5 is listed, but has no proceedings to link to
+        no_proceedings_entry = plenary('.past-plenary').filter(
+            lambda i, el: PyQuery(el)('h2').text() == 'IETF %s' % no_proceedings_ietf.number
+        )
+        self.assertEqual(len(no_proceedings_entry), 1)
+        self.assertNotIn('Proceedings', no_proceedings_entry.text())
 
         r = self.client.get(interims_url)
         self.assertEqual(r.status_code, 200)
@@ -7183,7 +7305,7 @@ class MaterialsTests(TestCase):
     def test_upload_bluesheets_chair_access(self):
         make_meeting_test_data()
         mars = Group.objects.get(acronym='mars')
-        session=SessionFactory(meeting__type_id='ietf',group=mars)
+        session=SessionFactory(meeting__type_id='ietf',group=mars, meeting__date=date_today())
         url = urlreverse('ietf.meeting.views.upload_session_bluesheets',kwargs={'num':session.meeting.number,'session_id':session.id})
         self.client.login(username="marschairman", password="marschairman+password")
         r = self.client.get(url)
@@ -7217,6 +7339,19 @@ class MaterialsTests(TestCase):
         self.assertEqual(r.status_code, 200)
         q = PyQuery(r.content)
         self.assertIn('Upload', str(q("title")))
+
+    def test_upload_bluesheets_interim_chair_after_cutoff(self):
+        make_meeting_test_data()
+        mars = Group.objects.get(acronym='mars')
+        session = SessionFactory(meeting__type_id='interim', group=mars, meeting__date=date_today() - datetime.timedelta(days=60))
+        session.meeting.importantdate_set.create(name_id='revsub', date=date_today() - datetime.timedelta(days=1))
+        url = urlreverse('ietf.meeting.views.upload_session_bluesheets', kwargs={'num': session.meeting.number, 'session_id': session.id})
+        self.client.login(username="marschairman", password="marschairman+password")
+        r = self.client.get(url)
+        self.assertContains(r, 'The materials cutoff for this session has passed', status_code=403)
+        self.client.login(username="secretary", password="secretary+password")
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
         
 
     def test_label_future_sessions(self):
@@ -8226,6 +8361,22 @@ class MaterialsTests(TestCase):
         self.assertEqual(0, session.presentations.count())
         self.assertEqual(2, agenda.docevent_set.count())
         self.assertFalse(mock_slides_manager_cls.called)
+
+    def test_remove_sessionpresentation_after_cutoff(self):
+        session = SessionFactory(meeting__type_id='ietf', meeting__date=date_today() - datetime.timedelta(days=60))
+        session.meeting.importantdate_set.create(name_id='revsub', date=date_today() - datetime.timedelta(days=1))
+        chair = RoleFactory(group=session.group, name_id='chair').person
+        doc = DocumentFactory(type_id='agenda')
+        session.presentations.create(document=doc)
+        url = urlreverse('ietf.meeting.views.remove_sessionpresentation', kwargs={'num': session.meeting.number, 'session_id': session.id, 'name': doc.name})
+        self.client.login(username=chair.user.username, password=f'{chair.user.username}+password')
+        r = self.client.post(url, {'remove_session': ''})
+        self.assertContains(r, 'The materials cutoff for this session has passed', status_code=403)
+        self.assertEqual(1, session.presentations.count())
+        self.client.login(username='secretary', password='secretary+password')
+        r = self.client.post(url, {'remove_session': ''})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(0, session.presentations.count())
 
     def test_propose_session_slides(self):
         for type_id in ['ietf','interim']:
@@ -10363,7 +10514,7 @@ class MeetingHostTests(BaseMeetingTestCase):
 
     def test_add(self):
         """Can add a new meeting host"""
-        meeting = MeetingFactory(type_id='ietf')
+        meeting = MeetingFactory(type_id='ietf', date=date_today())
         url = urlreverse('ietf.meeting.views_proceedings.edit_meetinghosts', kwargs=dict(num=meeting.number))
 
         # get the edit page to check that it has the necessary fields
@@ -10439,7 +10590,7 @@ class MeetingHostTests(BaseMeetingTestCase):
         The main complication is checking that the file has been
         renamed to match the new host name.
         """
-        meeting = MeetingFactory(type_id='ietf')
+        meeting = MeetingFactory(type_id='ietf', date=date_today())
         url = urlreverse('ietf.meeting.views_proceedings.edit_meetinghosts', kwargs=dict(num=meeting.number))
 
         # create via UI so we don't have to deal with creating storage paths
@@ -10485,7 +10636,7 @@ class MeetingHostTests(BaseMeetingTestCase):
 
     def test_meeting_host_replace_logo(self):
         """Can replace logo of a meeting host"""
-        meeting = MeetingFactory(type_id='ietf')
+        meeting = MeetingFactory(type_id='ietf', date=date_today())
         url = urlreverse('ietf.meeting.views_proceedings.edit_meetinghosts', kwargs=dict(num=meeting.number))
 
         # create via UI so we don't have to deal with creating storage paths
@@ -10533,7 +10684,7 @@ class MeetingHostTests(BaseMeetingTestCase):
 
     def test_change_name_and_replace_logo(self):
         """Can simultaneously change name and replace logo"""
-        meeting = MeetingFactory(type_id='ietf')
+        meeting = MeetingFactory(type_id='ietf', date=date_today())
         url = urlreverse('ietf.meeting.views_proceedings.edit_meetinghosts', kwargs=dict(num=meeting.number))
 
         # create via UI so we don't have to deal with creating storage paths
@@ -10582,7 +10733,7 @@ class MeetingHostTests(BaseMeetingTestCase):
 
     def test_remove(self):
         """Can delete a meeting host and its logo"""
-        meeting = MeetingFactory(type_id='ietf')
+        meeting = MeetingFactory(type_id='ietf', date=date_today())
         url = urlreverse('ietf.meeting.views_proceedings.edit_meetinghosts', kwargs=dict(num=meeting.number))
 
         # create via UI so we don't have to deal with creating storage paths
@@ -10623,7 +10774,7 @@ class MeetingHostTests(BaseMeetingTestCase):
 
     def test_remove_with_selected_logo(self):
         """Can delete a meeting host after selecting a replacement file"""
-        meeting = MeetingFactory(type_id='ietf')
+        meeting = MeetingFactory(type_id='ietf', date=date_today())
         url = urlreverse('ietf.meeting.views_proceedings.edit_meetinghosts', kwargs=dict(num=meeting.number))
 
         # create via UI so we don't have to deal with creating storage paths
@@ -10667,7 +10818,7 @@ class MeetingHostTests(BaseMeetingTestCase):
         """Only allowed image types should be accepted"""
         allowed_formats = [('JPEG', 'jpg'), ('JPEG', 'jpeg'), ('PNG', 'png')]
 
-        meeting = MeetingFactory(type_id='ietf')
+        meeting = MeetingFactory(type_id='ietf', date=date_today())
         url = urlreverse('ietf.meeting.views_proceedings.edit_meetinghosts', kwargs=dict(num=meeting.number))
         self.client.login(username='secretary', password='secretary+password')
 
@@ -10765,6 +10916,23 @@ class ProceedingsTests(BaseMeetingTestCase):
             [(link.eq(0).text(), link.eq(0).attr('href')) for link in links.items()],
             [(str(pm), pm.get_href()) for pm in expected_materials],
             'Correct title and link for each ProceedingsMaterial should appear in the correct order'
+        )
+
+    def test_materials_page_proceedings_materials(self):
+        """The materials page lists the active proceedings materials, one row per type"""
+        meeting = MeetingFactory(type_id='ietf', number='100')
+        meeting.importantdate_set.create(name_id='revsub', date=date_today() + datetime.timedelta(days=20))
+        self._create_proceedings_materials(meeting)
+        r = self.client.get(urlreverse('ietf.meeting.views.materials', kwargs={'num': meeting.number}))
+        self.assertEqual(r.status_code, 200)
+        rows = PyQuery(r.content)('h2#proceedings-materials + table tbody tr')
+        self.assertEqual(len(rows), 3, 'three of the five materials are active')
+        self.assertEqual(
+            [(row.find('td').eq(0).text(), row.find('a').text(), row.find('a').attr('href')) for row in rows.items()],
+            [
+                (str(pm.type), pm.document.title, pm.get_href())
+                for pm in meeting.proceedings_materials.order_by('type__order') if pm.active()
+            ],
         )
 
     def _assertGroupSessions(self,  pq: PyQuery):
@@ -10971,6 +11139,25 @@ class ProceedingsTests(BaseMeetingTestCase):
                 expected_url = material.get_href(meeting)
             self.assertFalse(plain_row.find(f'a[href="{expected_url}"]'))
             self.assertTrue(named_row.find(f'a[href="{expected_url}"]'))
+
+    def test_irtf_not_meeting_group_materials(self):
+        """Materials of an IRTF group that is not meeting should appear in the proceedings"""
+        meeting = MeetingFactory(type_id='ietf', number='100', proceedings_final=True)
+        irtf = GroupFactory(acronym='irtf', type_id='irtf')
+        SessionFactory(meeting=meeting, group__type_id='rg', group__parent=irtf)
+        not_meeting = SessionFactory(
+            meeting=meeting,
+            group__type_id='rg',
+            group__parent=irtf,
+            status_id='notmeet',
+            add_to_schedule=False,
+        )
+        slides = SessionPresentationFactory(session=not_meeting, document__type_id='slides').document
+
+        r = self.client.get(urlreverse('ietf.meeting.views.proceedings', kwargs={'num': meeting.number}))
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        self.assertTrue(q(f'a[href="{slides.get_href(meeting)}"]'))
 
     def test_proceedings_no_agenda(self):
         # Meeting number must be larger than the last special-cased proceedings (currently 96)
@@ -11518,7 +11705,8 @@ class ProceedingsTests(BaseMeetingTestCase):
         self.assertEqual(sequence,1)
 
     def test_nomcom_eligible_participants_for_meeting(self):
-        m = MeetingFactory.create(type_id='ietf')
+        """Onsite needs a check-in, remote needs a qualifying session (< 110 path)"""
+        m = MeetingFactory.create(type_id='ietf', number='109')
         areg = RegistrationFactory(meeting=m, checkedin=True, with_ticket={'attendance_type_id': 'onsite'})
         breg = RegistrationFactory(meeting=m, checkedin=False, with_ticket={'attendance_type_id': 'onsite'})
         creg = RegistrationFactory(meeting=m, with_ticket={'attendance_type_id': 'remote'})

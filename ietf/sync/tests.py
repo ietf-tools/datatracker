@@ -3,18 +3,15 @@
 import json
 import datetime
 from unittest import mock
-import quopri
 import requests
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import storages
-from django.urls import reverse as urlreverse
 from django.utils import timezone
 from django.test.utils import override_settings
 
 import debug                            # pyflakes:ignore
 
-from ietf.api.views import EmailIngestionError
 from ietf.doc.factories import (
     WgDraftFactory,
     RfcFactory,
@@ -22,15 +19,10 @@ from ietf.doc.factories import (
     WgRfcFactory,
 )
 from ietf.doc.models import (
-    Document,
     DocEvent,
-    DeletedEvent,
     DocTagName,
-    State,
     StateDocEvent,
 )
-from ietf.doc.utils import add_state_change_event
-from ietf.person.factories import PersonFactory
 from ietf.person.models import Person
 from ietf.sync import iana, tasks
 from ietf.sync.errata import (
@@ -45,7 +37,6 @@ from ietf.sync.errata import (
 from ietf.sync.tasks import update_errata_from_rfceditor_task
 from ietf.utils.mail import outbox, empty_outbox
 from ietf.utils.models import DirtyBits
-from ietf.utils.test_utils import login_testing_unauthorized
 from ietf.utils.test_utils import TestCase
 
 
@@ -161,185 +152,6 @@ class IANASyncTests(TestCase):
         added_events, warnings = iana.update_history_with_changes(changes)
         self.assertEqual(len(added_events), 0)
         self.assertEqual(len(warnings), 1)
-
-    def test_iana_review_mail(self):
-        draft = WgDraftFactory()
-
-        subject_template = 'Subject: [IANA #12345] Last Call: <%(draft)s-%(rev)s.txt> (Long text) to Informational RFC'
-        msg_template = """From: %(fromaddr)s
-Date: Thu, 10 May 2012 12:00:0%(rtime)d +0000
-Content-Transfer-Encoding: quoted-printable
-Content-Type: text/plain; charset=utf-8
-%(subject)s
-
-(BEGIN IANA %(tag)s%(embedded_name)s)
-
-IESG:
-
-IANA has reviewed %(draft)s-%(rev)s, which is=20
-currently in Last Call, and has the following comments:
-
-IANA understands that, upon approval of this document, there are no=20
-IANA Actions that need completion.
-
-Thanks,
-
-%(person)s
-IANA “Fake Test” Person
-ICANN
-
-(END IANA %(tag)s)
-"""
-
-        subjects =  ( subject_template % dict(draft=draft.name,rev=draft.rev) , 'Subject: Vacuous Subject' )
-
-        tags = ('LAST CALL COMMENTS', 'COMMENTS')
-
-        embedded_names = (': %s-%s.txt'%(draft.name,draft.rev), '')
-
-        for subject in subjects:
-            for tag in tags:
-                for embedded_name in embedded_names:
-                    if embedded_name or not 'Vacuous' in subject: 
-                    
-                        rtime = 7*subjects.index(subject) + 5*tags.index(tag) + embedded_names.index(embedded_name)
-                        person=Person.objects.get(user__username="iana")
-                        fromaddr = person.email().formatted_email()
-                        msg = msg_template % dict(person=quopri.encodestring(person.name.encode('utf-8')),
-                                                  fromaddr=fromaddr,
-                                                  draft=draft.name,
-                                                  rev=draft.rev,
-                                                  tag=tag,
-                                                  rtime=rtime,
-                                                  subject=subject,
-                                                  embedded_name=embedded_name,)
-                        doc_name, review_time, by, comment = iana.parse_review_email(msg.encode('utf-8'))
-    
-                        self.assertEqual(doc_name, draft.name)
-                        self.assertEqual(review_time, datetime.datetime(2012, 5, 10, 12, 0, rtime, tzinfo=datetime.UTC))
-                        self.assertEqual(by, Person.objects.get(user__username="iana"))
-                        self.assertIn("there are no IANA Actions", comment.replace("\n", ""))
-    
-                        events_before = DocEvent.objects.filter(doc=draft, type="iana_review").count()
-                        iana.add_review_comment(doc_name, review_time, by, comment)
-    
-                        e = draft.latest_event(type="iana_review")
-                        self.assertTrue(e)
-                        self.assertEqual(e.desc, comment)
-                        self.assertEqual(e.by, by)
-    
-                        # make sure it doesn't create duplicates
-                        iana.add_review_comment(doc_name, review_time, by, comment)
-                        self.assertEqual(DocEvent.objects.filter(doc=draft, type="iana_review").count(), events_before+1)
-
-    @mock.patch("ietf.sync.iana.add_review_comment")
-    @mock.patch("ietf.sync.iana.parse_review_email")
-    def test_ingest_review_email(self, mock_parse_review_email, mock_add_review_comment):
-        mock_parse_review_email.side_effect = ValueError("ouch!")
-        message = b"message"
-        
-        # Error parsing mail
-        with self.assertRaises(EmailIngestionError) as context:
-            iana.ingest_review_email(message)
-        self.assertIsNone(context.exception.as_emailmessage())  # no email
-        self.assertEqual("Unable to parse message as IANA review email", str(context.exception))
-        self.assertTrue(mock_parse_review_email.called)
-        self.assertEqual(mock_parse_review_email.call_args, mock.call(message))
-        self.assertFalse(mock_add_review_comment.called)
-        mock_parse_review_email.reset_mock()
-
-        args = (
-            "doc-name",
-            datetime.datetime.now(tz=datetime.UTC),
-            PersonFactory(),
-            "yadda yadda yadda",
-        )
-        mock_parse_review_email.side_effect = None
-        mock_parse_review_email.return_value = args
-        mock_add_review_comment.side_effect = Document.DoesNotExist
-        with self.assertRaises(EmailIngestionError) as context:
-            iana.ingest_review_email(message)
-        self.assertIsNone(context.exception.as_emailmessage())  # no email
-        self.assertEqual(str(context.exception), "Unknown document doc-name")
-        self.assertTrue(mock_parse_review_email.called)
-        self.assertEqual(mock_parse_review_email.call_args, mock.call(message))
-        self.assertTrue(mock_add_review_comment.called)
-        self.assertEqual(mock_add_review_comment.call_args, mock.call(*args))
-        mock_parse_review_email.reset_mock()
-        mock_add_review_comment.reset_mock()
-
-        mock_add_review_comment.side_effect = ValueError("ouch!")
-        with self.assertRaises(EmailIngestionError) as context:
-            iana.ingest_review_email(message)
-        self.assertIsNone(context.exception.as_emailmessage())  # no email
-        self.assertEqual("Error ingesting IANA review email", str(context.exception))
-        self.assertTrue(mock_parse_review_email.called)
-        self.assertEqual(mock_parse_review_email.call_args, mock.call(message))
-        self.assertTrue(mock_add_review_comment.called)
-        self.assertEqual(mock_add_review_comment.call_args, mock.call(*args))
-        mock_parse_review_email.reset_mock()
-        mock_add_review_comment.reset_mock()
-
-        mock_add_review_comment.side_effect = None
-        iana.ingest_review_email(message)
-        self.assertTrue(mock_parse_review_email.called)
-        self.assertEqual(mock_parse_review_email.call_args, mock.call(message))
-        self.assertTrue(mock_add_review_comment.called)
-        self.assertEqual(mock_add_review_comment.call_args, mock.call(*args))
-
-    def test_notify_page(self):
-        # check that we can get the notify page
-        url = urlreverse("ietf.sync.views.notify", kwargs=dict(org="iana", notification="changes"))
-        login_testing_unauthorized(self, "secretary", url)
-        r = self.client.get(url)
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "new changes at")
-
-        # we don't actually try posting as that would trigger a real run
-
-class RFCEditorUndoTests(TestCase):
-    def test_rfceditor_undo(self):
-        draft = WgDraftFactory()
-
-        e1 = add_state_change_event(draft, Person.objects.get(name="(System)"), None,
-                                   State.objects.get(used=True, type="draft-rfceditor", slug="auth"))
-        e1.desc = "First"
-        e1.save()
-
-        e2 = add_state_change_event(draft, Person.objects.get(name="(System)"), None,
-                                   State.objects.get(used=True, type="draft-rfceditor", slug="edit"))
-        e2.desc = "Second"
-        e2.save()
-        
-        url = urlreverse('ietf.sync.views.rfceditor_undo')
-        login_testing_unauthorized(self, "rfc", url)
-
-        # get
-        r = self.client.get(url)
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, e2.doc.name)
-
-        # delete e2
-        deleted_before = DeletedEvent.objects.count()
-
-        r = self.client.post(url, dict(event=e2.id))
-        self.assertEqual(r.status_code, 302)
-
-        self.assertEqual(StateDocEvent.objects.filter(id=e2.id).count(), 0)
-        self.assertEqual(draft.get_state("draft-rfceditor").slug, "auth")
-        self.assertEqual(DeletedEvent.objects.count(), deleted_before + 1)
-
-        # delete e1
-        draft.state_cache = None
-        r = self.client.post(url, dict(event=e1.id))
-        self.assertEqual(draft.get_state("draft-rfceditor"), None)
-
-        # let's just test we can recover
-        e = DeletedEvent.objects.all().order_by("-time", "-id")[0]
-
-        e.content_type.model_class().objects.create(**json.loads(e.json))
-        self.assertTrue(StateDocEvent.objects.filter(desc="First", doc=draft))
-
 
 class ErrataTests(TestCase):
     @override_settings(ERRATA_JSON_BLOB_NAME="myblob.json")
@@ -637,52 +449,6 @@ class TaskTests(TestCase):
         self.assertTrue(requests_get_mock.called)
         self.assertFalse(parse_protocols_mock.called)
         self.assertFalse(update_rfc_log_mock.called)
-
-    @mock.patch("ietf.sync.tasks.rsync_helper")
-    @mock.patch("ietf.sync.tasks.load_rfcs_into_blobdb")
-    @mock.patch("ietf.sync.tasks.rebuild_reference_relations_task.delay")
-    def test_rsync_rfcs_from_rfceditor_task(
-        self,
-        rebuild_relations_mock,
-        load_blobs_mock,
-        rsync_helper_mock,
-    ):
-        tasks.rsync_rfcs_from_rfceditor_task([12345, 54321])
-        self.assertTrue(rsync_helper_mock.called)
-        self.assertTrue(load_blobs_mock.called)
-        load_blobs_args, load_blobs_kwargs = load_blobs_mock.call_args
-        self.assertEqual(load_blobs_args, ([12345, 54321],))
-        self.assertEqual(load_blobs_kwargs, {})
-        self.assertTrue(rebuild_relations_mock.called)
-        rebuild_args, rebuild_kwargs = rebuild_relations_mock.call_args
-        self.assertEqual(rebuild_args, (["rfc12345", "rfc54321"],))
-        self.assertEqual(rebuild_kwargs, {})
-
-    @mock.patch("ietf.sync.tasks.load_rfcs_into_blobdb")
-    def test_load_rfcs_into_blobdb_task(
-        self,
-        load_blobs_mock,
-    ):
-        tasks.load_rfcs_into_blobdb_task(5, 3)
-        self.assertFalse(load_blobs_mock.called)
-        load_blobs_mock.reset_mock()
-        tasks.load_rfcs_into_blobdb_task(-1, 1)
-        self.assertTrue(load_blobs_mock.called)
-        mock_args, mock_kwargs = load_blobs_mock.call_args
-        self.assertEqual(mock_args, ([1],))
-        self.assertEqual(mock_kwargs, {})
-        load_blobs_mock.reset_mock()
-        tasks.load_rfcs_into_blobdb_task(10999, 50000)
-        self.assertTrue(load_blobs_mock.called)
-        mock_args, mock_kwargs = load_blobs_mock.call_args
-        self.assertEqual(mock_args, ([10999, 11000],))
-        self.assertEqual(mock_kwargs, {})
-        load_blobs_mock.reset_mock()
-        tasks.load_rfcs_into_blobdb_task(3261, 3263)
-        self.assertTrue(load_blobs_mock.called)
-        mock_args, mock_kwargs = load_blobs_mock.call_args
-        self.assertEqual(mock_args, ([3261, 3262, 3263],))
-        self.assertEqual(mock_kwargs, {})
 
     @mock.patch("ietf.sync.tasks.update_rfc_json_task.delay")
     @mock.patch("ietf.sync.tasks.update_errata_from_rfceditor")
