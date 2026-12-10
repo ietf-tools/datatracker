@@ -39,6 +39,8 @@ from django import template
 from django.urls import reverse as urlreverse
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.html import format_html
+from django.utils.http import urlencode
 from django.utils.safestring import mark_safe
 
 from ietf.ietfauth.utils import user_is_person, has_role
@@ -97,13 +99,17 @@ def ballot_icon(context, doc):
     positions.sort(key=sort_key)
 
     request = context.get("request")
-    ballot_edit_return_point_param = f"ballot_edit_return_point={request.path}"
+    ballot_edit_return_point_param = urlencode({"ballot_edit_return_point": request.path})
 
-    right_click_string = ''
+    right_click_string = ""
     if has_role(user, "Area Director"):
-        right_click_string = 'oncontextmenu="window.location.href=\'{}?{}\';return false;"'.format(
+        # The URL holds no quote characters: the path comes from urlreverse and
+        # the parameter is URL-encoded.
+        right_click_string = format_html(
+            'oncontextmenu="window.location.href=\'{}?{}\';return false;"',
             urlreverse('ietf.doc.views_ballot.edit_position', kwargs=dict(name=doc.name, ballot_id=ballot.pk)),
-            ballot_edit_return_point_param)
+            ballot_edit_return_point_param,
+        )
 
     my_blocking = False
     for i, (balloter, pos) in enumerate(positions):
@@ -123,12 +129,16 @@ def ballot_icon(context, doc):
         urlreverse("ietf.doc.views_doc.ballot_popup", kwargs=dict(name=doc.name, ballot_id=ballot.pk)),
         ballot_edit_return_point_param)
 
-    res = ['<a %s href="%s" data-bs-toggle="modal" data-bs-target="#modal-%d" aria-label="%s positions" title="%s positions (click to show more)" class="ballot-icon"><table' % (
+    res = [
+        format_html(
+            '<a {} href="{}" data-bs-toggle="modal" data-bs-target="#modal-{}" aria-label="{} positions" title="{} positions (click to show more)" class="ballot-icon"><table',
             right_click_string,
             modal_url,
             ballot.pk,
             typename,
-            typename,)]
+            typename,
+        )
+    ]
     if my_blocking:
         res.append(' class="is-blocking" ')
     res.append('><tbody>')
