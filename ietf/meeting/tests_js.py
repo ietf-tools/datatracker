@@ -8,6 +8,8 @@ import shutil
 import tempfile
 import re
 
+from pathlib import Path
+
 from django.utils import timezone
 from django.utils.text import slugify
 from django.db.models import F
@@ -1396,6 +1398,55 @@ class InterimTests(IetfSeleniumTestCase):
             expected_conditions.invisibility_of_element(modal_div),
             'Modal was not hidden after clicking close button',
         )
+
+    def _open_materials_modal_with_agenda(self, suffix, content, shown_selector):
+        """Give the mars interim an agenda file and open its materials modal
+
+        Returns the element in the agenda frame that matches shown_selector.
+        """
+        interim = self.displayed_interims(['mars'])[0]
+        session = interim.session_set.first()
+        agenda = session.agenda()
+        agenda.uploaded_filename = f"{agenda.name}-{agenda.rev}{suffix}"
+        agenda.save()
+        agenda_dir = Path(interim.get_materials_path()) / "agenda"
+        agenda_dir.mkdir(parents=True, exist_ok=True)
+        (agenda_dir / agenda.uploaded_filename).write_text(content)
+
+        self.driver.get(self.absreverse('ietf.meeting.views.upcoming'))
+        slug = session.official_timeslotassignment().slug()
+        modal_div = self.driver.find_element(By.CSS_SELECTOR, 'div#modal-%s' % slug)
+        self.scroll_and_click((By.CSS_SELECTOR, '[data-bs-target="#modal-%s"]' % slug))
+        self.wait.until(
+            expected_conditions.visibility_of(modal_div),
+            'Modal did not become visible after clicking open button',
+        )
+        return self.wait.until(
+            presence_of_element_child_by_css_selector(modal_div, f'.agenda-frame {shown_selector}'),
+            'Agenda was not loaded into the modal',
+        )
+
+    def test_upcoming_materials_modal_text_agenda(self):
+        """A text agenda is shown as text"""
+        content = "1. Opening <b>remarks</b> & agenda bashing\n2. <i>Drafts</i>\n"
+        shown = self._open_materials_modal_with_agenda(".txt", content, "pre")
+        self.assertEqual(shown.get_attribute("textContent"), content)
+        self.assertEqual(shown.find_elements(By.CSS_SELECTOR, "*"), [])
+
+    def test_upcoming_materials_modal_html_agenda(self):
+        """An uploaded HTML agenda is shown in a sandboxed frame"""
+        content = "<html><body><p>Opening <b>remarks</b></p></body></html>"
+        shown = self._open_materials_modal_with_agenda(".html", content, "iframe")
+        self.assertEqual(shown.get_attribute("sandbox"), "")
+        self.assertEqual(shown.get_attribute("srcdoc"), content)
+        self.driver.switch_to.frame(shown)
+        self.assertEqual(self.driver.find_element(By.CSS_SELECTOR, "b").text, "remarks")
+        self.driver.switch_to.default_content()
+
+    def test_upcoming_materials_modal_markdown_agenda(self):
+        """A markdown agenda is rendered into the modal"""
+        shown = self._open_materials_modal_with_agenda(".md", "Opening **remarks**\n", "strong")
+        self.assertEqual(shown.text, "remarks")
 
 
 @ifSeleniumEnabled

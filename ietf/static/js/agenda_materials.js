@@ -26,27 +26,37 @@ var agenda_materials; // public interface
     if (!data_src) {
       output_elt.html("<p>Error: missing data-src attribute</p>");
     } else {
-      output_elt.html("<p>Loading " + data_src + "...</p>");
+      output_elt.empty().append($("<p>").text("Loading " + data_src + "..."));
       var outer_xhr = $.ajax({url:data_src,headers:{'Accept':'text/plain;q=0.8,text/html;q=0.9'}})
       outer_xhr.done(function(data, status, xhr) {
         var t = xhr.getResponseHeader("content-type");
+        var content;
         if (!t) {
-          data = "<p>Error retrieving " + data_src
-            + ": Missing content-type in response header</p>";
-        } else if (t.indexOf("text/plain") > -1) {
-          data = '<pre class="agenda">' + data + "</pre>";
-        } else if (t.indexOf("text/markdown") > -1) {
-          data = '<pre class="agenda">' + data + "</pre>";
+          content = $("<p>").text("Error retrieving " + data_src
+            + ": Missing content-type in response header");
+        } else if (t.indexOf("text/plain") > -1 || t.indexOf("text/markdown") > -1) {
+          content = $('<pre class="agenda">').text(data);
         } else if(t.indexOf("text/html") > -1) {
-          // nothing to do here
+          var csp = xhr.getResponseHeader("content-security-policy") || "";
+          if (csp.indexOf("sandbox") > -1) {
+            // An uploaded HTML file. The server sends it sandboxed, so show it the same way.
+            content = $('<iframe class="w-100 border-0" style="height: 60vh;">')
+              .attr("sandbox", "")
+              .attr("title", "Uploaded document")
+              .attr("srcdoc", data);
+          } else {
+            // HTML the server rendered and cleaned
+            output_elt.html(data);
+            return;
+          }
         } else {
-          data = "<p>Unknown type: " + xhr.getResponseHeader("content-type") + "</p>";
+          content = $("<p>").text("Unknown type: " + t);
         }
-        output_elt.html(data);
+        output_elt.empty().append(content);
       }).fail(function() {
-        output_elt.html("<p>Error retrieving " + data_src
+        output_elt.empty().append($("<p>").text("Error retrieving " + data_src
           + ": (" + outer_xhr.status.toString() + ") "
-          + outer_xhr.statusText + "</p>");
+          + outer_xhr.statusText));
       })
     }
   }
