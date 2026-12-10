@@ -986,15 +986,7 @@ class NomcomViewsTest(TestCase):
         nominee = Nominee.objects.get(email__address=nominee_email)
 
         feedback_url += "?nominee=%d&position=%d" % (nominee.id, position.id)
-        response = self.client.get(feedback_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "feedbackform")
-        # Test for a link to the nominee's profile page
-        q = PyQuery(response.content)
-        person_url = reverse('ietf.person.views.profile', kwargs={'email_or_name': nominee.email})
-        self.assertTrue(q('a[href="%s"]' % (person_url)), 
-                        'Nominee feedback page does not link to profile page')
-        
+
         comments = 'Test feedback view. Comments with accents äöåÄÖÅ éáíóú âêîôû ü àèìòù.'
 
         test_data = {'comment_text': comments,
@@ -1011,13 +1003,41 @@ class NomcomViewsTest(TestCase):
                                                        position=position)
         state = nominee_position.state
         if state.slug != 'accepted':
-            response = self.client.post(feedback_url, test_data)
-            self.assertEqual(response.status_code, 200)
-            q = PyQuery(response.content)
-            self.assertTrue(q("form .is-invalid"))
+            if public:
+                # the public form does not show whether a nomination exists
+                self.assertEqual(self.client.get(feedback_url).status_code, 404)
+                self.assertEqual(self.client.post(feedback_url, test_data).status_code, 404)
+            else:
+                response = self.client.post(feedback_url, test_data)
+                self.assertEqual(response.status_code, 200)
+                q = PyQuery(response.content)
+                self.assertTrue(q("form .is-invalid"))
             # accept nomination
             nominee_position.state = NomineePositionStateName.objects.get(slug='accepted')
             nominee_position.save()
+
+        response = self.client.get(feedback_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "feedbackform")
+        # Test for a link to the nominee's profile page
+        q = PyQuery(response.content)
+        person_url = reverse('ietf.person.views.profile', kwargs={'email_or_name': nominee.email})
+        self.assertTrue(q('a[href="%s"]' % (person_url)),
+                        'Nominee feedback page does not link to profile page')
+
+        if public:
+            # a nominee marked as a duplicate of another is not listed either
+            other_nominee = Nominee.objects.filter(nomcom=nominee.nomcom).exclude(pk=nominee.pk).first()
+            nominee.duplicated = other_nominee
+            nominee.save()
+            self.assertEqual(self.client.get(feedback_url).status_code, 404)
+            nominee.duplicated = None
+            nominee.save()
+            # nor is a nominee paired with a position they are not nominated for
+            other_position = Position.objects.filter(nomcom=nominee.nomcom).exclude(nomineeposition__nominee=nominee).first()
+            self.assertIsNotNone(other_position)
+            mismatched_url = feedback_url.split("?")[0] + "?nominee=%d&position=%d" % (nominee.id, other_position.id)
+            self.assertEqual(self.client.get(mismatched_url).status_code, 404)
 
         response = self.client.post(feedback_url, test_data)
         self.assertContains(response, "alert-success")
@@ -2428,6 +2448,7 @@ class AcceptingTests(TestCase):
         self.assertEqual( len(q('.badge')) , 4 )
 
         posurl = url+ "?nominee=%d&position=%d" % (pos.nominee_set.first().pk, pos.pk)
+        pos.nomineeposition_set.filter(nominee=pos.nominee_set.first()).update(state="accepted")
         response = self.client.get(posurl)
         self.assertIn('not currently accepting feedback', unicontent(response))
 
