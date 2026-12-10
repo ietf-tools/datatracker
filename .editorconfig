@@ -40,6 +40,6 @@ trim_trailing_whitespace = false
 
 # Unset for special / output files
 # ---------------------------------------------------------
-[{patch,vzic,bin}/**]
+[{patch,bin}/**]
 indent_style = unset
 indent_size = unset

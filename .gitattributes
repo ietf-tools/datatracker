@@ -260,13 +260,6 @@ dist/*            binary
 # Text files where line endings should be preserved
 *.patch    -text
 
-# ---------------------------------------------------
-# Vzic specific
-# ---------------------------------------------------
-
-*.pl text diff=perl
-*.pm text diff=perl
-
 # C/C++
 *.c     text diff=cpp
 *.cc    text diff=cpp
