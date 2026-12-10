@@ -34,20 +34,13 @@ def _tzinfo(tz: Union[str, datetime.tzinfo, None]):
 
 
 def make_aware(dt, tz):
-    """Assign timezone to a naive datetime
-
-    Helper to deal with both pytz and zoneinfo type time zones. Can go away when pytz is removed.
-    """
+    """Assign timezone to a naive datetime"""
     tzinfo = _tzinfo(tz)
-    if hasattr(tzinfo, 'localize'):
-        return tzinfo.localize(dt)  # pytz-style
-    else:
-        return dt.replace(tzinfo=tzinfo)  # zoneinfo- / datetime.timezone-style
+    return dt.replace(tzinfo=tzinfo)
 
 
 def datetime_from_date(date, tz=None):
     """Get datetime at midnight on a given date"""
-    # accept either pytz or zoneinfo tzinfos until we get rid of pytz
     return make_aware(datetime.datetime(date.year, date.month, date.day), _tzinfo(tz))
 
 
