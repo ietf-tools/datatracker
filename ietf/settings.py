@@ -1,5 +1,4 @@
 # Copyright The IETF Trust 2007-2026, All Rights Reserved
-# -*- coding: utf-8 -*-
 
 
 # Django settings for ietf project.
@@ -12,7 +11,7 @@ import datetime
 import pathlib
 import warnings
 from hashlib import sha384
-from typing import Any, Dict, List, Tuple # pyflakes:ignore
+from typing import Any  # pyflakes:ignore
 from django.http import UnreadablePostError
 
 # DeprecationWarnings are suppressed by default, enable them
@@ -63,8 +62,8 @@ IETF_DOMAIN = 'ietf.org'
 
 # Overriden in settings_local
 ADMINS = [
-    ('Tools Help', 'tools-help@ietf.org'),
-]                                       # type: List[Tuple[str, str]]
+    ("Tools Help", "tools-help@ietf.org"),
+]  # type: list[tuple[str, str]]
 
 BUG_REPORT_EMAIL = "tools-help@ietf.org"
 
@@ -412,7 +411,7 @@ TEMPLATES = [
             ]
         },
     },
-]                                       # type: List[Dict[str,Any]]
+]                                       # type: list[dict[str, Any]]
 
 if DEBUG:
     TEMPLATES[0]['OPTIONS']['string_if_invalid'] = "** No value found for '%s' **"
@@ -1230,11 +1229,11 @@ BADNESS_MUCHTOOBIG = 500
 
 # Set debug apps in settings_local.DEV_APPS
 
-DEV_APPS = []                           # type: List[str]
-DEV_PRE_APPS = []                       # type: List[str]
+DEV_APPS = []  # type: list[str]
+DEV_PRE_APPS = []  # type: list[str]
 DEV_MIDDLEWARE = ()
 
-PROD_PRE_APPS = []                      # type: List[str]
+PROD_PRE_APPS = []  # type: list[str]
 
 # django-debug-toolbar and the debug listing of sql queries at the bottom of
 # each page when in dev mode can overlap in functionality, and can slow down
@@ -1245,7 +1244,7 @@ PROD_PRE_APPS = []                      # type: List[str]
 #        'ietf.context_processors.sql_debug',
 #    ]
 #
-DEV_TEMPLATE_CONTEXT_PROCESSORS = []    # type: List[str]
+DEV_TEMPLATE_CONTEXT_PROCESSORS = []  # type: list[str]
 
 # Domain which hosts draft and wg alias lists
 DRAFT_ALIAS_DOMAIN = IETF_DOMAIN
