@@ -323,7 +323,7 @@ class EditMeetingScheduleTests(IetfSeleniumTestCase):
         room = RoomFactory(meeting=meeting)
 
         # get current time
-        right_now = timezone.now().astimezone(meeting.tz())
+        right_now = timezone.now()
         past_timeslots = [
             TimeSlotFactory(meeting=meeting, time=right_now - datetime.timedelta(hours=n),
                             duration=datetime.timedelta(hours=1), location=room)
@@ -413,7 +413,7 @@ class EditMeetingScheduleTests(IetfSeleniumTestCase):
         )
         room = RoomFactory(meeting=meeting)
 
-        # get current time
+        # get current time (use local time so stepping by days preserves clock time)
         right_now = timezone.now().astimezone(meeting.tz())
         past_timeslots = [
             TimeSlotFactory(meeting=meeting, time=right_now - datetime.timedelta(days=n),
@@ -539,7 +539,7 @@ class EditMeetingScheduleTests(IetfSeleniumTestCase):
         room = RoomFactory(meeting=meeting)
 
         # get current time
-        right_now = timezone.now().astimezone(meeting.tz())
+        right_now = timezone.now()
         past_timeslots = [
             TimeSlotFactory(meeting=meeting, time=right_now - datetime.timedelta(hours=n),
                             duration=datetime.timedelta(hours=1), location=room)

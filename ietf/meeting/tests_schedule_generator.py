@@ -41,7 +41,7 @@ class ScheduleGeneratorTest(TestCase):
                         location=room,
                         time=datetime.datetime.combine(
                             self.meeting.date + datetime.timedelta(days=day),
-                            datetime.time.min,
+                            datetime.time(hour, 0),
                             self.meeting.tz(),
                         ),
                         duration=datetime.timedelta(minutes=60),
