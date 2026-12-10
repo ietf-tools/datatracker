@@ -1350,6 +1350,86 @@ class SubmitTests(BaseSubmitTestCase):
     def test_submit_update_individual_with_extresources(self):
         self.submit_existing_with_extresources(group_type=None, stream_type='ietf')
 
+    def submit_new_individual_with_replaces_and_confirm(self, confirmer_logged_in):
+        """Submit without logging in, naming a draft of the same author as replaced, then confirm"""
+        name = "draft-authorname-testing-tests"
+        rev = "00"
+        author = PersonFactory()
+        replaced_draft = IndividualDraftFactory(authors=[author])
+        status_url, author = self.do_submission(name, rev, None, author=author)
+
+        mailbox_before = len(outbox)
+        r = self.supply_extra_metadata(
+            name,
+            status_url,
+            author.name,
+            author.email().address.lower(),
+            replaces=[str(replaced_draft.pk)],
+        )
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Submission.objects.get(name=name, rev=rev).replaces, replaced_draft.name)
+        self.assertEqual(len(outbox), mailbox_before + 1)
+        confirmation_url = self.extract_confirmation_url(outbox[-1])
+
+        if confirmer_logged_in:
+            username = author.user.username
+            self.client.login(username=username, password=username + "+password")
+        r = self.client.post(confirmation_url, {"action": "confirm"})
+        self.assertEqual(r.status_code, 302)
+        draft = Document.objects.get(name=name)
+        self.assertEqual(draft.rev, rev)
+        return draft, replaced_draft
+
+    def test_submit_new_individual_with_replaces_confirmed_without_login(self):
+        draft, replaced_draft = self.submit_new_individual_with_replaces_and_confirm(False)
+        self.assertEqual(list(draft.related_that_doc("replaces")), [])
+        self.assertEqual(list(draft.related_that_doc("possibly-replaces")), [])
+        self.assertEqual(Document.objects.get(pk=replaced_draft.pk).get_state_slug(), "active")
+
+    def test_submit_new_individual_with_replaces_confirmed_by_author(self):
+        draft, replaced_draft = self.submit_new_individual_with_replaces_and_confirm(True)
+        self.assertEqual(list(draft.related_that_doc("replaces")), [replaced_draft])
+        self.assertEqual(list(draft.related_that_doc("possibly-replaces")), [])
+        self.assertEqual(Document.objects.get(pk=replaced_draft.pk).get_state_slug(), "repl")
+
+    def submit_new_individual_with_replaces_logged_in(self, submitter_is_author_of_replaced):
+        name = "draft-authorname-testing-tests"
+        rev = "00"
+        author = PersonFactory()
+        username = author.user.username
+        self.client.login(username=username, password=username + "+password")
+        status_url, author = self.do_submission(name, rev, None, author=author)
+
+        other_author = PersonFactory()
+        replaced_draft = IndividualDraftFactory(
+            authors=[author if submitter_is_author_of_replaced else other_author]
+        )
+        # The submitter address is whatever the submitter types. It does not
+        # decide whether the replacement is approved.
+        r = self.supply_extra_metadata(
+            name,
+            status_url,
+            other_author.name,
+            other_author.email().address.lower(),
+            replaces=[str(replaced_draft.pk)],
+        )
+        self.assertEqual(r.status_code, 302)
+        draft = Document.objects.get(name=name)
+        self.assertEqual(draft.rev, rev)
+        return draft, replaced_draft
+
+    def test_submit_new_individual_replacing_own_draft(self):
+        draft, replaced_draft = self.submit_new_individual_with_replaces_logged_in(True)
+        self.assertEqual(list(draft.related_that_doc("replaces")), [replaced_draft])
+        self.assertEqual(list(draft.related_that_doc("possibly-replaces")), [])
+        self.assertEqual(Document.objects.get(pk=replaced_draft.pk).get_state_slug(), "repl")
+
+    def test_submit_new_individual_replacing_draft_of_another_author(self):
+        draft, replaced_draft = self.submit_new_individual_with_replaces_logged_in(False)
+        self.assertEqual(list(draft.related_that_doc("replaces")), [])
+        self.assertEqual(list(draft.related_that_doc("possibly-replaces")), [replaced_draft])
+        self.assertEqual(Document.objects.get(pk=replaced_draft.pk).get_state_slug(), "active")
+
     def submit_new_individual_replacing_wg(self, logged_in=False, group_state_id='active', notify_ad=False):
         """Chair of an active WG should be notified if individual draft is proposed to replace a WG draft"""
         TestBlobstoreManager().emptyTestBlobstores()

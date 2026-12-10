@@ -542,16 +542,17 @@ def update_replaces_from_submission(request, submission, draft):
     if not submission.replaces:
         return [], []
 
+    # The replaces value on a submission can come from anybody. It is used
+    # only when the user who posts the submission is logged in.
+    if not request.user.is_authenticated:
+        return [], []
+
     is_secretariat = has_role(request.user, "Secretariat")
-    is_chair_of = []
-    if request.user.is_authenticated:
-        is_chair_of = list(Group.objects.filter(role__person__user=request.user, role__name="chair"))
+    is_chair_of = list(Group.objects.filter(role__person__user=request.user, role__name="chair"))
 
     replaces = Document.objects.filter(name__in=submission.replaces.split(",")).prefetch_related("group")
     existing_replaces = list(draft.related_that_doc("replaces"))
     existing_suggested = set(draft.related_that_doc("possibly-replaces"))
-
-    submitter_email = submission.submitter_parsed()["email"]
 
     approved = []
     suggested = []
@@ -564,7 +565,7 @@ def update_replaces_from_submission(request, submission, draft):
 
         if (is_secretariat
             or (draft.group in is_chair_of and (r.group.type_id == "individ" or r.group in is_chair_of))
-            or (submitter_email and r.documentauthor_set.filter(email__address__iexact=submitter_email).exists())):
+            or r.documentauthor_set.filter(person__user=request.user).exists()):
             approved.append(r)
         else:
             if r not in existing_suggested:
