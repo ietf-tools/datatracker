@@ -29,6 +29,7 @@ from ietf.doc.utils import (
 )
 from ietf.group.models import Group, Role
 from ietf.group.serializers import AreaSerializer
+from ietf.meeting.models import Meeting
 from ietf.name.models import StreamName, StdLevelName
 from ietf.person.models import Person
 from ietf.utils.rest_framework.fields import AwareDateTimeField
@@ -902,3 +903,46 @@ class RfcFileSerializer(serializers.Serializer):
 
 class NotificationAckSerializer(serializers.Serializer):
     message = serializers.CharField(default="ack")
+
+
+class GroupChairSerializer(serializers.Serializer):
+    person_id = serializers.IntegerField(source="person.pk")
+    name = serializers.SerializerMethodField()
+    email = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.CharField)
+    def get_name(self, role: Role) -> str:
+        return role.person.plain_name()
+
+    @extend_schema_field(serializers.EmailField)
+    def get_email(self, role: Role) -> str:
+        return role.email.email_address()
+
+
+class GroupWithChairsSerializer(serializers.ModelSerializer):
+    """Serialize a group with chairs prefetched into ``chair_roles``."""
+
+    chairs = GroupChairSerializer(many=True, read_only=True, source="chair_roles")
+
+    class Meta:
+        model = Group
+        fields = ["acronym", "name", "list_email", "chairs"]
+
+
+class MeetingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Meeting
+        fields = ["number", "date"]
+
+
+class MeetingListParamsSerializer(serializers.Serializer):
+    order = serializers.ChoiceField(choices=["date", "-date"], default="date")
+    limit = serializers.IntegerField(min_value=1, required=False)
+
+
+class SlugNameSerializer(serializers.Serializer):
+    slug = serializers.CharField()
+    name = serializers.CharField()
+    desc = serializers.CharField()
+    used = serializers.BooleanField()
+    order = serializers.IntegerField()

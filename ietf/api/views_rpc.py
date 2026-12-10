@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import CharField as ModelCharField
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
@@ -27,6 +27,9 @@ from ietf.api.serializers_rpc import (
     EditableRfcSerializer,
     EmailPersonSerializer,
     FullDraftSerializer,
+    GroupWithChairsSerializer,
+    MeetingListParamsSerializer,
+    MeetingSerializer,
     NotificationAckSerializer,
     OriginalStreamSerializer,
     PersonSerializer,
@@ -34,6 +37,7 @@ from ietf.api.serializers_rpc import (
     RfcFileSerializer,
     RfcPubSerializer,
     RfcWithAuthorsSerializer,
+    SlugNameSerializer,
     SubmittedToQueueSerializer,
 )
 from ietf.doc.models import DocEvent, DocHistory, Document, RfcAuthor
@@ -45,6 +49,9 @@ from ietf.doc.tasks import (
     trigger_red_precomputer_task,
     update_rfc_searchindex_task,
 )
+from ietf.group.models import Group, Role
+from ietf.meeting.models import Meeting
+from ietf.name.models import StdLevelName, StreamName
 from ietf.person.models import Email, Person
 from ietf.sync.rfcindex import mark_rfcindex_as_dirty
 from ietf.sync.tasks import process_rpc_queue_task, update_rfc_json_task
@@ -614,3 +621,123 @@ class ProcessRpcQueueView(APIView):
         serializer.is_valid(raise_exception=True)
         process_rpc_queue_task.delay(serializer.validated_data["data"])
         return Response(status=202)
+
+
+def groups_with_chairs():
+    """Return groups with their chair roles prefetched into ``chair_roles``."""
+    return Group.objects.prefetch_related(
+        Prefetch(
+            "role_set",
+            queryset=Role.objects.filter(name_id="chair")
+            .select_related("person", "email")
+            .order_by("pk"),
+            to_attr="chair_roles",
+        )
+    )
+
+
+class GroupView(APIView):
+    api_key_endpoint = "ietf.api.views_rpc"
+
+    @extend_schema(
+        operation_id="get_group",
+        summary="Get a group by acronym",
+        description="Returns the group's name, list email and chairs",
+        parameters=[
+            OpenApiParameter(
+                name="acronym",
+                type=str,
+                location="path",
+                description="Acronym of the group.",
+            ),
+        ],
+        responses=GroupWithChairsSerializer,
+    )
+    def get(self, request, acronym: str):
+        group = groups_with_chairs().filter(acronym=acronym).first()
+        if group is None:
+            raise Http404
+        return Response(GroupWithChairsSerializer(group).data)
+
+
+class GroupBatchView(APIView):
+    api_key_endpoint = "ietf.api.views_rpc"
+
+    @extend_schema(
+        operation_id="get_groups",
+        summary="Get a batch of groups by acronym",
+        description=(
+            "Returns the name, list email and chairs of each group matching the "
+            "requested acronyms. Omits any that are missing."
+        ),
+        request=list[str],
+        responses=GroupWithChairsSerializer(many=True),
+    )
+    def post(self, request):
+        acronyms = request.data
+        if not isinstance(acronyms, list) or not all(
+            isinstance(acronym, str) for acronym in acronyms
+        ):
+            raise serializers.ValidationError("Expected a list of acronyms.")
+        groups = groups_with_chairs().filter(acronym__in=acronyms).order_by("acronym")
+        return Response(GroupWithChairsSerializer(groups, many=True).data)
+
+
+class IetfMeetingsView(APIView):
+    api_key_endpoint = "ietf.api.views_rpc"
+
+    @extend_schema(
+        operation_id="list_ietf_meetings",
+        summary="List IETF meetings",
+        description=(
+            "Returns the number and start date of IETF meetings, past and "
+            "scheduled, ordered by date. With limit, returns at most that many "
+            "from the start of the ordering."
+        ),
+        parameters=[MeetingListParamsSerializer],
+        responses=MeetingSerializer(many=True),
+    )
+    def get(self, request):
+        params = MeetingListParamsSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        meetings = Meeting.objects.filter(type_id="ietf").order_by(
+            params.validated_data["order"]
+        )
+        limit = params.validated_data.get("limit")
+        if limit is not None:
+            meetings = meetings[:limit]
+        return Response(MeetingSerializer(meetings, many=True).data)
+
+
+class StreamNamesView(APIView):
+    api_key_endpoint = "ietf.api.views_rpc"
+
+    @extend_schema(
+        operation_id="list_stream_names",
+        summary="List stream names",
+        description="Returns all stream names, including unused ones",
+        responses=SlugNameSerializer(many=True),
+    )
+    def get(self, request):
+        return Response(
+            SlugNameSerializer(
+                StreamName.objects.order_by("order", "slug"), many=True
+            ).data
+        )
+
+
+class StdLevelNamesView(APIView):
+    api_key_endpoint = "ietf.api.views_rpc"
+
+    @extend_schema(
+        operation_id="list_std_level_names",
+        summary="List standard level names",
+        description="Returns all standard level names, including unused ones",
+        responses=SlugNameSerializer(many=True),
+    )
+    def get(self, request):
+        return Response(
+            SlugNameSerializer(
+                StdLevelName.objects.order_by("order", "slug"), many=True
+            ).data
+        )

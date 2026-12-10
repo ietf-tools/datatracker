@@ -22,6 +22,8 @@ from ietf.doc.factories import (
 )
 from ietf.doc.models import RelatedDocument, Document
 from ietf.group.factories import RoleFactory, GroupFactory
+from ietf.meeting.factories import MeetingFactory
+from ietf.name.models import StdLevelName, StreamName
 from ietf.person.factories import PersonFactory
 from ietf.sync.rfcindex import rfcindex_is_dirty
 from ietf.utils.models import DirtyBits
@@ -662,3 +664,143 @@ class RpcApiTests(APITestCase):
         )
         mock_json_delay.assert_called_once_with(expected_related)
         self.assertNotIn(unused_rfc_number, mock_json_delay.call_args[0][0])
+
+    @override_settings(APP_API_TOKENS={"ietf.api.views_rpc": ["valid-token"]})
+    def test_group(self):
+        group = GroupFactory(acronym="testgroup", name="Test Group")
+        first_chair = RoleFactory(group=group, name_id="chair")
+        second_chair = RoleFactory(group=group, name_id="chair")
+        RoleFactory(group=group, name_id="secr")
+        url = urlreverse("ietf.api.purple_api.group", kwargs={"acronym": "testgroup"})
+
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 403)
+        r = self.client.get(url, headers={"X-Api-Key": "valid-token"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            r.json(),
+            {
+                "acronym": "testgroup",
+                "name": "Test Group",
+                "list_email": group.list_email,
+                "chairs": [
+                    {
+                        "person_id": role.person.pk,
+                        "name": role.person.plain_name(),
+                        "email": role.email.address,
+                    }
+                    for role in (first_chair, second_chair)
+                ],
+            },
+        )
+
+        url = urlreverse("ietf.api.purple_api.group", kwargs={"acronym": "nosuch"})
+        r = self.client.get(url, headers={"X-Api-Key": "valid-token"})
+        self.assertEqual(r.status_code, 404)
+
+    @override_settings(APP_API_TOKENS={"ietf.api.views_rpc": ["valid-token"]})
+    def test_ietf_meetings(self):
+        today = datetime.date.today()
+        past = MeetingFactory(
+            type_id="ietf", number="901", date=today - datetime.timedelta(days=120)
+        )
+        recent = MeetingFactory(
+            type_id="ietf", number="902", date=today - datetime.timedelta(days=10)
+        )
+        upcoming = MeetingFactory(
+            type_id="ietf", number="903", date=today + datetime.timedelta(days=100)
+        )
+        MeetingFactory(type_id="interim", date=today)
+        url = urlreverse("ietf.api.purple_api.ietf_meetings")
+
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 403)
+
+        def numbers(params):
+            r = self.client.get(url, params, headers={"X-Api-Key": "valid-token"})
+            self.assertEqual(r.status_code, 200)
+            return [m["number"] for m in r.json()]
+
+        self.assertEqual(numbers({}), ["901", "902", "903"])
+        self.assertEqual(numbers({"order": "-date"}), ["903", "902", "901"])
+        self.assertEqual(numbers({"order": "-date", "limit": 2}), ["903", "902"])
+        r = self.client.get(url, headers={"X-Api-Key": "valid-token"})
+        self.assertEqual(r.json()[0], {"number": "901", "date": past.date.isoformat()})
+        self.assertEqual(r.json()[1]["date"], recent.date.isoformat())
+        self.assertEqual(r.json()[2]["date"], upcoming.date.isoformat())
+
+        for bad in ({"order": "number"}, {"limit": 0}, {"limit": "x"}):
+            r = self.client.get(url, bad, headers={"X-Api-Key": "valid-token"})
+            self.assertEqual(r.status_code, 400, bad)
+
+    @override_settings(APP_API_TOKENS={"ietf.api.views_rpc": ["valid-token"]})
+    def test_names(self):
+        for viewname, model in (
+            ("ietf.api.purple_api.stream_names", StreamName),
+            ("ietf.api.purple_api.std_level_names", StdLevelName),
+        ):
+            url = urlreverse(viewname)
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 403)
+            r = self.client.get(url, headers={"X-Api-Key": "valid-token"})
+            self.assertEqual(r.status_code, 200)
+            expected = [
+                {
+                    "slug": n.slug,
+                    "name": n.name,
+                    "desc": n.desc,
+                    "used": n.used,
+                    "order": n.order,
+                }
+                for n in model.objects.order_by("order", "slug")
+            ]
+            self.assertTrue(expected)
+            self.assertEqual(r.json(), expected)
+
+    @override_settings(APP_API_TOKENS={"ietf.api.views_rpc": ["valid-token"]})
+    def test_group_batch(self):
+        group_b = GroupFactory(acronym="testgroupb")
+        group_a = GroupFactory(acronym="testgroupa")
+        chair = RoleFactory(group=group_a, name_id="chair")
+        url = urlreverse("ietf.api.purple_api.group_batch")
+
+        r = self.client.post(url, ["testgroupa"], format="json")
+        self.assertEqual(r.status_code, 403)
+        r = self.client.post(
+            url,
+            ["testgroupb", "nosuch", "testgroupa"],
+            format="json",
+            headers={"X-Api-Key": "valid-token"},
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            r.json(),
+            [
+                {
+                    "acronym": "testgroupa",
+                    "name": group_a.name,
+                    "list_email": group_a.list_email,
+                    "chairs": [
+                        {
+                            "person_id": chair.person.pk,
+                            "name": chair.person.plain_name(),
+                            "email": chair.email.address,
+                        }
+                    ],
+                },
+                {
+                    "acronym": "testgroupb",
+                    "name": group_b.name,
+                    "list_email": group_b.list_email,
+                    "chairs": [],
+                },
+            ],
+        )
+
+        r = self.client.post(
+            url,
+            {"acronym": "testgroupa"},
+            format="json",
+            headers={"X-Api-Key": "valid-token"},
+        )
+        self.assertEqual(r.status_code, 400)
