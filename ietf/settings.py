@@ -21,8 +21,6 @@ warnings.simplefilter("always", DeprecationWarning)
 warnings.filterwarnings("ignore", "Log out via GET requests is deprecated")  # caused by oidc_provider
 warnings.filterwarnings("ignore", message="The django.utils.timezone.utc alias is deprecated.", module="oidc_provider")
 warnings.filterwarnings("ignore", message="The django.utils.datetime_safe module is deprecated.", module="tastypie")
-warnings.filterwarnings("ignore", message="The USE_DEPRECATED_PYTZ setting,")  # https://github.com/ietf-tools/datatracker/issues/5635
-warnings.filterwarnings("ignore", message="The is_dst argument to make_aware\\(\\)")  # caused by django-filters when USE_DEPRECATED_PYTZ is true 
 warnings.filterwarnings("ignore", message="The USE_L10N setting is deprecated.")  # https://github.com/ietf-tools/datatracker/issues/5648
 
 # Other DeprecationWarnings
@@ -33,7 +31,6 @@ warnings.filterwarnings("ignore", message="co_lnotab is deprecated", module="cov
 warnings.filterwarnings("ignore", message="datetime.datetime.utcnow\\(\\) is deprecated", module="botocore.auth")
 warnings.filterwarnings("ignore", message="datetime.datetime.utcnow\\(\\) is deprecated", module="oic.utils.time_util")
 warnings.filterwarnings("ignore", message="datetime.datetime.utcfromtimestamp\\(\\) is deprecated", module="oic.utils.time_util")
-warnings.filterwarnings("ignore", message="datetime.datetime.utcfromtimestamp\\(\\) is deprecated", module="pytz.tzinfo")
 warnings.filterwarnings("ignore", message="'instantiateVariableFont' is deprecated", module="weasyprint")
 
 
@@ -149,7 +146,6 @@ USE_I18N = False
 USE_L10N = False
 
 USE_TZ = True
-USE_DEPRECATED_PYTZ = True  # supported until Django 5
 
 # The DjangoDivFormRenderer is a transitional class that opts in to defaulting to the div.html
 # template for formsets. This will become the default behavior in Django 5.0. This configuration
