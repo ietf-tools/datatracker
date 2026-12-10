@@ -4,8 +4,6 @@
 #
 import datetime
 from itertools import batched
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 import requests
 
 from celery import chain, shared_task
@@ -21,12 +19,10 @@ from ietf.doc.models import (
     DocEvent,
     DocTagName,
     Document,
-    RelatedDocument,
     RpcActionHolderOpenEntry,
     RpcAssignmentDocEvent,
     State,
 )
-from ietf.doc.tasks import rebuild_reference_relations_task
 from ietf.doc.utils import add_state_change_event, new_state_change_event, update_action_holders
 from ietf.person.models import Person
 from ietf.utils.mail import send_mail_text
@@ -50,12 +46,7 @@ from ietf.sync.rfcindex import (
     create_std_txt_index,
     rfcindex_is_dirty, mark_rfcindex_as_processed, mark_rfcindex_as_dirty,
 )
-from ietf.sync.utils import (
-    build_from_file_content,
-    expand_rfc_number_range_list,
-    load_rfcs_into_blobdb,
-    rsync_helper,
-)
+from ietf.sync.utils import expand_rfc_number_range_list
 from ietf.utils import log
 
 
@@ -145,90 +136,6 @@ def iana_protocols_update_task():
 
         for d in updated:
             log.log("Added history entry for %s" % d.display_name())
-
-
-@shared_task
-def fix_subseries_docevents_task():
-    """Repairs DocEvents related to bugs around removing docs from subseries
-
-    Removes bogus and repairs the date of non-bogus DocEvents
-    about removing RFCs from subseries
-
-    This is designed to be a one-shot task that should be removed
-    after running it. It is intended to be safe if it runs more than once.
-    """
-    log.log("Repairing DocEvents related to bugs around removing docs from subseries")
-    bogus_event_descs = [
-        "Removed rfc8499 from bcp218",
-        "Removed rfc7042 from bcp184",
-        "Removed rfc9499 from bcp238",
-        "Removed rfc5033 from std74",
-        "Removed rfc3228 from bcp55",
-        "Removed rfc8109 from std85",
-    ]
-    DocEvent.objects.filter(
-        type="sync_from_rfc_editor", desc__in=bogus_event_descs
-    ).delete()
-    needs_moment_fix = [
-        "Removed rfc8499 from bcp219",
-        "Removed rfc7042 from bcp141",
-        "Removed rfc5033 from bcp133",
-        "Removed rfc3228 from bcp57",
-    ]
-    # Assumptions (which have been manually verified):
-    # 1) each of the above RFCs is obsoleted by exactly one other RFC
-    # 2) each of the obsoleting RFCs has exactly one published_rfc docevent
-    for desc in needs_moment_fix:
-        obsoleted_rfc_name = desc.split(" ")[1]
-        obsoleting_rfc = RelatedDocument.objects.get(
-            relationship_id="obs", target__name=obsoleted_rfc_name
-        ).source
-        obsoleting_time = obsoleting_rfc.docevent_set.get(type="published_rfc").time
-        DocEvent.objects.filter(type="sync_from_rfc_editor", desc=desc).update(
-            time=obsoleting_time
-        )
-
-
-@shared_task
-def rsync_rfcs_from_rfceditor_task(rfc_numbers: list[int]):
-    log.log(f"Rsyncing rfcs from rfc-editor: {rfc_numbers}")
-    from_file = None
-    with NamedTemporaryFile(mode="w", delete_on_close=False) as fp:
-        fp.write(build_from_file_content(rfc_numbers))
-        fp.close()
-        from_file = Path(fp.name)
-        rsync_helper(
-            [
-                "-a",
-                "--ignore-existing",
-                f"--include-from={from_file}",
-                "--exclude=*",
-                "rsync.rfc-editor.org::rfcs/",
-                f"{settings.RFC_PATH}",
-            ]
-        )
-    load_rfcs_into_blobdb(rfc_numbers)
-
-    rebuild_reference_relations_task.delay([f"rfc{num}" for num in rfc_numbers])
-
-
-@shared_task
-def load_rfcs_into_blobdb_task(start: int, end: int):
-    """Move file content for rfcs from rfc{start} to rfc{end} inclusive
-
-    As this is expected to be removed once the blobdb is populated, it
-    will truncate its work to a coded max end.
-    This will not overwrite any existing blob content, and will only
-    log a small complaint if asked to load a non-exsiting RFC.
-    """
-    # Protect us from ourselves
-    if end < start:
-        return
-    if start < 1:
-        start = 1
-    if end > 11000:  # Arbitrarily chosen
-        end = 11000
-    load_rfcs_into_blobdb(list(range(start, end + 1)))
 
 
 @shared_task

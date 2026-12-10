@@ -1,5 +1,4 @@
-# Copyright The IETF Trust 2015-2024, All Rights Reserved
-# -*- coding: utf-8 -*-
+# Copyright The IETF Trust 2015-2026, All Rights Reserved
 import base64
 import copy
 import datetime
@@ -28,6 +27,7 @@ import debug                            # pyflakes:ignore
 import ietf
 from ietf.doc.models import DocEvent, Document, RelatedDocument, State
 from ietf.doc.factories import IndividualDraftFactory, WgDraftFactory, WgRfcFactory, RfcAuthorFactory, DocEventFactory
+from ietf.group.factories import RoleFactory
 from ietf.meeting.factories import MeetingFactory, RegistrationFactory, SessionFactory
 from ietf.meeting.models import Registration
 from ietf.message.factories import SendQueueFactory
@@ -40,6 +40,7 @@ from ietf.submit.factories import SubmissionFactory
 from ietf.utils.mail import empty_outbox, outbox, get_payload_text
 from ietf.utils.models import DumpInfo
 from ietf.utils.test_utils import TestCase, reload_db_objects
+from ietf.utils.timezone import date_today
 
 from . import OMITTED_APPS_APIS, Serializer, _api_list
 from .views import EmailIngestionError
@@ -260,6 +261,25 @@ class CustomApiTests(TestCase):
         url = urlreverse('ietf.meeting.views.api_get_session_materials', kwargs={'session_id': session.pk})
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
+
+    def test_api_get_session_materials_slides_actions_after_cutoff(self):
+        """Once a session is past, only the Secretariat can upload slides after the correction cutoff"""
+        session = SessionFactory(meeting__type_id='ietf', meeting__date=date_today() - datetime.timedelta(days=60))
+        revsub = session.meeting.importantdate_set.create(name_id='revsub', date=date_today() + datetime.timedelta(days=1))
+        chair = RoleFactory(group=session.group, name_id='chair').person
+        url = urlreverse('ietf.meeting.views.api_get_session_materials', kwargs={'session_id': session.pk})
+        self.client.login(username=chair.user.username, password=f'{chair.user.username}+password')
+        r = self.client.get(url)
+        self.assertEqual([a['label'] for a in r.json()['slides']['actions']], ['Upload slides'])
+
+        revsub.date = date_today() - datetime.timedelta(days=1)
+        revsub.save()
+        r = self.client.get(url)
+        self.assertEqual(r.json()['slides']['actions'], [])
+
+        self.client.login(username='secretary', password='secretary+password')
+        r = self.client.get(url)
+        self.assertEqual([a['label'] for a in r.json()['slides']['actions']], ['Upload slides'])
     
     @override_settings(APP_API_TOKENS={"ietf.api.views.draft_aliases": ["valid-token"]})
     @mock.patch("ietf.api.views.DraftAliasGenerator")
@@ -644,13 +664,10 @@ class CustomApiTests(TestCase):
     @override_settings(
         APP_API_TOKENS={"ietf.api.views.ingest_email": "valid-token", "ietf.api.views.ingest_email_test": "test-token"}
     )
-    @mock.patch("ietf.api.views.iana_ingest_review_email")
     @mock.patch("ietf.api.views.ipr_ingest_response_email")
     @mock.patch("ietf.api.views.nomcom_ingest_feedback_email")
-    def test_ingest_email(
-        self, mock_nomcom_ingest, mock_ipr_ingest, mock_iana_ingest
-    ):
-        mocks = {mock_nomcom_ingest, mock_ipr_ingest, mock_iana_ingest}
+    def test_ingest_email(self, mock_nomcom_ingest, mock_ipr_ingest):
+        mocks = {mock_nomcom_ingest, mock_ipr_ingest}
         empty_outbox()        
         url = urlreverse("ietf.api.views.ingest_email")
         test_mode_url = urlreverse("ietf.api.views.ingest_email_test")
@@ -755,33 +772,6 @@ class CustomApiTests(TestCase):
         # test that valid requests call handlers appropriately
         r = self.client.post(
             url,
-            {"dest": "iana-review", "message": message_b64},
-            content_type="application/json",
-            headers={"X-Api-Key": "valid-token"},
-        )
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.headers["Content-Type"], "application/json")
-        self.assertEqual(json.loads(r.content), {"result": "ok"})
-        self.assertTrue(mock_iana_ingest.called)
-        self.assertEqual(mock_iana_ingest.call_args, mock.call(b"This is a message"))
-        self.assertFalse(any(m.called for m in (mocks - {mock_iana_ingest})))
-        mock_iana_ingest.reset_mock()
-        
-        # the test mode endpoint should _not_ call the handler
-        r = self.client.post(
-            test_mode_url,
-            {"dest": "iana-review", "message": message_b64},
-            content_type="application/json",
-            headers={"X-Api-Key": "test-token"},
-        )
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.headers["Content-Type"], "application/json")
-        self.assertEqual(json.loads(r.content), {"result": "ok"})
-        self.assertFalse(any(m.called for m in mocks))
-        mock_iana_ingest.reset_mock()
-        
-        r = self.client.post(
-            url,
             {"dest": "ipr-response", "message": message_b64},
             content_type="application/json",
             headers={"X-Api-Key": "valid-token"},
@@ -864,25 +854,25 @@ class CustomApiTests(TestCase):
         self.assertFalse(any(m.called for m in mocks))
         mock_nomcom_ingest.reset_mock()
 
-        # test that exceptions lead to email being sent - assumes that iana-review handling is representative
-        mock_iana_ingest.side_effect = EmailIngestionError("Error: don't send email")
+        # test that exceptions lead to email being sent - assumes that ipr-response handling is representative
+        mock_ipr_ingest.side_effect = EmailIngestionError("Error: don't send email")
         r = self.client.post(
             url,
-            {"dest": "iana-review", "message": message_b64},
+            {"dest": "ipr-response", "message": message_b64},
             content_type="application/json",
             headers={"X-Api-Key": "valid-token"},
         )
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.headers["Content-Type"], "application/json")
         self.assertEqual(json.loads(r.content), {"result": "bad_msg"})
-        self.assertTrue(mock_iana_ingest.called)
-        self.assertEqual(mock_iana_ingest.call_args, mock.call(b"This is a message"))
-        self.assertFalse(any(m.called for m in (mocks - {mock_iana_ingest})))
+        self.assertTrue(mock_ipr_ingest.called)
+        self.assertEqual(mock_ipr_ingest.call_args, mock.call(b"This is a message"))
+        self.assertFalse(any(m.called for m in (mocks - {mock_ipr_ingest})))
         self.assertEqual(len(outbox), 0)  # implicitly tests that _none_ of the earlier tests sent email
-        mock_iana_ingest.reset_mock()
+        mock_ipr_ingest.reset_mock()
 
         # test default recipients and attached original message
-        mock_iana_ingest.side_effect = EmailIngestionError(
+        mock_ipr_ingest.side_effect = EmailIngestionError(
             "Error: do send email",
             email_body="This is my email\n",
             email_original_message=b"This is the original message"
@@ -890,16 +880,16 @@ class CustomApiTests(TestCase):
         with override_settings(ADMINS=[("Some Admin", "admin@example.com")]):
             r = self.client.post(
                 url,
-                {"dest": "iana-review", "message": message_b64},
+                {"dest": "ipr-response", "message": message_b64},
                 content_type="application/json",
                 headers={"X-Api-Key": "valid-token"},
             )
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.headers["Content-Type"], "application/json")
         self.assertEqual(json.loads(r.content), {"result": "bad_msg"})
-        self.assertTrue(mock_iana_ingest.called)
-        self.assertEqual(mock_iana_ingest.call_args, mock.call(b"This is a message"))
-        self.assertFalse(any(m.called for m in (mocks - {mock_iana_ingest})))
+        self.assertTrue(mock_ipr_ingest.called)
+        self.assertEqual(mock_ipr_ingest.call_args, mock.call(b"This is a message"))
+        self.assertFalse(any(m.called for m in (mocks - {mock_ipr_ingest})))
         self.assertEqual(len(outbox), 1)
         self.assertIn("admin@example.com", outbox[0]["To"])
         self.assertEqual("Error: do send email", outbox[0]["Subject"])
@@ -909,11 +899,11 @@ class CustomApiTests(TestCase):
         self.assertEqual(attachments[0].get_filename(), "original-message")
         self.assertEqual(attachments[0].get_content_type(), "application/octet-stream")
         self.assertEqual(attachments[0].get_content(), b"This is the original message")
-        mock_iana_ingest.reset_mock()
+        mock_ipr_ingest.reset_mock()
         empty_outbox()
 
         # test overridden recipients and no attached original message
-        mock_iana_ingest.side_effect = EmailIngestionError(
+        mock_ipr_ingest.side_effect = EmailIngestionError(
             "Error: do send email",
             email_body="This is my email\n",
             email_recipients=("thatguy@example.com")
@@ -921,26 +911,26 @@ class CustomApiTests(TestCase):
         with override_settings(ADMINS=[("Some Admin", "admin@example.com")]):
             r = self.client.post(
                 url,
-                {"dest": "iana-review", "message": message_b64},
+                {"dest": "ipr-response", "message": message_b64},
                 content_type="application/json",
                 headers={"X-Api-Key": "valid-token"},
             )
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.headers["Content-Type"], "application/json")
         self.assertEqual(json.loads(r.content), {"result": "bad_msg"})
-        self.assertTrue(mock_iana_ingest.called)
-        self.assertEqual(mock_iana_ingest.call_args, mock.call(b"This is a message"))
-        self.assertFalse(any(m.called for m in (mocks - {mock_iana_ingest})))
+        self.assertTrue(mock_ipr_ingest.called)
+        self.assertEqual(mock_ipr_ingest.call_args, mock.call(b"This is a message"))
+        self.assertFalse(any(m.called for m in (mocks - {mock_ipr_ingest})))
         self.assertEqual(len(outbox), 1)
         self.assertNotIn("admin@example.com", outbox[0]["To"])
         self.assertIn("thatguy@example.com", outbox[0]["To"])
         self.assertEqual("Error: do send email", outbox[0]["Subject"])
         self.assertEqual("This is my email\n", get_payload_text(outbox[0]))
-        mock_iana_ingest.reset_mock()
+        mock_ipr_ingest.reset_mock()
         empty_outbox()
 
         # test attached traceback
-        mock_iana_ingest.side_effect = EmailIngestionError(
+        mock_ipr_ingest.side_effect = EmailIngestionError(
             "Error: do send email",
             email_body="This is my email\n",
             email_attach_traceback=True,
@@ -948,16 +938,16 @@ class CustomApiTests(TestCase):
         with override_settings(ADMINS=[("Some Admin", "admin@example.com")]):
             r = self.client.post(
                 url,
-                {"dest": "iana-review", "message": message_b64},
+                {"dest": "ipr-response", "message": message_b64},
                 content_type="application/json",
                 headers={"X-Api-Key": "valid-token"},
             )
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.headers["Content-Type"], "application/json")
         self.assertEqual(json.loads(r.content), {"result": "bad_msg"})
-        self.assertTrue(mock_iana_ingest.called)
-        self.assertEqual(mock_iana_ingest.call_args, mock.call(b"This is a message"))
-        self.assertFalse(any(m.called for m in (mocks - {mock_iana_ingest})))
+        self.assertTrue(mock_ipr_ingest.called)
+        self.assertEqual(mock_ipr_ingest.call_args, mock.call(b"This is a message"))
+        self.assertFalse(any(m.called for m in (mocks - {mock_ipr_ingest})))
         self.assertEqual(len(outbox), 1)
         self.assertIn("admin@example.com", outbox[0]["To"])
         self.assertEqual("Error: do send email", outbox[0]["Subject"])
@@ -967,7 +957,7 @@ class CustomApiTests(TestCase):
         self.assertEqual(attachments[0].get_filename(), "traceback.txt")
         self.assertEqual(attachments[0].get_content_type(), "text/plain")
         self.assertIn("ietf.api.views.EmailIngestionError: Error: do send email", attachments[0].get_content())
-        mock_iana_ingest.reset_mock()
+        mock_ipr_ingest.reset_mock()
         empty_outbox()
 
 
