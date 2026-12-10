@@ -5,6 +5,8 @@ import datetime
 import io
 import itertools
 import json
+import zoneinfo
+
 import math
 import mimetypes
 import os
@@ -2509,7 +2511,7 @@ def generate_agenda_ical_precomp(agenda_data):
             else:
                 resched_start = datetime.datetime.fromisoformat(
                     resched_to["startDateTime"]
-                ).astimezone(pytz.timezone(meeting_data["timezone"]))
+                ).astimezone(zoneinfo.ZoneInfo(meeting_data["timezone"]))
                 dur = datetime.timedelta(seconds=resched_to["duration"])
                 resched_end = resched_start + dur
                 formatted_start = resched_start.strftime("%A %H:%M")
