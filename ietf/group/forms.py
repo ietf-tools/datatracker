@@ -334,7 +334,8 @@ class ManageReviewRequestForm(forms.Form):
 
 
 class EmailOpenAssignmentsForm(forms.Form):
-    frm = forms.CharField(label="From", widget=forms.EmailInput(attrs={"readonly":True}))
+    # disabled: the value is always the initial one, never a posted one
+    frm = forms.CharField(label="From", widget=forms.EmailInput(attrs={"readonly":True}), disabled=True)
     to = MultiEmailField()
     cc = MultiEmailField(required=False)
     reply_to = MultiEmailField(required=False)

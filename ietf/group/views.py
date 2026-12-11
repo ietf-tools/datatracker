@@ -1980,7 +1980,9 @@ def email_open_review_assignments(request, acronym, group_type=None):
 
     back_url = urlreverse("ietf.group.views.review_requests", kwargs=kwargs)
     if request.method == "POST" and request.POST.get("action") == "email":
-        form = EmailOpenAssignmentsForm(request.POST)
+        form = EmailOpenAssignmentsForm(
+            request.POST, initial={"frm": request.user.person.formatted_email()}
+        )
         if form.is_valid():
             send_mail_text(request,
                             to=form.cleaned_data["to"],
