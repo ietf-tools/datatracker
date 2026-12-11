@@ -573,7 +573,9 @@ class ReviewTests(TestCase):
         self.assertIn('toaddr', outbox[0]["To"])
         self.assertIn('ccaddr', outbox[0]["Cc"])
         self.assertIn('replytoaddr', outbox[0]["Reply-To"])
-        self.assertIn('fromaddr', outbox[0]["From"])
+        # the message is from the logged-in user, whatever address is posted
+        self.assertNotIn('fromaddr', outbox[0]["From"])
+        self.assertIn(Person.objects.get(user__username="secretary").plain_name(), outbox[0]["From"])
         self.assertEqual(outbox[0]["subject"], "Test subject")
         self.assertIn("Test body", get_payload_text(outbox[0]))
 
