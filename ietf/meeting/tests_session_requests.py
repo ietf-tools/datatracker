@@ -42,6 +42,19 @@ class SessionRequestTestCase(TestCase):
         unsched = r.context['unscheduled_groups']
         self.assertEqual(len(unsched), 12)
 
+    def test_main_requests_link(self):
+        # An IETF meeting that started 20 days ago is past the 14-day window of this
+        # tool, but is still the default meeting of the timeslot requests page
+        MeetingFactory(type_id='ietf', date=date_today() - datetime.timedelta(days=20))
+        meeting = MeetingFactory(type_id='ietf', date=date_today())
+        self.client.login(username="secretary", password="secretary+password")
+        r = self.client.get(reverse('ietf.meeting.views_session_request.list_view'))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context['meeting'], meeting)
+        q = PyQuery(r.content)
+        url = reverse('ietf.meeting.views.meeting_requests', kwargs={'num': meeting.number})
+        self.assertEqual(len(q('a[href="%s"]' % url)), 1)
+
     def test_approve(self):
         meeting = MeetingFactory(type_id='ietf', date=date_today())
         ad = Person.objects.get(user__username='ad')
@@ -987,6 +1000,17 @@ class LockAppTestCase(TestCase):
         self.assertEqual(r.status_code, 200)
         q = PyQuery(r.content)
         self.assertEqual(len(q('#session-request-form')), 1)
+
+    def test_list_view_requests_link(self):
+        # Same link on the page shown to non-secretariat users while the tool is locked
+        MeetingFactory(type_id='ietf', date=date_today() - datetime.timedelta(days=20))
+        self.client.login(username="marschairman", password="marschairman+password")
+        r = self.client.get(reverse('ietf.meeting.views_session_request.list_view'))
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, 'meeting/session_request_locked.html')
+        q = PyQuery(r.content)
+        url = reverse('ietf.meeting.views.meeting_requests', kwargs={'num': self.meeting.number})
+        self.assertEqual(len(q('a[href="%s"]' % url)), 1)
 
 
 class NotMeetingCase(TestCase):
