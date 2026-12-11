@@ -57,6 +57,7 @@ from ietf.doc.models import (
 from ietf.doc.models import DocEvent
 from ietf.group.models import Group
 from ietf.group.utils import can_manage_materials
+from ietf.ietfauth.utils import has_role
 from ietf.name.models import SessionStatusName, ConstraintName, DocTypeName
 from ietf.person.models import Person
 from ietf.utils import markdown
@@ -137,6 +138,27 @@ def group_sessions(sessions):
 
 
     return future, in_progress, recent, past
+
+def can_add_material_to_session(user, doc, session):
+    """Can user add an existing meeting materials document to session?
+
+    The user must be able to manage the session's materials. Those who can
+    are able to replace or remove any materials document the session presents,
+    so the document must also be one of these: a document of the session's
+    own group, or a document that user can already manage through a session
+    that presents it. The Secretariat can add any document.
+    """
+    if not session.can_manage_materials(user):
+        return False
+    if doc.group_id is not None and doc.group_id == session.group_id:
+        return True
+    if has_role(user, "Secretariat"):
+        return True
+    return any(
+        presentation.session.can_manage_materials(user)
+        for presentation in doc.presentations.select_related("session__group")
+    )
+
 
 def get_upcoming_manageable_sessions(user):
     """  Find all the sessions for meetings that haven't ended that the user could affect """
