@@ -328,6 +328,31 @@ class PersonTests(TestCase):
         img = Image.open(BytesIO(r.content))
         self.assertEqual(img.width, 200)
 
+        for param in ("s", "size"):
+            for size in ("0", "1001", "60000", "100000", "-1", "1e3", "x", "\u0663"):
+                with self.subTest(param=param, size=size):
+                    with mock.patch("ietf.person.views.Image.Image.resize") as mock_resize:
+                        r = self.client.get(url, {param: size})
+                    self.assertEqual(r.status_code, 400)
+                    self.assertFalse(mock_resize.called)
+
+        r = self.client.get(url + "?s=1000")
+        self.assertEqual(r.status_code, 200)
+        img = Image.open(BytesIO(r.content))
+        self.assertEqual(img.width, 1000)
+
+    def test_person_photo_height_limit(self):
+        person = PersonFactory(with_bio=True)
+        url = urlreverse("ietf.person.views.photo", kwargs={"email_or_name": person.email()})
+        Image.new("RGB", (10, 200)).save(person.photo.path)
+        # 10 x 200 scaled to a width of 60 would be 1200 high
+        r = self.client.get(url + "?s=60")
+        self.assertEqual(r.status_code, 400)
+        r = self.client.get(url + "?s=50")
+        self.assertEqual(r.status_code, 200)
+        img = Image.open(BytesIO(r.content))
+        self.assertEqual((img.width, img.height), (50, 1000))
+
     def test_person_photo_duplicates(self):
         person = PersonFactory(name="bazquux@example.com", user__username="bazquux@example.com", with_bio=True)
         PersonFactory(name="bazquux@example.com", user__username="foobar@example.com", with_bio=True)
