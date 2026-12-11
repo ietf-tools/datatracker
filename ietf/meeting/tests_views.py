@@ -6796,6 +6796,33 @@ class InterimTests(TestCase):
         self.assertTrue(mock.called, 'Should cancel sessions if request handled')
         self.assertCountEqual(mock.call_args[0][1], meeting.session_set.all())
 
+    def test_interim_views_refuse_other_meetings(self):
+        """The interim request views only act on interim meetings"""
+        session = SessionFactory(meeting__type_id='ietf', group__type_id='wg')
+        meeting = session.meeting
+        RoleFactory(name_id='chair', group=session.group, person__user__username='ietfsessionchair')
+        for username in ('ietfsessionchair', 'secretary'):
+            self.client.login(username=username, password=f'{username}+password')
+            urls = [
+                urlreverse('ietf.meeting.views.interim_request_session_cancel', kwargs={'sessionid': session.pk}),
+            ] + [
+                urlreverse(f'ietf.meeting.views.{view}', kwargs={'number': meeting.number})
+                for view in (
+                    'interim_request_cancel',
+                    'interim_request_details',
+                    'interim_request_edit',
+                    'interim_send_announcement',
+                    'interim_skip_announcement',
+                )
+            ]
+            for url in urls:
+                with self.subTest(username=username, url=url):
+                    # the announcement views are for the Secretariat only
+                    expected = 403 if username != 'secretary' and 'announce' in url else 404
+                    self.assertEqual(self.client.get(url).status_code, expected)
+                    self.assertEqual(self.client.post(url, {'comments': 'x'}).status_code, expected)
+        self.assertEqual(Session.objects.with_current_status().get(pk=session.pk).current_status, 'sched')
+
     @patch('ietf.meeting.views.sessions_post_cancel')
     def test_interim_request_session_cancel(self, mock):
         """Test that interim meeting session cancellation functions
