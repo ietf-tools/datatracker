@@ -12,6 +12,7 @@ from django import forms
 from django.utils.html import mark_safe # type:ignore
 from django.db.models import F
 from django.core.exceptions import ValidationError, ObjectDoesNotExist
+from django.core.validators import validate_email
 from django.db.models import Q
 
 # IETF imports
@@ -27,7 +28,7 @@ from ietf.utils.textupload import get_cleaned_text_file_content
 #from ietf.utils.ordereddict import insert_after_in_ordered_dict
 from ietf.utils.fields import DatepickerDateField, MultiEmailField
 from ietf.utils.timezone import date_today
-from ietf.utils.validators import validate_external_resource_value
+from ietf.utils.validators import validate_external_resource_value, validate_http_url
 
 # --- Constants --------------------------------------------------------
 
@@ -104,6 +105,9 @@ class GroupForm(forms.Form):
             field = None
 
         self.hide_parent = kwargs.pop('hide_parent', False)
+        # Names of the fields the user may change, or None for no limit.
+        # The other fields are left out, so a posted value for one is ignored.
+        self.editable_fields = kwargs.pop('editable_fields', None)
 
         super(self.__class__, self).__init__(*args, **kwargs)
 
@@ -155,6 +159,12 @@ class GroupForm(forms.Form):
             # label the parent field as 'IETF Area' if appropriate, for consistency with past behavior
             if parent_types.count() == 1 and parent_types.first().pk == 'area':
                 self.fields['parent'].label = "IETF Area"
+
+        if self.editable_fields is not None:
+            for f in list(self.fields.keys()):
+                # the acronym field cannot be changed and is always shown
+                if f != 'acronym' and f not in self.editable_fields:
+                    del self.fields[f]
 
         if field:
             keys = list(self.fields.keys())
@@ -226,6 +236,65 @@ class GroupForm(forms.Form):
                 raise forms.ValidationError("Warning: Acronym used for a historic group.")
 
         return acronym
+
+    def _unchanged(self, attr):
+        """Is the value of attr the one the group already has?
+
+        Values stored before the list fields were validated stay as they are
+        until somebody changes them.
+        """
+        return self.group is not None and self.cleaned_data[attr] == (getattr(self.group, attr) or "")
+
+    def clean_list_email(self):
+        value = self.cleaned_data["list_email"].strip()
+        if value and not self._unchanged("list_email"):
+            try:
+                validate_email(value)
+            except ValidationError:
+                raise forms.ValidationError("Enter one email address.")
+        return value
+
+    def clean_list_subscribe(self):
+        value = self.cleaned_data["list_subscribe"].strip()
+        if value and not self._unchanged("list_subscribe"):
+            try:
+                validate_email(value)
+            except ValidationError:
+                try:
+                    validate_http_url(value)
+                except ValidationError:
+                    raise forms.ValidationError("Enter an http or https URL, or an email address.")
+        return value
+
+    def clean_list_archive(self):
+        value = self.cleaned_data["list_archive"].strip()
+        if value and not self._unchanged("list_archive"):
+            try:
+                validate_http_url(value)
+            except ValidationError:
+                raise forms.ValidationError("Enter an http or https URL.")
+        return value
+
+    def clean_ad_roles(self):
+        """Only the people the field offers can be set as AD
+
+        Those who already hold the role in this group can stay.
+        """
+        emails = self.cleaned_data["ad_roles"]
+        if not emails:
+            return emails
+        allowed = Email.objects.filter(
+            Q(role__name__in=("pre-ad", "ad"), role__group__type="area", role__group__state="active")
+        )
+        if self.group is not None:
+            allowed = allowed | Email.objects.filter(role__name="ad", role__group=self.group)
+        allowed_pks = set(allowed.values_list("pk", flat=True))
+        not_allowed = [e for e in emails if e.pk not in allowed_pks]
+        if not_allowed:
+            raise forms.ValidationError(
+                "Not an Area Director: %s" % ", ".join(e.name_and_email() for e in not_allowed)
+            )
+        return emails
 
     def clean_urls(self):
         return [x.strip() for x in self.cleaned_data["urls"].splitlines() if x.strip()]

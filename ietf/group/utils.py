@@ -171,6 +171,86 @@ def can_manage_group(user, group):
         return True
     return group.has_role(user, group.features.groupman_roles)
 
+# Roles that only the Secretariat assigns in these groups, keyed by group acronym
+SECRETARIAT_ASSIGNED_ROLES = {
+    "iab": {"member", "liaison_coordinator"},
+    "irsg": {"member", "atlarge"},
+    "rsab": {"member"},
+    "rpc": {"auth"},
+    "iana": {"auth"},
+}
+
+
+def editable_group_fields(user, group):
+    """Names of the group edit form's fields that user may change for group
+
+    Role fields are named "<role slug>_roles". The set is empty if user may
+    not edit the group at all.
+
+    "Authority" below means a role in the group type's groupman_authroles, and
+    "manager" means authority or a role in the group that is one of the type's
+    groupman_roles.
+    """
+    if not user.is_authenticated:
+        return set()
+
+    features = group.features
+    type_id = group.type_id
+    is_secretariat = has_role(user, "Secretariat")
+    is_authority = has_role(user, features.groupman_authroles)
+    # an area director is somebody with the ad role in the IESG
+    is_ad = Role.objects.filter(person__user=user, name="ad", group__acronym="iesg").exists()
+    own_roles = set(
+        group.role_set.filter(person__user=user).values_list("name_id", flat=True)
+    )
+    is_manager = is_authority or bool(own_roles.intersection(features.groupman_roles))
+    is_chair = "chair" in own_roles
+    is_review_team = type_id in ("dir", "review")
+
+    def can_edit_role(slug):
+        if is_secretariat:
+            return True
+        if slug in SECRETARIAT_ASSIGNED_ROLES.get(group.acronym, ()):
+            return False
+        if slug == "recman" and type_id == "ietf":
+            return False
+        if slug == "ad":
+            # only the Secretariat sets the ADs of an area
+            return type_id != "area" and is_ad
+        if type_id == "nomcom":
+            if slug == "advisor":
+                return False
+            if slug in ("member", "liaison", "techadv"):
+                return is_chair
+        if slug == "chair":
+            return is_authority or (is_review_team and is_ad)
+        if slug == "secr":
+            if type_id == "ietf":
+                return False
+            if is_review_team:
+                return is_ad
+            return is_authority or is_chair
+        if slug == "delegate":
+            if is_review_team:
+                return is_ad
+            return is_authority or is_chair or "lead" in own_roles
+        if slug == "lead":
+            return is_authority
+        return is_manager
+
+    fields = set()
+    if is_authority:
+        fields.update(["state", "closing_note", "parent"])
+    if is_manager:
+        fields.update(["list_subscribe", "list_archive", "description", "resources", "urls"])
+        if is_authority or type_id not in ("wg", "rg"):
+            fields.update(["name", "list_email"])
+    for slug in group.used_roles or features.default_used_roles:
+        if can_edit_role(slug):
+            fields.add(f"{slug}_roles")
+    return fields
+
+
 def groups_managed_by(user, group_queryset=None):
     """Find groups user can manage"""
     if group_queryset is None:
@@ -310,6 +390,7 @@ def construct_group_menu_context(request, group, selected, group_type, others):
 
     can_manage = can_manage_group(request.user, group)
     can_edit_group = False              # we'll set this further down
+    editable_fields = editable_group_fields(request.user, group)
 
     if group.features.has_milestones:
         if group.state_id != "proposed" and can_manage:
@@ -333,7 +414,7 @@ def construct_group_menu_context(request, group, selected, group_type, others):
             actions.append(("Secretary settings", urlreverse(ietf.group.views.change_review_secretary_settings, kwargs=kwargs)))
             actions.append(("Email open assignments summary", urlreverse(ietf.group.views.email_open_review_assignments, kwargs=dict(acronym=group.acronym, group_type=group.type_id))))
 
-    if group.state_id != "conclude" and can_manage:
+    if group.state_id != "conclude" and editable_fields:
         can_edit_group = True
         actions.append(("Edit group", urlreverse("ietf.group.views.edit", kwargs=dict(kwargs, action="edit"))))
 
@@ -350,6 +431,7 @@ def construct_group_menu_context(request, group, selected, group_type, others):
         "menu_actions": actions,
         "group_type": group_type,
         "can_edit_group": can_edit_group,
+        "editable_group_fields": editable_fields,
     }
 
     d.update(others)
