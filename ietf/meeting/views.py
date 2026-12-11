@@ -150,6 +150,7 @@ from ietf.meeting.helpers import (
     PENDING_INTERIM_MAX_LOOKBACK,
 )
 from ietf.meeting.utils import (
+    can_add_material_to_session,
     condition_slide_order,
     finalize,
     generate_proceedings_content,
@@ -3933,7 +3934,7 @@ def ajax_add_slides_to_session(request, session_id, num):
         )
 
     name = request.POST.get("name", None)
-    doc = Document.objects.filter(name=name).first()
+    doc = Document.objects.filter(name=name, type_id="slides").first()
     if not doc:
         return HttpResponse(
             json.dumps({"success": False, "error": "Supplied name is not valid"}),
@@ -3941,6 +3942,10 @@ def ajax_add_slides_to_session(request, session_id, num):
         )
 
     if not session.presentations.filter(document=doc).exists():
+        if not can_add_material_to_session(request.user, doc, session):
+            permission_denied(
+                request, "You don't have permission to add these slides to this session."
+            )
         condition_slide_order(session)
         session.presentations.filter(
             document__type_id="slides", order__gte=order

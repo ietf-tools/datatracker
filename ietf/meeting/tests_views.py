@@ -3595,13 +3595,46 @@ class EditTimeslotsTests(TestCase):
 
 class ReorderSlidesTests(TestCase):
 
+    def test_add_slides_of_another_group_to_session(self):
+        chair_role = RoleFactory(name_id='chair')
+        chair = chair_role.person
+        session = SessionFactory(group=chair_role.group, meeting__date=date_today(), meeting__type_id='ietf')
+        url = urlreverse('ietf.meeting.views.ajax_add_slides_to_session', kwargs={'session_id': session.pk, 'num': session.meeting.number})
+        other_session = SessionFactory(meeting=session.meeting)
+        other_slides = SessionPresentationFactory(
+            session=other_session, document__type_id='slides', document__group=other_session.group, order=1
+        ).document
+        other_agenda = SessionPresentationFactory(
+            session=other_session, document__type_id='agenda', document__group=other_session.group
+        ).document
+        self.client.login(username=chair.user.username, password=chair.user.username + '+password')
+
+        # slides of a group the user has no role in
+        r = self.client.post(url, {'order': 1, 'name': other_slides.name})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(session.presentations.count(), 0)
+
+        # a document that is not slides
+        r = self.client.post(url, {'order': 1, 'name': other_agenda.name})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['success'], False)
+        self.assertIn('name is not valid', r.json()['error'])
+        self.assertEqual(session.presentations.count(), 0)
+
+        # slides of another group that the user also manages
+        RoleFactory(name_id='chair', group=other_session.group, person=chair)
+        r = self.client.post(url, {'order': 1, 'name': other_slides.name})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['success'], True)
+        self.assertEqual(list(session.presentations.values_list('document__name', flat=True)), [other_slides.name])
+
     @override_settings(MEETECHO_API_CONFIG="fake settings")  # enough to trigger API calls
     @patch("ietf.meeting.views.SlidesManager")
     def test_add_slides_to_session(self, mock_slides_manager_cls):
         for type_id in ('ietf','interim'):
             chair_role = RoleFactory(name_id='chair')
             session = SessionFactory(group=chair_role.group, meeting__date=date_today() - datetime.timedelta(days=90), meeting__type_id=type_id)
-            slides = DocumentFactory(type_id='slides')
+            slides = DocumentFactory(type_id='slides', group=session.group)
             url = urlreverse('ietf.meeting.views.ajax_add_slides_to_session', kwargs={'session_id':session.pk, 'num':session.meeting.number})
 
             # Not a valid user
@@ -3692,7 +3725,7 @@ class ReorderSlidesTests(TestCase):
 
             url = urlreverse('ietf.meeting.views.ajax_add_slides_to_session', kwargs={'session_id':session2.pk, 'num':session2.meeting.number})
 
-            more_slides = DocumentFactory.create_batch(3, type_id='slides')
+            more_slides = DocumentFactory.create_batch(3, type_id='slides', group=session2.group)
 
             # Insert at beginning
             r = self.client.post(url, {'order':1, 'name':more_slides[0].name})

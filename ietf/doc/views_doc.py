@@ -84,7 +84,8 @@ from ietf.doc.mails import email_comment, email_remind_action_holders
 from ietf.doc.utils import last_ballot_doc_revision
 from ietf.mailtrigger.utils import gather_relevant_expansions
 from ietf.meeting.models import Session, SessionPresentation
-from ietf.meeting.utils import group_sessions, get_upcoming_manageable_sessions, sort_sessions, add_event_info_to_session_qs
+from ietf.meeting.utils import (group_sessions, get_upcoming_manageable_sessions, sort_sessions,
+    add_event_info_to_session_qs, can_add_material_to_session)
 from ietf.review.models import ReviewAssignment
 from ietf.review.utils import can_request_review_of_doc, review_assignments_to_list_for_docs, review_requests_to_list_for_docs
 from ietf.review.utils import no_review_from_teams_on_doc
@@ -2243,6 +2244,9 @@ def add_sessionpresentation(request,name):
 
     sessions = get_upcoming_manageable_sessions(request.user)
     sessions = sort_sessions([s for s in sessions if not s.presentations.filter(document=doc).exists()])
+    if doc.type_id != "draft":
+        # A session's managers can replace the materials it presents
+        sessions = [s for s in sessions if can_add_material_to_session(request.user, doc, s)]
     if doc.group:
         sessions = sorted(sessions,key=lambda x:0 if x.group==doc.group else 1)
 

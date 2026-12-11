@@ -3576,7 +3576,7 @@ class DocumentMeetingTests(TestCase):
         self.assertFalse(mock_slides_manager_cls.called)
 
         # adding slides should set order / call Meetecho API
-        slides = DocumentFactory(type_id="slides")
+        slides = DocumentFactory(type_id="slides", group=self.group)
         url = urlreverse("ietf.doc.views_doc.add_sessionpresentation", kwargs=dict(name=slides.name))
         response = self.client.post(url, {"session": self.future.pk, "version": "current"})
         self.assertEqual(response.status_code,302)
@@ -3587,6 +3587,29 @@ class DocumentMeetingTests(TestCase):
             mock_slides_manager_cls.return_value.add.call_args,
             mock.call(self.future, slides, order=1),
         )
+
+    def test_add_materials_of_another_group_to_session(self):
+        other_future = SessionFactory(meeting=self.future.meeting, group=self.other_group)
+        for type_id in ("slides", "agenda", "minutes", "recording", "bluesheets"):
+            with self.subTest(type_id=type_id):
+                doc = SessionPresentationFactory(
+                    session=other_future, document__type_id=type_id, document__group=self.other_group
+                ).document
+                url = urlreverse("ietf.doc.views_doc.add_sessionpresentation", kwargs=dict(name=doc.name))
+                self.client.login(username=self.group_chair.user.username, password="%s+password" % self.group_chair.user.username)
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(PyQuery(response.content)(f'option[value="{self.future.pk}"]')), 0)
+                response = self.client.post(url, {"session": self.future.pk, "version": "current"})
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(PyQuery(response.content)(".form-select.is-invalid"))
+                self.assertFalse(doc.presentations.filter(session=self.future).exists())
+
+                # the Secretariat can still add it
+                self.client.login(username="secretary", password="secretary+password")
+                response = self.client.post(url, {"session": self.future.pk, "version": "current"})
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(doc.presentations.filter(session=self.future).exists())
 
     def test_get_related_meeting(self):
         """Should be able to retrieve related meeting"""
