@@ -29,7 +29,7 @@ height: 100vh;
                 <th scope="row">{{ group.type.name }}</th>
                 <th scope="row">Name</th>
                 <td class="edit">
-                    {% if can_edit_group %}
+                    {% if can_edit_group and "name" in editable_group_fields %}
                         <a class="btn btn-primary btn-sm"
                            href="{% url 'ietf.group.views.edit' acronym=group.acronym field='name' %}">Edit</a>
                     {% endif %}
@@ -68,7 +68,7 @@ height: 100vh;
                 <td></td>
                 <th scope="row">State</th>
                 <td class="edit">
-                    {% if can_edit_group %}
+                    {% if can_edit_group and "state" in editable_group_fields %}
                         <a class="btn btn-primary btn-sm"
                            href="{% url 'ietf.group.views.edit' acronym=group.acronym field='state' %}">Edit</a>
                     {% endif %}
@@ -199,7 +199,7 @@ height: 100vh;
                             Additional resources
                         </th>
                         <td class="edit">
-                            {% if can_edit_group %}
+                            {% if can_edit_group and "resources" in editable_group_fields %}
                                 <a class="btn btn-primary btn-sm"
                                    href="{% url 'ietf.group.views.edit' acronym=group.acronym field='resources' %}">
                                     Edit
@@ -277,7 +277,7 @@ height: 100vh;
                         Address
                     </th>
                     <td class="edit">
-                        {% if can_edit_group %}
+                        {% if can_edit_group and "list_email" in editable_group_fields %}
                             <a class="btn btn-primary btn-sm"
                                href="{% url 'ietf.group.views.edit' acronym=group.acronym field='list_email' %}">
                                 Edit
@@ -296,7 +296,7 @@ height: 100vh;
                         To subscribe
                     </th>
                     <td class="edit">
-                        {% if can_edit_group %}
+                        {% if can_edit_group and "list_subscribe" in editable_group_fields %}
                             <a class="btn btn-primary btn-sm"
                                href="{% url 'ietf.group.views.edit' acronym=group.acronym field='list_subscribe' %}">
                                 Edit
@@ -315,7 +315,7 @@ height: 100vh;
                         Archive
                     </th>
                     <td class="edit">
-                        {% if can_edit_group %}
+                        {% if can_edit_group and "list_archive" in editable_group_fields %}
                             <a class="btn btn-primary btn-sm"
                                href="{% url 'ietf.group.views.edit' acronym=group.acronym field='list_archive' %}">
                                 Edit
@@ -373,7 +373,7 @@ height: 100vh;
                 {{ closing_note.desc }}
             </div>
         {% endif %}
-        {% if user|has_role:"Secretariat" %}
+        {% if "closing_note" in editable_group_fields %}
             <a class="btn btn-primary mb-3"
                href="{% url 'ietf.group.views.edit' acronym=group.acronym field='closing_note' %}">
                 Edit closing note
@@ -395,7 +395,7 @@ height: 100vh;
         </h2>
         {% comment %}{{ group.description|default:"No description yet."|linebreaks }}{% endcomment %}
         {{ group.description|default:"No description yet."| apply_markup:"restructuredtext" }}
-        {% if can_edit_group %}
+        {% if can_edit_group and "description" in editable_group_fields %}
             <a class="btn btn-primary mb-3"
                href="{% url 'ietf.group.views.edit' acronym=group.acronym field='description' %}">
                 Edit group description
