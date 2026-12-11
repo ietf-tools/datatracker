@@ -465,6 +465,23 @@ class LiaisonModelForm(forms.ModelForm):
     def set_to_fields(self):
         assert NotImplemented
 
+    def set_group_field_choices(self, field_name, groups, keep=None):
+        """Limit a group field to groups, shown as grouped choices
+
+        Sets the field's queryset, which is what validation uses, as well as
+        its choices. Groups in keep, such as those a statement being edited
+        already has, stay valid. Returns the grouped choices.
+        """
+        pks = set(groups.values_list("pk", flat=True))
+        if keep is not None:
+            pks.update(keep.values_list("pk", flat=True))
+        queryset = Group.objects.filter(pk__in=pks)
+        grouped_choices = choices_from_group_queryset(queryset)
+        self.fields[field_name].queryset = queryset
+        self.fields[field_name].choices = grouped_choices
+        return grouped_choices
+
+
 class IncomingLiaisonForm(LiaisonModelForm):
 
     def is_approved(self):
@@ -498,7 +515,7 @@ class IncomingLiaisonForm(LiaisonModelForm):
         '''Set to_groups and to_contacts options and initial value based on user
         accessing the form.  For incoming Liaisons, to_groups choices is the full set.
         '''
-        self.fields['to_groups'].choices = choices_from_group_queryset(all_internal_groups())
+        self.set_group_field_choices('to_groups', all_internal_groups())
 
 
 class OutgoingLiaisonForm(LiaisonModelForm):
@@ -518,13 +535,13 @@ class OutgoingLiaisonForm(LiaisonModelForm):
 
     def set_from_groups_field(self):
         """Configure the from_groups field based on roles"""
-        grouped_choices = choices_from_group_queryset(internal_groups_for_person(self.person))
+        grouped_choices = self.set_group_field_choices(
+            "from_groups", internal_groups_for_person(self.person)
+        )
         flat_choices = flatten_choices(grouped_choices)
         if len(flat_choices) == 1:
             self.fields["from_groups"].choices = flat_choices
             self.fields["from_groups"].initial = [flat_choices[0][0]]
-        else:
-            self.fields["from_groups"].choices = grouped_choices
 
     def set_from_contact_field(self):
         """Configure the from_contact field based on user roles"""
@@ -584,18 +601,24 @@ class EditLiaisonForm(LiaisonModelForm):
     def set_from_fields(self):
         """Configure from "From" fields based on user roles"""
         if self.instance.is_outgoing():
-            self.fields['from_groups'].choices = choices_from_group_queryset(internal_groups_for_person(self.person))
+            self.set_group_field_choices(
+                'from_groups',
+                internal_groups_for_person(self.person),
+                keep=self.instance.from_groups.all(),
+            )
         else:
             self.fields["from_groups"].queryset = external_groups_for_person(self.person)
             if not has_role(self.user, "Secretariat"):
-                self.fields['from_contact'].widget.attrs['disabled'] = True
+                self.fields['from_contact'].disabled = True
 
     def set_to_fields(self):
         """Configure the "To" fields based on user roles"""
         if self.instance.is_outgoing():
             self.fields['to_groups'].queryset = external_groups_for_person(self.person)
         else:
-            self.fields['to_groups'].choices = choices_from_group_queryset(all_internal_groups())
+            self.set_group_field_choices(
+                'to_groups', all_internal_groups(), keep=self.instance.to_groups.all()
+            )
 
 
 class EditAttachmentForm(forms.Form):
