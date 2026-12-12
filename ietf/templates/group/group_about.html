@@ -394,7 +394,7 @@ height: 100vh;
             Group description
         </h2>
         {% comment %}{{ group.description|default:"No description yet."|linebreaks }}{% endcomment %}
-        {{ group.description|default:"No description yet."| apply_markup:"restructuredtext" }}
+        {{ group.description|default:"No description yet."|apply_markup:"restructuredtext"|sanitize }}
         {% if can_edit_group and "description" in editable_group_fields %}
             <a class="btn btn-primary mb-3"
                href="{% url 'ietf.group.views.edit' acronym=group.acronym field='description' %}">

@@ -123,6 +123,18 @@ class PersonTests(TestCase):
         r = self.client.get(photo_url)
         self.assertEqual(r.status_code, 200)
 
+    def test_person_profile_biography_links(self):
+        """Links in the rendered biography keep only web and mail targets"""
+        person = PersonFactory(with_bio=True)
+        person.biography = "See `one <other:thing>`_ and `two <https://example.com/>`_ and *three*."
+        person.save()
+        r = self.client.get(urlreverse("ietf.person.views.profile", kwargs={"email_or_name": person.plain_name()}))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "other:thing")
+        self.assertContains(r, "<a>one</a>")
+        self.assertContains(r, '<a href="https://example.com/">two</a>')
+        self.assertContains(r, "<em>three</em>")
+
     def test_person_profile_query_count(self):
         """The page's cost must not scale with how much a person has written"""
 
