@@ -11238,6 +11238,18 @@ class ProceedingsTests(BaseMeetingTestCase):
         response = self.client.get(url)
         self.assertContains(response, 'test acknowledgements')
 
+    def test_proceedings_acknowledgements_links(self):
+        """Links in the rendered text keep only web and mail targets"""
+        meeting = MeetingFactory(type_id='ietf', date=datetime.date(2016,11,13), number="97")
+        meeting.acknowledgements = "See `one <other:thing>`_ and `two <https://example.com/>`_ and *three*."
+        meeting.save()
+        url = urlreverse('ietf.meeting.views.proceedings_acknowledgements',kwargs={'num':meeting.number})
+        response = self.client.get(url)
+        self.assertNotContains(response, 'other:thing')
+        self.assertContains(response, '<a>one</a>')
+        self.assertContains(response, '<a href="https://example.com/">two</a>')
+        self.assertContains(response, '<em>three</em>')
+
     def test_proceedings_acknowledgements_link(self):
         """Link to proceedings_acknowledgements view should not appear for 'new' meetings
 

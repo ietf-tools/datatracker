@@ -649,6 +649,19 @@ class GroupPagesTests(TestCase):
                 for username in list(set(interesting_users)-set(can_edit[group.type_id])):
                     verify_cannot_edit_group(url, group, username)
 
+    def test_group_about_description_links(self):
+        """Links in the rendered description keep only web and mail targets"""
+        group = GroupFactory(
+            type_id="team",
+            description="See `one <other:thing>`_ and `two <https://example.com/>`_ and *three*.",
+        )
+        r = self.client.get(group.about_url())
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "other:thing")
+        self.assertContains(r, "<a>one</a>")
+        self.assertContains(r, '<a href="https://example.com/">two</a>')
+        self.assertContains(r, "<em>three</em>")
+
     def test_group_about_team_parent(self):
         """Team about page should show parent when parent is not an area"""
         GroupFactory(type_id='team', parent=GroupFactory(type_id='area', acronym='gen'))
