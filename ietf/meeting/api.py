@@ -10,7 +10,7 @@ from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from ietf.meeting.models import Attended, Meeting, Session
+from ietf.meeting.models import Attended, Meeting, Session, MeetechoSessionRecording
 from ietf.meeting.serializers import (
     PersonAttendedMeetingsSerializer,
     SessionAttendeesSerializer,
@@ -194,8 +194,9 @@ class SessionDataViewSet(viewsets.GenericViewSet):
     def recording_name(self, request, pk=None):
         session = self.get_object()
         data = self.validated(request)
-        session.meetecho_recording_name = data["name"]
-        session.save()
+        MeetechoSessionRecording.objects.update_or_create(
+            session=session, defaults={"name": data["name"]}
+        )
         return self.applied(session)
 
     @extend_schema(

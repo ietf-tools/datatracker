@@ -15,7 +15,12 @@ from ietf.meeting.factories import (
     RegistrationFactory,
     SessionFactory,
 )
-from ietf.meeting.models import Attended, Registration, Session
+from ietf.meeting.models import (
+    Attended,
+    Registration,
+    Session,
+    MeetechoSessionRecording,
+)
 from ietf.person.factories import EmailFactory, PersonFactory, PersonUUIDFactory
 from ietf.person.models import Person
 from ietf.utils.test_utils import TestCase
@@ -391,15 +396,27 @@ class SessionDataApiTests(TestCase):
     # --- recording name ---
 
     def test_sets_recording_name(self):
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
         self.post("recording_name", {"name": "the-recording"})
         self.session.refresh_from_db()
-        self.assertEqual(self.session.meetecho_recording_name, "the-recording")
+        self.assertEqual(self.session.meetecho_recording.name, "the-recording")
+        # now update
+        self.post("recording_name", {"name": "the-new-recording"})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.name, "the-new-recording")
+
 
     def test_rejects_recording_name_the_column_cannot_hold(self):
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
         r = self.post("recording_name", {"name": "x" * 65})
         self.assertEqual(r.status_code, 400)
-        self.session.refresh_from_db()
-        self.assertEqual(self.session.meetecho_recording_name, "")
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
 
     # --- video url ---
 
