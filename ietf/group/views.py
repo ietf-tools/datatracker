@@ -907,7 +907,8 @@ def meetings(request, acronym, group_type=None):
         sessionstatus__in=["sched", "schedw", "appr", "canceled"],
         session__meeting__schedule=F("schedule")
     ).distinct().select_related(
-        "session", "session__group", "session__group__parent", "session__meeting__type", "timeslot"
+        "session", "session__group", "session__group__parent",
+        "session__meeting__type", "timeslot", "session__meetecho_recording",
     ).prefetch_related(
         "session__materials",
         "session__materials__states",
