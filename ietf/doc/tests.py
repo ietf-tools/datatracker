@@ -3947,6 +3947,48 @@ class Idnits2SupportTests(TestCase):
         self.assertContains(r,'Proposed')
 
 
+class HtmlBodyTests(TestCase):
+    STORED_HTML = (
+        '<!DOCTYPE html><html><head><title>t</title><script>var a;</script></head>'
+        '<body class="xml2rfc"><script>var b;</script>'
+        '<nav id="toc"><a href="#" onclick="scroll(0,0)" class="toplink">top</a></nav>'
+        '<p id="p1">See <a href="https://example.com/" class="eref">a site</a>, '
+        '<a href="other:thing" class="eref">another</a> and '
+        '<a href="#section-1" class="internal xref">Section 1</a>.</p>'
+        '<address><a href="tel:+1-555-0100" class="tel">+1-555-0100</a>'
+        '<a href="mailto:author@example.com" class="email">author@example.com</a></address>'
+        '<svg><a xlink:href="other:thing"><text>label</text></a>'
+        '<image xlink:href="data:image/png;base64,AAAA"></image></svg>'
+        '</body></html>'
+    )
+
+    def assert_cleaned(self, html):
+        q = PyQuery(html)
+        self.assertEqual(len(q("script")), 0)
+        self.assertEqual(len(q("[onclick]")), 0)
+        self.assertEqual(
+            [a.get("href") for a in q("a") if a.get("href") is not None],
+            ["#", "https://example.com/", "#section-1", "tel:+1-555-0100", "mailto:author@example.com"],
+        )
+        self.assertNotIn("other:thing", html)
+        self.assertEqual(q('a.eref:not([href])').text(), "another")
+        self.assertEqual(q("svg a").text(), "label")
+        self.assertIn("data:image/png;base64,AAAA", html)
+
+    def test_html_body(self):
+        draft = WgDraftFactory()
+        self.assertIsNone(draft.html_body())
+        path = Path(settings.INTERNET_ALL_DRAFTS_ARCHIVE_DIR) / f"{draft.name}-{draft.rev}.html"
+        path.write_text(self.STORED_HTML)
+        html = draft.html_body(classes="rfchtml")
+        self.assertTrue(html.startswith('<div class="rfchtml">'))
+        self.assert_cleaned(html)
+
+        rfc = WgRfcFactory()
+        (Path(settings.RFC_PATH) / f"{rfc.name}.html").write_text(self.STORED_HTML)
+        self.assert_cleaned(rfc.html_body())
+
+
 class RawIdTests(TestCase):
 
     def __init__(self, *args, **kwargs):
@@ -3979,6 +4021,9 @@ class RawIdTests(TestCase):
         self.should_succeed(dict(name=draft.name))
         for ext in ('txt', 'html', 'xml'):
             self.should_succeed(dict(name=draft.name, ext=ext))
+            # a stored HTML file is sent sandboxed
+            r = self.client.get(urlreverse(self.view, kwargs=dict(name=draft.name, ext=ext)), skip_verify=True)
+            self.assertEqual(r.get("Content-Security-Policy"), "sandbox" if ext == "html" else None)
             self.should_succeed(dict(name=draft.name, rev='01', ext=ext))
         self.should_404(dict(name=draft.name, ext='pdf'))
 

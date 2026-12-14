@@ -3417,6 +3417,56 @@ class AsyncSubmissionTests(BaseSubmitTestCase):
         output = process_submission_xml("draft-somebody-test", "00")
         self.assertEqual(output["document_date"], date_today())
 
+        # link targets
+        def with_extra(address_extra="", middle_extra=""):
+            contents = xml_contents.replace("</address>", address_extra + "</address>", 1)
+            contents = contents.replace("</middle>", "<section><name>Extra</name>" + middle_extra + "</section></middle>", 1)
+            TestBlobstoreManager().emptyTestBlobstores()
+            xml_path.write_text(contents)
+            store_str("staging", "draft-somebody-test-00.xml", contents, allow_overwrite=True)
+
+        svg_start = '<artwork type="svg"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+        with_extra(
+            address_extra="<uri>https://example.com/author</uri>",
+            middle_extra=(
+                '<t><eref target="https://example.com/"/> <eref target="mailto:someone@example.com">mail</eref>'
+                ' <eref target="#extra">here</eref></t>'
+                f'<figure>{svg_start}<a xlink:href="https://example.com/"><text>t</text></a>'
+                '<image xlink:href="data:image/png;base64,AAAA"/></svg></artwork></figure>'
+            ),
+        )
+        output = process_submission_xml("draft-somebody-test", "00")
+        self.assertEqual(output["filename"], "draft-somebody-test")
+
+        for address_extra, middle_extra, description in (
+            ("<uri>other:thing</uri>", "", 'author uri "other:thing"'),
+            ("", '<t><eref target="other:thing"/></t>', 'eref target "other:thing"'),
+            ("", '<t><eref target=" Urn:ietf:rfc:1">text</eref></t>', 'eref target " Urn:ietf:rfc:1"'),
+            (
+                "",
+                f'<figure>{svg_start}<a xlink:href="other:thing"><text>t</text></a></svg></artwork></figure>',
+                'link in SVG artwork "other:thing"',
+            ),
+        ):
+            with self.subTest(description=description):
+                with_extra(address_extra, middle_extra)
+                with self.assertRaisesMessage(SubmissionError, "link targets that are not accepted: " + description):
+                    process_submission_xml("draft-somebody-test", "00")
+
+        # a reference target
+        contents = xml_contents.replace(
+            "<back/>",
+            '<back><references><name>References</name><reference anchor="X" target="other:thing">'
+            "<front><title>A title</title><author/><date/></front></reference></references></back>",
+            1,
+        )
+        self.assertNotEqual(contents, xml_contents)
+        TestBlobstoreManager().emptyTestBlobstores()
+        xml_path.write_text(contents)
+        store_str("staging", "draft-somebody-test-00.xml", contents, allow_overwrite=True)
+        with self.assertRaisesMessage(SubmissionError, 'reference target "other:thing"'):
+            process_submission_xml("draft-somebody-test", "00")
+
         # name mismatch
         TestBlobstoreManager().emptyTestBlobstores()
         xml, _ = submission_file(

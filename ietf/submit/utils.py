@@ -56,6 +56,7 @@ from ietf.submit.models import ( Submission, SubmissionEvent, Preapproval, Draft
 from ietf.utils import log
 from ietf.utils.accesstoken import generate_random_key
 from ietf.utils.draft import PlaintextDraft
+from ietf.utils.html import generated_html_protocols, is_acceptable_generated_html_url
 from ietf.utils.mail import is_valid_email
 from ietf.utils.text import parse_unicode, normalize_text
 from ietf.utils.timezone import date_today
@@ -1424,6 +1425,22 @@ def process_submission_xml(filename, revision):
         document_date = xml_draft.get_creation_date()
     except InvalidMetadataError as err:
         raise SubmissionError(str(err)) from err
+
+    # These become links in the HTML rendering, which only keeps web and mail links
+    bad_targets = [
+        f'{description} "{target[:100]}"'
+        for description, target in xml_draft.get_link_targets()
+        if not is_acceptable_generated_html_url(target)
+    ]
+    if bad_targets:
+        raise SubmissionError(
+            "The XML has link targets that are not accepted: "
+            + "; ".join(bad_targets[:10])
+            + (f"; and {len(bad_targets) - 10} more" if len(bad_targets) > 10 else "")
+            + ". A link target must use one of these schemes: "
+            + ", ".join(sorted(generated_html_protocols))
+            + "."
+        )
 
     return {
         "filename": xml_draft.filename,
