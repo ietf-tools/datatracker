@@ -1,7 +1,8 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import IntegerField
+from django.db.models import IntegerField, Model
 from django.db.models.functions import Cast
 from django.http import Http404
 from django.template.loader import render_to_string
@@ -19,7 +20,7 @@ from ietf.meeting.serializers import (
     SessionPollsSerializer,
     SessionRecordingNameSerializer,
     SessionUpdatedSerializer,
-    SessionVideoUrlSerializer,
+    SessionVideoUrlSerializer, SessionRecordingUrlsSerializer,
 )
 from ietf.meeting.utils import (
     SaveMaterialsError,
@@ -138,6 +139,7 @@ class SessionDataViewSet(viewsets.GenericViewSet):
     serializer_classes = {  # noqa: RUF012
         "video_url": SessionVideoUrlSerializer,
         "recording_name": SessionRecordingNameSerializer,
+        "recording_urls": SessionRecordingUrlsSerializer,
         "bluesheet": SessionBluesheetSerializer,
         "attendees": SessionAttendeesSerializer,
         "chatlog": SessionChatlogSerializer,
@@ -197,6 +199,29 @@ class SessionDataViewSet(viewsets.GenericViewSet):
         MeetechoSessionRecording.objects.update_or_create(
             session=session, defaults={"name": data["name"]}
         )
+        return self.applied(session)
+
+    @extend_schema(
+        operation_id="meeting_session_set_recording_urls",
+        summary="Set the URLs associated with a session's recording",
+        description="Sets the audio/video URLs used by the player.",
+        request=SessionRecordingUrlsSerializer,
+        responses={200: SessionUpdatedSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="recording-urls")
+    def recording_urls(self, request, pk=None):
+        session = self.get_object()
+        try:
+            recording = session.meetecho_recording
+        except ObjectDoesNotExist:
+            raise serializers.ValidationError(
+                "Must set recording name before setting URLs"
+            )
+        data = self.validated(request)
+        recording.audio_url = data["audio_url"]
+        recording.video_url = data["video_url"]
+        recording.save()
+        session.refresh_from_db()
         return self.applied(session)
 
     @extend_schema(

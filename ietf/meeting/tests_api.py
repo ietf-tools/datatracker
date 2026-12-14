@@ -14,6 +14,7 @@ from ietf.meeting.factories import (
     MeetingFactory,
     RegistrationFactory,
     SessionFactory,
+    MeetechoSessionRecordingFactory,
 )
 from ietf.meeting.models import (
     Attended,
@@ -208,6 +209,7 @@ SESSION_DATA_TOKENS = {
     for name in [
         "video_url",
         "recording_name",
+        "recording_urls",
         "bluesheet",
         "attendees",
         "chatlog",
@@ -338,6 +340,7 @@ class SessionDataApiTests(TestCase):
         payloads = {
             "video_url": {"url": "https://example.com/v"},
             "recording_name": {"name": "a-name"},
+            "recording_urls": {"audio_url": "", "video_url": ""},
             "bluesheet": {"bluesheet": []},
             "attendees": {"attendees": []},
             "chatlog": {"chatlog": []},
@@ -385,6 +388,7 @@ class SessionDataApiTests(TestCase):
     def test_malformed_payload_is_400(self):
         for name, payload in [
             ("recording_name", {}),
+            ("recording_urls", {}),
             ("video_url", {"url": "not a url"}),
             ("attendees", {"attendees": [{"person_uuid": "not-a-uuid"}]}),
             ("chatlog", {"chatlog": "not a list"}),
@@ -407,7 +411,6 @@ class SessionDataApiTests(TestCase):
         self.session.refresh_from_db()
         self.assertEqual(self.session.meetecho_recording.name, "the-new-recording")
 
-
     def test_rejects_recording_name_the_column_cannot_hold(self):
         self.assertFalse(
             MeetechoSessionRecording.objects.filter(session=self.session).exists()
@@ -417,6 +420,68 @@ class SessionDataApiTests(TestCase):
         self.assertFalse(
             MeetechoSessionRecording.objects.filter(session=self.session).exists()
         )
+
+    # --- recording urls ---
+    
+    def test_sets_recording_urls(self):
+        # Need an existing recording for the session before the URL can be set
+        MeetechoSessionRecordingFactory(
+            session=self.session, audio_url="", video_url=""
+        )
+        audio_max_length = MeetechoSessionRecording.audio_url.field.max_length
+        video_max_length = MeetechoSessionRecording.video_url.field.max_length
+        prefix = "https://example.com/"
+        audio_url = f"{prefix}{"a" * (audio_max_length - len(prefix))}"
+        video_url = f"{prefix}{"v" * (video_max_length - len(prefix))}"
+        self.post("recording_urls", {"audio_url": audio_url, "video_url": video_url})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
+        self.assertEqual(self.session.meetecho_recording.video_url, video_url)
+        # set only one
+        self.post("recording_urls", {"audio_url": audio_url, "video_url": ""})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
+        self.assertEqual(self.session.meetecho_recording.video_url, "")
+        # set only the other
+        self.post("recording_urls", {"audio_url": "", "video_url": video_url})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, "")
+        self.assertEqual(self.session.meetecho_recording.video_url, video_url)
+
+    def test_rejects_recording_urls_before_name(self):
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
+        r = self.post("recording_urls", {"audio_url": "", "video_url": ""})
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
+
+    def test_rejects_recording_urls_if_too_long(self):
+        # Need an existing recording for the session before the URL can be set
+        MeetechoSessionRecordingFactory(
+            session=self.session, audio_url="", video_url=""
+        )
+        audio_max_length = MeetechoSessionRecording.audio_url.field.max_length
+        video_max_length = MeetechoSessionRecording.video_url.field.max_length
+        prefix = "https://example.com/"
+        audio_url = f"{prefix}{"a" * (1 + audio_max_length - len(prefix))}"
+        video_url = f"{prefix}{"v" * (1 + video_max_length - len(prefix))}"
+        r = self.post(
+            "recording_urls", {"audio_url": audio_url, "video_url": ""}
+        )
+        self.assertEqual(r.status_code, 400)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, "")
+        self.assertEqual(self.session.meetecho_recording.video_url, "")
+        r = self.post(
+            "recording_urls", {"audio_url": "", "video_url": video_url}
+        )
+        self.assertEqual(r.status_code, 400)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, "")
+        self.assertEqual(self.session.meetecho_recording.video_url, "")
 
     # --- video url ---
 

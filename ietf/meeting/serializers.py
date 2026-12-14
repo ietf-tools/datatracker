@@ -46,6 +46,16 @@ class SessionRecordingNameSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=64)
 
 
+class SessionRecordingUrlsSerializer(serializers.Serializer):
+    """The URLs associated with the session recording"""
+
+    # it'd be nice if this were a ModelSerializer, but since it's not, set the
+    # max_length manually to match the MeetechoSessionRecording fields (which use
+    # the URLField default of 200)
+    audio_url = serializers.URLField(max_length=200, allow_blank=True)
+    video_url = serializers.URLField(max_length=200, allow_blank=True)
+
+
 class BluesheetEntrySerializer(serializers.Serializer):
     """One line of a bluesheet
 
