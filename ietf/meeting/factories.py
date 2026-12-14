@@ -11,8 +11,9 @@ from django.db.models import Q
 
 from ietf.doc.storage_utils import store_str
 from ietf.meeting.models import (Attended, Meeting, Session, SchedulingEvent, Schedule,
-    TimeSlot, SessionPresentation, FloorPlan, Room, SlideSubmission, Constraint,
-    MeetingHost, ProceedingsMaterial, Registration, RegistrationTicket)
+                                 TimeSlot, SessionPresentation, FloorPlan, Room, SlideSubmission, Constraint,
+                                 MeetingHost, ProceedingsMaterial, Registration, RegistrationTicket,
+                                 MeetechoSessionRecording)
 from ietf.name.models import (ConstraintName, SessionStatusName, ProceedingsMaterialTypeName,
                               TimerangeName, SessionPurposeName)
 from ietf.doc.factories import ProceedingsMaterialDocFactory
@@ -376,3 +377,14 @@ class RegistrationTicketFactory(factory.django.DjangoModelFactory):
     registration = factory.SubFactory(RegistrationFactory)
     attendance_type_id = factory.LazyAttribute(lambda _: 'onsite')
     ticket_type_id = factory.LazyAttribute(lambda _: 'week_pass')
+
+
+class MeetechoSessionRecordingFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = MeetechoSessionRecording
+        skip_postgeneration_save = True
+    
+    session = factory.SubFactory(SessionFactory)
+    name = factory.Faker("slug")
+    audio_url = factory.Faker("uri")
+    video_url = factory.Faker("uri")

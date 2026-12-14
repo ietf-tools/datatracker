@@ -17,7 +17,11 @@ from ietf.meeting.factories import (
     AttendedFactory,
     SessionPresentationFactory,
 )
-from ietf.meeting.factories import RegistrationFactory, RegistrationTicketFactory
+from ietf.meeting.factories import (
+    RegistrationFactory,
+    RegistrationTicketFactory,
+    MeetechoSessionRecordingFactory,
+)
 from ietf.meeting.models import Registration, RegistrationTicket, Session
 from ietf.name.models import RegistrationTicketTypeName, AttendanceTypeName
 from ietf.utils.test_utils import TestCase
@@ -320,12 +324,8 @@ class SessionTests(TestCase):
                 )
                 self.assertIsNone(session.session_recording_url())
 
-                session.meetecho_recording_name = "   "
-                session.save()
-                self.assertIsNone(session.session_recording_url())
-
-                session.meetecho_recording_name = "actualname"
-                session.save()
+                MeetechoSessionRecordingFactory(session=session, name="actualname")
+                session.refresh_from_db()
                 self.assertEqual(
                     session.session_recording_url(),
                     "http://player.example.com?actualname",

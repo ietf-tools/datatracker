@@ -1,5 +1,4 @@
-# Copyright The IETF Trust 2009-2025, All Rights Reserved
-# -*- coding: utf-8 -*-
+# Copyright The IETF Trust 2009-2026, All Rights Reserved
 import datetime
 import io
 import json
@@ -75,7 +74,7 @@ from ietf.meeting.factories import (SessionFactory, ScheduleFactory,
     SessionPresentationFactory, MeetingFactory, FloorPlanFactory,
     TimeSlotFactory, SlideSubmissionFactory, RoomFactory,
     ConstraintFactory, MeetingHostFactory, ProceedingsMaterialFactory,
-    AttendedFactory, RegistrationFactory)
+    AttendedFactory, RegistrationFactory, MeetechoSessionRecordingFactory)
 from ietf.doc.factories import DocumentFactory, WgDraftFactory
 from ietf.submit.tests import submission_file
 from ietf.utils.test_utils import assert_ical_response_is_valid
@@ -256,7 +255,9 @@ class AgendaApiTests(TestCase):
     def test_agenda_extract_schedule_session_recording(self):
         meeting = MeetingFactory(type_id='ietf')
         unnamed = SessionFactory(meeting=meeting)
-        named = SessionFactory(meeting=meeting, meetecho_recording_name='IETF123-NAMED-20250101-0900')
+        named = MeetechoSessionRecordingFactory(
+            session__meeting=meeting, name='IETF123-NAMED-20250101-0900'
+        ).session
         processed = preprocess_assignments_for_agenda(meeting.schedule.assignments.all(), meeting)
         AgendaKeywordTagger(assignments=processed).apply()
         extracted = {item.session.pk: agenda_extract_schedule(item) for item in processed}
@@ -505,7 +506,7 @@ class MeetingTests(BaseMeetingTestCase):
 
     def test_session_recordings_via_factories(self):
         session = SessionFactory(meeting__type_id="ietf", meeting__date=date_today()-datetime.timedelta(days=180), meeting__number=str(random.randint(108,150)))
-        self.assertEqual(session.meetecho_recording_name, "")
+        self.assertIsNone(session.session_recording_url())
         self.assertEqual(len(session.recordings()), 0)
         url = urlreverse("ietf.meeting.views.session_details", kwargs=dict(num=session.meeting.number, acronym=session.group.acronym))
         r = self.client.get(url)
@@ -518,8 +519,8 @@ class MeetingTests(BaseMeetingTestCase):
         self.assertNotContains(r, "Meetecho session recording")
         self.assertEqual(len(q('a[title="Session recording"]')), 0)
 
-        session.meetecho_recording_name = 'my_test_session_name'
-        session.save()
+        MeetechoSessionRecordingFactory(session=session, name='my_test_session_name')
+        session.refresh_from_db()
         r = self.client.get(url)
         q = PyQuery(r.content)
         self.assertEqual(len(q(f"#notes_and_recordings_{session.pk} tr")), 2)
