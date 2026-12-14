@@ -1079,9 +1079,14 @@ def document_raw_id(request, name, rev=None, ext=None):
     try:
         with open(found_types[ext],'rb') as f:
             blob = f.read()
-            return HttpResponse(blob,content_type=f'{mimetypes[ext]};charset=utf-8')
     except:
         raise Http404
+    response = HttpResponse(blob, content_type=f'{mimetypes[ext]};charset=utf-8')
+    if ext == 'html':
+        # The stored file is sent as it is. This stops any script in it from
+        # running with this site's origin.
+        response["Content-Security-Policy"] = "sandbox"
+    return response
 
 def document_html(request, name, rev=None):
     requested_rev = rev
