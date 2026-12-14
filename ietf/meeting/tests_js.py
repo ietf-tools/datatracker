@@ -20,7 +20,7 @@ from django.test.utils import override_settings
 
 import debug                            # pyflakes:ignore
 
-from ietf.doc.factories import DocumentFactory
+from ietf.doc.factories import DocumentFactory, NewRevisionDocEventFactory
 from ietf.person.models import Person
 from ietf.group.models import Group
 from ietf.group.factories import GroupFactory
@@ -1408,7 +1408,7 @@ class InterimTests(IetfSeleniumTestCase):
         session = interim.session_set.first()
         agenda = session.agenda()
         agenda.uploaded_filename = f"{agenda.name}-{agenda.rev}{suffix}"
-        agenda.save()
+        agenda.save_with_history([NewRevisionDocEventFactory(doc=agenda, rev=agenda.rev)])
         agenda_dir = Path(interim.get_materials_path()) / "agenda"
         agenda_dir.mkdir(parents=True, exist_ok=True)
         (agenda_dir / agenda.uploaded_filename).write_text(content)
