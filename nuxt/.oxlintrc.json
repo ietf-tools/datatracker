@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "vue"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-explicit-any": "error"
+  },
+  "ignorePatterns": [".nuxt/**", ".output/**", "app/api/generated/**", "test-results/**", "playwright-report/**"]
+}

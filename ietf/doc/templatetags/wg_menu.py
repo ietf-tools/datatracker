@@ -60,23 +60,31 @@ parents = Group.objects.filter(
 ).order_by("type__order", "type_id", "acronym")
 
 
+AREA_NAME_SUFFIX = " Area"
+
+
+def annotate_menu_parent(parent_group):
+    """Sets short_name and menu_url on a menu parent group."""
+    parent_group.short_name = parent_short_names.get(parent_group.acronym) or parent_group.name
+    if parent_group.short_name.endswith(AREA_NAME_SUFFIX):
+        parent_group.short_name = parent_group.short_name[: -len(AREA_NAME_SUFFIX)]
+
+    if parent_group.type_id == "area":
+        parent_group.menu_url = "/wg/#" + parent_group.acronym.upper()
+    elif parent_group.acronym == "irtf":
+        parent_group.menu_url = "/rg/"
+    elif parent_group.acronym == "iab":
+        parent_group.menu_url = "/program/"
+    elif parent_group.acronym == "ietfadminllc":
+        parent_group.menu_url = "/adm/"
+    elif parent_group.acronym == "rfceditor":
+        parent_group.menu_url = "/rfcedtyp/"
+
+
 @register.simple_tag
 def wg_menu(flavor):
     for p in parents:
-        p.short_name = parent_short_names.get(p.acronym) or p.name
-        if p.short_name.endswith(" Area"):
-            p.short_name = p.short_name[: -len(" Area")]
-
-        if p.type_id == "area":
-            p.menu_url = "/wg/#" + p.acronym.upper()
-        elif p.acronym == "irtf":
-            p.menu_url = "/rg/"
-        elif p.acronym == "iab":
-            p.menu_url = "/program/"
-        elif p.acronym == "ietfadminllc":
-            p.menu_url = "/adm/"
-        elif p.acronym == "rfceditor":
-            p.menu_url = "/rfcedtyp/"
+        annotate_menu_parent(p)
 
     return render_to_string(
         "base/menu_wg.html", {"parents": parents, "flavor": flavor}

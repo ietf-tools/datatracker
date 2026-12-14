@@ -357,14 +357,40 @@ def construct_group_menu_context(request, group, selected, group_type, others):
     return d
 
 
+# Group types listed in the Groups menu even though they do not act like a WG.
+MENU_GROUP_TYPE_IDS = ["program", "iabasg", "iabworkshop"]
+IETF_LLC_ACRONYM = "ietfadminllc"
+RFC_EDITOR_ACRONYM = "rfceditor"
+
+
+def get_menu_groups_queryset():
+    """Active groups listed in the Groups menu flyouts.
+
+    Shared by the legacy group menu data view and the group menu API.
+    """
+    return (
+        Group.objects.filter(state="active", parent__state="active")
+        .filter(
+            Q(type__features__acts_like_wg=True)
+            | Q(type_id__in=MENU_GROUP_TYPE_IDS)
+            | Q(parent__acronym=IETF_LLC_ACRONYM)
+            | Q(parent__acronym=RFC_EDITOR_ACRONYM)
+        )
+        .order_by("-type_id", "acronym")
+        .select_related("type", "parent")
+    )
+
+
 def group_features_group_filter(groups, person, feature):
     """This returns a list of groups filtered such that the given person has
     a role listed in the given feature for each group."""
+    groups = list(groups)
+    groups_by_pk = {group.pk: group for group in groups}
+    roles = person.role_set.filter(group__in=groups).select_related("group__type__features")
     feature_groups = set([])
-    for g in groups:
-        for r in person.role_set.filter(group=g):
-            if r.name.slug in getattr(r.group.type.features, feature):
-                feature_groups.add(g)
+    for role in roles:
+        if role.name_id in getattr(role.group.type.features, feature):
+            feature_groups.add(groups_by_pk[role.group_id])
     return list(feature_groups)
 
 def group_features_role_filter(roles, person, feature):

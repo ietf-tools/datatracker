@@ -43,6 +43,15 @@ jobs:
       run: |
         /usr/local/bin/wait-for db:5432 -- echo "DB ready"
         
+    - name: Check that the Nuxt API schema is current
+      run: |
+        # Only `manage.py check` applies the library patches without reporting an error. The first
+        # manage.py command in the job MUST be this one.
+        ./ietf/manage.py check
+        ./ietf/manage.py spectacular --urlconf ietf.api.urls_nuxt --format openapi-json --file /tmp/schema.json
+        # Not `git diff`. The checkout is not recognized as a repository inside this container.
+        diff -u nuxt/openapi/schema.json /tmp/schema.json
+
     - name: Run all tests
       shell: bash
       run: |

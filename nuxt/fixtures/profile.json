@@ -1,0 +1,44 @@
+{
+  "username": "ad@example.com",
+  "person": {
+    "name": "Area Director",
+    "plain": "",
+    "ascii": "",
+    "ascii_short": null,
+    "pronouns_selectable": ["they/them"],
+    "pronoun_choices": ["he/him", "she/her", "they/them"],
+    "pronouns_freetext": null,
+    "biography": "Works on routing.",
+    "can_edit_biography": true,
+    "photo_url": null
+  },
+  "emails": [
+    { "address": "ad@example.com", "primary": true, "active": true, "origin": "author: draft-example" },
+    { "address": "old@example.org", "primary": false, "active": false, "origin": "" }
+  ],
+  "roles": [
+    {
+      "id": 1,
+      "label": "Area Director, Routing Area",
+      "description": "Area Director in the Routing Area",
+      "email_address": "ad@example.com",
+      "email_choices": [
+        { "value": "ad@example.com", "label": "ad@example.com" },
+        { "value": "old@example.org", "label": "old@example.org (inactive)" }
+      ]
+    }
+  ],
+  "nomcom": { "name": "NomCom 2026", "volunteer_status": "allow" },
+  "is_nomcom_eligible": true,
+  "support_email_address": "support@example.org",
+  "external_resources": [{ "name": "github_username", "value": "example", "display_name": "GitHub" }],
+  "links": {
+    "change_username_path": "/accounts/username/",
+    "change_password_path": "/accounts/password/",
+    "edit_external_resources_path": "/accounts/profile/external-resources/",
+    "nomcom_volunteer_path": "/nomcom/volunteer/",
+    "public_profile_path": null,
+    "rfc8713_path": "/doc/rfc8713/",
+    "rfc9389_path": "/doc/rfc9389/"
+  }
+}
