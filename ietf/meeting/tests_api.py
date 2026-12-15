@@ -388,13 +388,17 @@ class SessionDataApiTests(TestCase):
     def test_malformed_payload_is_400(self):
         for name, payload in [
             ("recording_name", {}),
-            ("recording_urls", {}),
             ("video_url", {"url": "not a url"}),
             ("attendees", {"attendees": [{"person_uuid": "not-a-uuid"}]}),
             ("chatlog", {"chatlog": "not a list"}),
             ("polls", {"polls": [1, 2, 3]}),
         ]:
             with self.subTest(endpoint=name):
+                self.assertEqual(self.post(name, payload).status_code, 400)
+        # Cases that require a recording already exist
+        MeetechoSessionRecordingFactory(session=self.session)
+        for name, payload in [("recording_urls", {})]:
+            with self.subTest(endpoint="recording_urls"):
                 self.assertEqual(self.post(name, payload).status_code, 400)
 
     # --- recording name ---

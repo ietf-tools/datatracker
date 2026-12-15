@@ -2,7 +2,7 @@
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import IntegerField, Model
+from django.db.models import IntegerField
 from django.db.models.functions import Cast
 from django.http import Http404
 from django.template.loader import render_to_string
@@ -221,7 +221,6 @@ class SessionDataViewSet(viewsets.GenericViewSet):
         recording.audio_url = data["audio_url"]
         recording.video_url = data["video_url"]
         recording.save()
-        session.refresh_from_db()
         return self.applied(session)
 
     @extend_schema(
