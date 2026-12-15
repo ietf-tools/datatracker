@@ -180,24 +180,32 @@ def retrieve_search_results(form, all_types=False):
     # name
     if query["name"]:
         look_for = query["name"]
+        # RFC and subseries numbers identify one document. Match their names
+        # exactly, since a substring match also selects longer numbers.
+        number_match = re.fullmatch(
+            r"(rfc|bcp|fyi|std)\s*(\d+)", look_for, re.IGNORECASE
+        )
+        number_variants = []
+        number_prefix = None
+        if number_match:
+            number_prefix = number_match.group(1).lower()
+            number = number_match.group(2)
+            number_variants = [
+                number_prefix + number,
+                number_prefix + " " + number,
+            ]
+
         queries = [
-            Q(name__icontains=look_for),
+            Q(name__iexact=look_for) if number_match else Q(name__icontains=look_for),
             Q(title__icontains=look_for)
         ]
         # Check to see if this is just a search for an rfc look for a few variants
-        if look_for.lower()[:3] == "rfc" and look_for[3:].strip().isdigit():
-            spaceless = look_for.lower()[:3]+look_for[3:].strip()
-            if spaceless != look_for:
+        if number_prefix == "rfc":
+            for variant in number_variants:
                 queries.extend([
-                    Q(name__icontains=spaceless),
-                    Q(title__icontains=spaceless)            
+                    Q(name__iexact=variant),
+                    Q(title__icontains=variant)
                 ])
-            singlespace = look_for.lower()[:3]+" "+look_for[3:].strip()
-            if singlespace != look_for:
-                queries.extend([
-                    Q(name__icontains=singlespace),
-                    Q(title__icontains=singlespace)            
-                ])        
 
         # Matches against a related document are expressed as a subquery on pk rather
         # than by following the multi-valued `targets_related` relation. A join here
@@ -211,26 +219,27 @@ def retrieve_search_results(form, all_types=False):
             )
 
         # Do a similar thing if the search is just for a subseries doc, like a bcp.
-        if look_for.lower()[:3] in ["bcp", "fyi", "std"] and look_for[3:].strip().isdigit() and query["rfcs"]: # Also look for rfcs contained in the subseries.
-            queries.extend([
-                related_source_matches("contains", source__name__icontains=look_for),
+        # Also look for RFCs contained in the subseries.
+        if number_prefix in ["bcp", "fyi", "std"] and query["rfcs"]:
+            queries.append(
                 related_source_matches("contains", source__title__icontains=look_for),
-            ])
-            spaceless = look_for.lower()[:3]+look_for[3:].strip()
-            if spaceless != look_for:
+            )
+            for variant in number_variants:
                 queries.extend([
-                    related_source_matches("contains", source__name__icontains=spaceless),
-                    related_source_matches("contains", source__title__icontains=spaceless),
-                ])
-            singlespace = look_for.lower()[:3]+" "+look_for[3:].strip()
-            if singlespace != look_for:
-                queries.extend([
-                    related_source_matches("contains", source__name__icontains=singlespace),
-                    related_source_matches("contains", source__title__icontains=singlespace),
+                    related_source_matches("contains", source__name__iexact=variant),
+                    related_source_matches("contains", source__title__icontains=variant),
                 ])
 
         if query["rfcs"]:
-            queries.append(related_source_matches("became_rfc", source__name__icontains=look_for))
+            if number_match:
+                for variant in number_variants:
+                    queries.append(
+                        related_source_matches("became_rfc", source__name__iexact=variant),
+                    )
+            else:
+                queries.append(
+                    related_source_matches("became_rfc", source__name__icontains=look_for),
+                )
 
         combined_query = reduce(operator.or_, queries)
         docs = docs.filter(combined_query)
