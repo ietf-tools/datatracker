@@ -298,7 +298,7 @@ admin.site.register(RegistrationTicket, RegistrationTicketAdmin)
 @admin.register(MeetechoSessionRecording)
 class MeetechoSessionRecordingAdmin(admin.ModelAdmin):
     model = MeetechoSessionRecording
-    list_display = ("display_meeting", "name", "audio_url", "video_url")
+    list_display = ("display_meeting", "name", "audio_url", "video_url", "modified")
     list_display_links = ("name",)
     list_filter = ("session__meeting__type",)
     search_fields = (

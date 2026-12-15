@@ -2,6 +2,7 @@
 
 import django.db.models.deletion
 from django.db import migrations, models
+from django.db.models import OuterRef, Subquery
 
 
 def forward(apps, schema_editor):
@@ -15,6 +16,12 @@ def forward(apps, schema_editor):
             )
             for session in sessions_with_recording_names
         ]
+    )
+    # update timestamps to match session last-update, it's the best guess we have
+    MeetechoSessionRecording.objects.update(
+        modified=Subquery(
+            Session.objects.filter(pk=OuterRef("session_id")).values("modified")[:1]
+        )
     )
 
 
@@ -68,6 +75,10 @@ class Migration(migrations.Migration):
                     models.URLField(
                         blank=True, help_text="Video recording URL, if any"
                     ),
+                ),
+                (
+                    "modified",
+                    models.DateTimeField(auto_now=True),
                 ),
                 (
                     "session",

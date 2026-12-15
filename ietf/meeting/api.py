@@ -6,6 +6,7 @@ from django.db.models import IntegerField
 from django.db.models.functions import Cast
 from django.http import Http404
 from django.template.loader import render_to_string
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -197,7 +198,8 @@ class SessionDataViewSet(viewsets.GenericViewSet):
         session = self.get_object()
         data = self.validated(request)
         MeetechoSessionRecording.objects.update_or_create(
-            session=session, defaults={"name": data["name"]}
+            session=session,
+            defaults={"name": data["name"]},
         )
         return self.applied(session)
 

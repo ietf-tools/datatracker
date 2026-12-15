@@ -6,6 +6,7 @@ from unittest.mock import PropertyMock, patch
 
 from django.test import override_settings
 from django.urls import reverse as urlreverse
+from django.utils import timezone
 
 from ietf.doc.models import Document
 from ietf.doc.utils import get_unicode_document_content
@@ -401,19 +402,34 @@ class SessionDataApiTests(TestCase):
             with self.subTest(endpoint="recording_urls"):
                 self.assertEqual(self.post(name, payload).status_code, 400)
 
+    def backdate_recording(self):
+        """Move the session's recording modified time into the past
+
+        Uses update() so auto_now does not apply.
+        """
+        past = timezone.now() - datetime.timedelta(days=1)
+        MeetechoSessionRecording.objects.filter(session=self.session).update(
+            modified=past
+        )
+        return past
+
     # --- recording name ---
 
     def test_sets_recording_name(self):
         self.assertFalse(
             MeetechoSessionRecording.objects.filter(session=self.session).exists()
         )
+        before = timezone.now()
         self.post("recording_name", {"name": "the-recording"})
         self.session.refresh_from_db()
         self.assertEqual(self.session.meetecho_recording.name, "the-recording")
+        self.assertGreaterEqual(self.session.meetecho_recording.modified, before)
         # now update
+        past = self.backdate_recording()
         self.post("recording_name", {"name": "the-new-recording"})
         self.session.refresh_from_db()
         self.assertEqual(self.session.meetecho_recording.name, "the-new-recording")
+        self.assertGreater(self.session.meetecho_recording.modified, past)
 
     def test_rejects_recording_name_the_column_cannot_hold(self):
         self.assertFalse(
@@ -437,20 +453,26 @@ class SessionDataApiTests(TestCase):
         prefix = "https://example.com/"
         audio_url = f"{prefix}{"a" * (audio_max_length - len(prefix))}"
         video_url = f"{prefix}{"v" * (video_max_length - len(prefix))}"
+        past = self.backdate_recording()
         self.post("recording_urls", {"audio_url": audio_url, "video_url": video_url})
         self.session.refresh_from_db()
         self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
         self.assertEqual(self.session.meetecho_recording.video_url, video_url)
+        self.assertGreater(self.session.meetecho_recording.modified, past)
         # set only one
+        past = self.backdate_recording()
         self.post("recording_urls", {"audio_url": audio_url, "video_url": ""})
         self.session.refresh_from_db()
         self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
         self.assertEqual(self.session.meetecho_recording.video_url, "")
+        self.assertGreater(self.session.meetecho_recording.modified, past)
         # set only the other
+        past = self.backdate_recording()
         self.post("recording_urls", {"audio_url": "", "video_url": video_url})
         self.session.refresh_from_db()
         self.assertEqual(self.session.meetecho_recording.audio_url, "")
         self.assertEqual(self.session.meetecho_recording.video_url, video_url)
+        self.assertGreater(self.session.meetecho_recording.modified, past)
 
     def test_rejects_recording_urls_before_name(self):
         self.assertFalse(
