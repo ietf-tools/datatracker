@@ -398,8 +398,11 @@ class SessionDataApiTests(TestCase):
                 self.assertEqual(self.post(name, payload).status_code, 400)
         # Cases that require a recording already exist
         MeetechoSessionRecordingFactory(session=self.session)
-        for name, payload in [("recording_urls", {})]:
-            with self.subTest(endpoint="recording_urls"):
+        for name, payload in [
+            ("recording_urls", {}),
+            ("recording_urls", {"audio_url": "not a url"}),
+        ]:
+            with self.subTest(endpoint=name, payload=payload):
                 self.assertEqual(self.post(name, payload).status_code, 400)
 
     def backdate_recording(self):
@@ -473,6 +476,28 @@ class SessionDataApiTests(TestCase):
         self.assertEqual(self.session.meetecho_recording.audio_url, "")
         self.assertEqual(self.session.meetecho_recording.video_url, video_url)
         self.assertGreater(self.session.meetecho_recording.modified, past)
+        # omitted parameters leave their URL unchanged
+        past = self.backdate_recording()
+        self.post("recording_urls", {"audio_url": audio_url})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
+        self.assertEqual(self.session.meetecho_recording.video_url, video_url)
+        self.assertGreater(self.session.meetecho_recording.modified, past)
+        past = self.backdate_recording()
+        self.post("recording_urls", {"video_url": "https://example.com/new-video"})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
+        self.assertEqual(
+            self.session.meetecho_recording.video_url, "https://example.com/new-video"
+        )
+        self.assertGreater(self.session.meetecho_recording.modified, past)
+        # blank clears only the URL it names
+        self.post("recording_urls", {"audio_url": ""})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, "")
+        self.assertEqual(
+            self.session.meetecho_recording.video_url, "https://example.com/new-video"
+        )
 
     def test_rejects_recording_urls_before_name(self):
         self.assertFalse(

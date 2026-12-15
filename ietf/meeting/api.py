@@ -206,7 +206,10 @@ class SessionDataViewSet(viewsets.GenericViewSet):
     @extend_schema(
         operation_id="meeting_session_set_recording_urls",
         summary="Set the URLs associated with a session's recording",
-        description="Sets the audio/video URLs used by the player.",
+        description=(
+            "Sets the audio/video URLs used by the player. An omitted parameter is "
+            "left unchanged. a blank value clears the stored URL."
+        ),
         request=SessionRecordingUrlsSerializer,
         responses={200: SessionUpdatedSerializer},
     )
@@ -220,8 +223,9 @@ class SessionDataViewSet(viewsets.GenericViewSet):
                 "Must set recording name before setting URLs"
             )
         data = self.validated(request)
-        recording.audio_url = data["audio_url"]
-        recording.video_url = data["video_url"]
+        for field in ("audio_url", "video_url"):
+            if field in data:
+                setattr(recording, field, data[field])
         recording.save()
         return self.applied(session)
 
