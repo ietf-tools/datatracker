@@ -791,6 +791,32 @@ class IetfAuthTests(TestCase):
             "Select a valid choice. fiddlesticks is not one of the available choices.",
         )
 
+        # nothing selected, as when a password manager autofills and submits the form
+        Email.objects.create(
+            address="primary@example.org", person=p, origin=user.username, primary=True
+        )
+        r = self.client.get(chun_url)
+        self.assertEqual(r.status_code, 200)
+        q = PyQuery(r.content)
+        self.assertEqual(
+            [o.get("value") for o in q("select[name=username] option")],
+            [
+                "",  # nothing preselected
+                "primary@example.org",  # primary first, then alphabetical
+                "othername@example.org",
+                "someone@example.com",
+            ],
+        )
+        for data in (
+            {"username": "", "password": VALID_PASSWORD},
+            {"password": VALID_PASSWORD},
+        ):
+            r = self.client.post(chun_url, data)
+            self.assertEqual(r.status_code, 200)
+            self.assertFormError(r.context["form"], "username", "This field is required.")
+            user.refresh_from_db()
+            self.assertEqual(user.username, "someone@example.com")
+
         # wrong password
         r = self.client.post(
             chun_url,
