@@ -22,7 +22,7 @@ urlpatterns += [
 # Views
 urlpatterns += [ 
     url(r'^$', views.liaison_list),
-    url(r'^(?P<state>(posted|pending|dead))/', views.liaison_list),
+    url(r'^(?P<state>(posted|pending|dead))/$', views.liaison_list),
     url(r'^(?P<object_id>\d+)/$', views.liaison_detail),
     url(r'^(?P<object_id>\d+)/addcomment/$', views.add_comment),
     url(r'^(?P<object_id>\d+)/edit/$', views.liaison_edit),

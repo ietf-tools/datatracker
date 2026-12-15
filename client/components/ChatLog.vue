@@ -23,6 +23,7 @@
 import { onMounted, reactive } from 'vue'
 import { DateTime } from 'luxon'
 import { emojify } from '@twuni/emojify'
+import escape from 'lodash-es/escape'
 import uniq from 'lodash-es/uniq'
 import {
   NTimeline,
@@ -85,7 +86,9 @@ onMounted(() => {
       let txt = emojify(logItem.text)
       if (txt.indexOf('@') >= 0) {
         for (const authorName of authorNames) {
-          txt = txt.replaceAll(`@${authorName}`, `<span class="user-mention">${authorName}</span>`)
+          // the text is HTML, so the name appears in it escaped
+          const escapedName = escape(authorName)
+          txt = txt.replaceAll(`@${escapedName}`, `<span class="user-mention">${escapedName}</span>`)
         }
       }
       txt = txt.replaceAll('href="/user_uploads/', 'href="https://zulip.ietf.org/user_uploads/')

@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import Http404
+from django.http import Http404, HttpResponseBadRequest
 from django.views.decorators.http import require_POST
 
 from ietf.group.models import Group, GroupFeatures
@@ -413,7 +413,7 @@ def new_request(request, acronym):
 
         form = SessionRequestForm(group, meeting, request.POST, notifications_optional=has_role(request.user, "Secretariat"))
         if form.is_valid():
-            return confirm(request, acronym)
+            return confirm(request, acronym=acronym)
 
     # the "previous" querystring causes the form to be returned
     # pre-populated with data from last meeeting's session request
@@ -449,19 +449,27 @@ def new_request(request, acronym):
     )
 
 
-@role_required(*AUTHORIZED_ROLES)
+@check_permissions
+@require_POST
 def confirm(request, acronym):
     '''
     This view displays details of the new session that has been requested for the user
     to confirm for submission.
     '''
-    # FIXME: this should be using form.is_valid/form.cleaned_data - invalid input will make it crash
     group = get_object_or_404(Group, acronym=acronym)
     if len(group.features.session_purposes) == 0:
         raise Http404(f'Cannot request sessions for group "{acronym}"')
     meeting = get_meeting(days=14)
+
+    # check if app is locked
+    if check_app_locked() and not has_role(request.user, 'Secretariat'):
+        messages.warning(request, "The Session Request Tool is closed")
+        return redirect('ietf.meeting.views_session_request.list_view')
+
     form = SessionRequestForm(group, meeting, request.POST, hidden=True, notifications_optional=has_role(request.user, "Secretariat"))
-    form.is_valid()
+    if not form.is_valid():
+        # new_request only passes on a valid form, and this page posts the same values back
+        return HttpResponseBadRequest("The session request is not valid")
 
     login = request.user.person
 
@@ -570,7 +578,7 @@ def confirm(request, acronym):
     )
 
 
-@role_required(*AUTHORIZED_ROLES)
+@check_permissions
 def view_request(request, acronym, num=None):
     '''
     This view displays the session request info

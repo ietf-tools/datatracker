@@ -400,6 +400,99 @@ class LiaisonManagementTests(TestCase):
         self.assertTrue(liaison.liaisonstatementevent_set.filter(type='approved'))
         self.assertTrue(liaison.liaisonstatementevent_set.filter(type='posted'))
 
+    def _liaison_post_data(self, from_groups, to_groups, **kwargs):
+        today = date_today(datetime.UTC)
+        data = dict(
+            from_groups=[str(g.pk) for g in from_groups],
+            from_contact="from@example.com",
+            to_groups=[str(g.pk) for g in to_groups],
+            to_contacts="to_contacts@example.com",
+            technical_contacts="technical_contact@example.com",
+            cc_contacts="cc@example.com",
+            purpose="info",
+            title="title",
+            submitted_date=today.strftime("%Y-%m-%d"),
+            body="body",
+            send="1",
+        )
+        data.update(kwargs)
+        return data
+
+    def test_add_outgoing_liaison_from_groups_are_validated(self):
+        """An outgoing statement can only be from a group the form offers the user"""
+        wg = RoleFactory(name_id='chair', person__user__username='marschairman', group__acronym='mars', group__type_id='wg').group
+        other_wg = GroupFactory(type_id='wg')
+        iab = Group.objects.get(acronym='iab')
+        sdo = GroupFactory(type_id='sdo')
+        url = urlreverse('ietf.liaisons.views.liaison_add', kwargs={'type': 'outgoing'})
+        self.client.login(username='marschairman', password='marschairman+password')
+        count_before = LiaisonStatement.objects.count()
+        mailbox_before = len(outbox)
+        for from_groups in ([iab], [other_wg], [wg, iab]):
+            r = self.client.post(url, self._liaison_post_data(from_groups, [sdo], approved="on"))
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.context['form'].errors.get('from_groups'))
+        self.assertEqual(LiaisonStatement.objects.count(), count_before)
+        self.assertEqual(len(outbox), mailbox_before)
+
+        r = self.client.post(url, self._liaison_post_data([wg], [sdo], approved="on"))
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(LiaisonStatement.objects.count(), count_before + 1)
+
+    def test_add_incoming_liaison_to_groups_are_validated(self):
+        """An incoming statement can only be to a group the form offers"""
+        sdo = RoleFactory(name_id='liaiman', person__user__username='ulm-liaiman', group__type_id='sdo').group
+        wg = GroupFactory(type_id='wg')
+        concluded_wg = GroupFactory(type_id='wg', state_id='conclude')
+        other_sdo = GroupFactory(type_id='sdo')
+        url = urlreverse('ietf.liaisons.views.liaison_add', kwargs={'type': 'incoming'})
+        self.client.login(username='ulm-liaiman', password='ulm-liaiman+password')
+        count_before = LiaisonStatement.objects.count()
+        for to_groups in ([concluded_wg], [other_sdo], [wg, other_sdo]):
+            r = self.client.post(url, self._liaison_post_data([sdo], to_groups))
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.context['form'].errors.get('to_groups'))
+        self.assertEqual(LiaisonStatement.objects.count(), count_before)
+
+        r = self.client.post(url, self._liaison_post_data([sdo], [wg]))
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(LiaisonStatement.objects.count(), count_before + 1)
+
+    def test_edit_liaison_groups_and_contact_are_validated(self):
+        area = RoleFactory(name_id='ad', person__user__username='areaad', group__type_id='area').group
+        wg = GroupFactory(type_id='wg', parent=area)
+        RoleFactory(name_id='ad', person=Person.objects.get(user__username='areaad'), group=wg)
+        iab = Group.objects.get(acronym='iab')
+        sdo = RoleFactory(name_id='liaiman', person__user__username='ulm-liaiman', group__type_id='sdo').group
+        concluded_wg = GroupFactory(type_id='wg', state_id='conclude')
+
+        # outgoing: the area director cannot change it to be from a group the form does not offer
+        outgoing = LiaisonStatementFactory(from_groups=[wg], to_groups=[sdo], state_id='pending')
+        LiaisonStatementEventFactory(statement=outgoing, type_id='submitted')
+        url = urlreverse('ietf.liaisons.views.liaison_edit', kwargs=dict(object_id=outgoing.pk))
+        self.client.login(username='areaad', password='areaad+password')
+        r = self.client.post(url, self._liaison_post_data([iab], [sdo]))
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.context['form'].errors.get('from_groups'))
+        self.assertSequenceEqual(LiaisonStatement.objects.get(pk=outgoing.pk).from_groups.all(), [wg])
+        r = self.client.post(url, self._liaison_post_data([wg], [sdo]))
+        self.assertEqual(r.status_code, 302)
+
+        # incoming: the SDO's liaison manager cannot address it to a group the
+        # form does not offer, or change the contact it is from
+        incoming = LiaisonStatementFactory(from_groups=[sdo], to_groups=[wg], state_id='pending', from_contact="original@example.com")
+        LiaisonStatementEventFactory(statement=incoming, type_id='submitted')
+        url = urlreverse('ietf.liaisons.views.liaison_edit', kwargs=dict(object_id=incoming.pk))
+        self.client.login(username='ulm-liaiman', password='ulm-liaiman+password')
+        r = self.client.post(url, self._liaison_post_data([sdo], [concluded_wg]))
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.context['form'].errors.get('to_groups'))
+        r = self.client.post(url, self._liaison_post_data([sdo], [wg], from_contact="changed@example.com"))
+        self.assertEqual(r.status_code, 302)
+        incoming = LiaisonStatement.objects.get(pk=incoming.pk)
+        self.assertEqual(incoming.from_contact, "original@example.com")
+        self.assertSequenceEqual(incoming.to_groups.all(), [wg])
+
     def test_edit_liaison(self):
         liaison = LiaisonStatementFactory(deadline=date_today(DEADLINE_TZINFO) + datetime.timedelta(days=1))
         LiaisonStatementEventFactory(statement=liaison,type_id='submitted', time=timezone.now()-datetime.timedelta(days=1))

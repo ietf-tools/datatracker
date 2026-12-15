@@ -4,8 +4,10 @@
 
 import datetime
 import io
+import json
 
 from pathlib import Path
+
 from pyquery import PyQuery
 
 from django.conf import settings
@@ -124,6 +126,24 @@ class EditCharterTests(TestCase):
                 self.assertIsNone(telechat_doc_event.telechat_date)
             else:
                 self.assertTrue("state changed" in charter.latest_event(type="changed_state").desc.lower())
+
+    def test_change_state_page_data(self):
+        """The data for the page's script is embedded as JSON, not as script source"""
+        group = GroupFactory(type_id='wg', name='A </b> group <i>name</i> & more')
+        charter = CharterFactory(group=group)
+        url = urlreverse('ietf.doc.views_charter.change_state', kwargs=dict(name=charter.name))
+        login_testing_unauthorized(self, "secretary", url)
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, '<i>name</i>')
+        q = PyQuery(r.content)
+        info_msg = json.loads(q('script#info-msg-data').text())
+        infrev_pk = State.objects.get(used=True, type="charter", slug="infrev").pk
+        self.assertIn(f'"{group.name}" ({group.acronym})', info_msg[str(infrev_pk)])
+        self.assertEqual(
+            json.loads(q('script#states-for-ballot-wo-extern-data').text()),
+            [State.objects.get(used=True, type="charter", slug="intrev").pk],
+        )
 
     def test_change_state(self):
 

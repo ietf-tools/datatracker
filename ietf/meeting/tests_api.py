@@ -6,6 +6,7 @@ from unittest.mock import PropertyMock, patch
 
 from django.test import override_settings
 from django.urls import reverse as urlreverse
+from django.utils import timezone
 
 from ietf.doc.models import Document
 from ietf.doc.utils import get_unicode_document_content
@@ -14,8 +15,14 @@ from ietf.meeting.factories import (
     MeetingFactory,
     RegistrationFactory,
     SessionFactory,
+    MeetechoSessionRecordingFactory,
 )
-from ietf.meeting.models import Attended, Registration, Session
+from ietf.meeting.models import (
+    Attended,
+    Registration,
+    Session,
+    MeetechoSessionRecording,
+)
 from ietf.person.factories import EmailFactory, PersonFactory, PersonUUIDFactory
 from ietf.person.models import Person
 from ietf.utils.test_utils import TestCase
@@ -203,6 +210,7 @@ SESSION_DATA_TOKENS = {
     for name in [
         "video_url",
         "recording_name",
+        "recording_urls",
         "bluesheet",
         "attendees",
         "chatlog",
@@ -333,6 +341,7 @@ class SessionDataApiTests(TestCase):
         payloads = {
             "video_url": {"url": "https://example.com/v"},
             "recording_name": {"name": "a-name"},
+            "recording_urls": {"audio_url": "", "video_url": ""},
             "bluesheet": {"bluesheet": []},
             "attendees": {"attendees": []},
             "chatlog": {"chatlog": []},
@@ -387,19 +396,147 @@ class SessionDataApiTests(TestCase):
         ]:
             with self.subTest(endpoint=name):
                 self.assertEqual(self.post(name, payload).status_code, 400)
+        # Cases that require a recording already exist
+        MeetechoSessionRecordingFactory(session=self.session)
+        for name, payload in [
+            ("recording_urls", {}),
+            ("recording_urls", {"audio_url": "not a url"}),
+        ]:
+            with self.subTest(endpoint=name, payload=payload):
+                self.assertEqual(self.post(name, payload).status_code, 400)
+
+    def backdate_recording(self):
+        """Move the session's recording modified time into the past
+
+        Uses update() so auto_now does not apply.
+        """
+        past = timezone.now() - datetime.timedelta(days=1)
+        MeetechoSessionRecording.objects.filter(session=self.session).update(
+            modified=past
+        )
+        return past
 
     # --- recording name ---
 
     def test_sets_recording_name(self):
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
+        before = timezone.now()
         self.post("recording_name", {"name": "the-recording"})
         self.session.refresh_from_db()
-        self.assertEqual(self.session.meetecho_recording_name, "the-recording")
+        self.assertEqual(
+            self.session.meetecho_recording.streaming_name, "the-recording"
+        )
+        self.assertGreaterEqual(self.session.meetecho_recording.modified, before)
+        # now update
+        past = self.backdate_recording()
+        self.post("recording_name", {"name": "the-new-recording"})
+        self.session.refresh_from_db()
+        self.assertEqual(
+            self.session.meetecho_recording.streaming_name, "the-new-recording"
+        )
+        self.assertGreater(self.session.meetecho_recording.modified, past)
 
     def test_rejects_recording_name_the_column_cannot_hold(self):
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
         r = self.post("recording_name", {"name": "x" * 65})
         self.assertEqual(r.status_code, 400)
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
+
+    # --- recording urls ---
+    
+    def test_sets_recording_urls(self):
+        # Need an existing recording for the session before the URL can be set
+        MeetechoSessionRecordingFactory(
+            session=self.session, audio_url="", video_url=""
+        )
+        audio_max_length = MeetechoSessionRecording.audio_url.field.max_length
+        video_max_length = MeetechoSessionRecording.video_url.field.max_length
+        prefix = "https://example.com/"
+        audio_url = f"{prefix}{"a" * (audio_max_length - len(prefix))}"
+        video_url = f"{prefix}{"v" * (video_max_length - len(prefix))}"
+        past = self.backdate_recording()
+        self.post("recording_urls", {"audio_url": audio_url, "video_url": video_url})
         self.session.refresh_from_db()
-        self.assertEqual(self.session.meetecho_recording_name, "")
+        self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
+        self.assertEqual(self.session.meetecho_recording.video_url, video_url)
+        self.assertGreater(self.session.meetecho_recording.modified, past)
+        # set only one
+        past = self.backdate_recording()
+        self.post("recording_urls", {"audio_url": audio_url, "video_url": ""})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
+        self.assertEqual(self.session.meetecho_recording.video_url, "")
+        self.assertGreater(self.session.meetecho_recording.modified, past)
+        # set only the other
+        past = self.backdate_recording()
+        self.post("recording_urls", {"audio_url": "", "video_url": video_url})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, "")
+        self.assertEqual(self.session.meetecho_recording.video_url, video_url)
+        self.assertGreater(self.session.meetecho_recording.modified, past)
+        # omitted parameters leave their URL unchanged
+        past = self.backdate_recording()
+        self.post("recording_urls", {"audio_url": audio_url})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
+        self.assertEqual(self.session.meetecho_recording.video_url, video_url)
+        self.assertGreater(self.session.meetecho_recording.modified, past)
+        past = self.backdate_recording()
+        self.post("recording_urls", {"video_url": "https://example.com/new-video"})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, audio_url)
+        self.assertEqual(
+            self.session.meetecho_recording.video_url, "https://example.com/new-video"
+        )
+        self.assertGreater(self.session.meetecho_recording.modified, past)
+        # blank clears only the URL it names
+        self.post("recording_urls", {"audio_url": ""})
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, "")
+        self.assertEqual(
+            self.session.meetecho_recording.video_url, "https://example.com/new-video"
+        )
+
+    def test_rejects_recording_urls_before_name(self):
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
+        r = self.post("recording_urls", {"audio_url": "", "video_url": ""})
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(
+            MeetechoSessionRecording.objects.filter(session=self.session).exists()
+        )
+
+    def test_rejects_recording_urls_if_too_long(self):
+        # Need an existing recording for the session before the URL can be set
+        MeetechoSessionRecordingFactory(
+            session=self.session, audio_url="", video_url=""
+        )
+        audio_max_length = MeetechoSessionRecording.audio_url.field.max_length
+        video_max_length = MeetechoSessionRecording.video_url.field.max_length
+        prefix = "https://example.com/"
+        audio_url = f"{prefix}{"a" * (1 + audio_max_length - len(prefix))}"
+        video_url = f"{prefix}{"v" * (1 + video_max_length - len(prefix))}"
+        r = self.post(
+            "recording_urls", {"audio_url": audio_url, "video_url": ""}
+        )
+        self.assertEqual(r.status_code, 400)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, "")
+        self.assertEqual(self.session.meetecho_recording.video_url, "")
+        r = self.post(
+            "recording_urls", {"audio_url": "", "video_url": video_url}
+        )
+        self.assertEqual(r.status_code, 400)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.meetecho_recording.audio_url, "")
+        self.assertEqual(self.session.meetecho_recording.video_url, "")
 
     # --- video url ---
 

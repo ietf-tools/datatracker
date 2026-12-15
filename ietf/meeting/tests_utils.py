@@ -9,6 +9,7 @@ import jsonschema
 from json import JSONDecodeError
 from unittest.mock import patch, Mock
 
+from django.contrib.auth.models import AnonymousUser
 from django.http import HttpResponse, JsonResponse
 from django.test import override_settings
 from ietf.meeting.factories import MeetingFactory, RegistrationFactory, RegistrationTicketFactory, SessionPresentationFactory, SessionFactory
@@ -17,6 +18,7 @@ from ietf.doc.storage_utils import store_bytes, retrieve_bytes, remove_from_stor
 from ietf.meeting.models import Registration, Session
 from ietf.meeting.tests_views import make_group_sessions
 from ietf.meeting.utils import (
+    can_add_material_to_session,
     process_single_registration,
     get_registration_data, 
     sync_registration_data, 
@@ -31,7 +33,9 @@ from ietf.meeting.utils import (
 )
 from ietf.nomcom.models import Volunteer
 from ietf.nomcom.factories import NomComFactory, nomcom_kwargs_for_year
+from ietf.group.factories import RoleFactory
 from ietf.person.factories import PersonFactory
+from ietf.person.models import Person
 from ietf.utils.test_utils import TestCase
 from ietf.meeting.test_data import make_meeting_test_data
 from ietf.doc.factories import NewRevisionDocEventFactory, DocEventFactory, DocumentFactory
@@ -368,6 +372,38 @@ class ApplyToChoicesTests(TestCase):
         self.assertNotIn('Session', material_session_label(cancelled))
         alone, = make_group_sessions(['sched'])
         self.assertRegex(material_session_label(alone), r'^[A-Z][a-z]{2} \d\d:\d\d$', 'a lone scheduled session is named by its time alone')
+
+
+class CanAddMaterialToSessionTests(TestCase):
+    def test_can_add_material_to_session(self):
+        chair_role = RoleFactory(name_id="chair", group__type_id="wg")
+        chair = chair_role.person.user
+        session = SessionFactory(group=chair_role.group, meeting__type_id="ietf")
+        own_slides = DocumentFactory(type_id="slides", group=session.group)
+        other_session = SessionFactory(meeting=session.meeting, group__type_id="wg")
+        other_slides = SessionPresentationFactory(
+            session=other_session, document__type_id="slides", document__group=other_session.group
+        ).document
+        other_chair = RoleFactory(name_id="chair", group=other_session.group).person.user
+        plain = PersonFactory().user
+        secretary = Person.objects.get(user__username="secretary").user
+
+        # a document of the session's own group
+        self.assertTrue(can_add_material_to_session(chair, own_slides, session))
+        self.assertTrue(can_add_material_to_session(secretary, own_slides, session))
+        # only for those who manage the session's materials
+        self.assertFalse(can_add_material_to_session(plain, own_slides, session))
+        self.assertFalse(can_add_material_to_session(other_chair, own_slides, session))
+        self.assertFalse(can_add_material_to_session(AnonymousUser(), own_slides, session))
+
+        # a document of another group
+        self.assertFalse(can_add_material_to_session(chair, other_slides, session))
+        self.assertTrue(can_add_material_to_session(secretary, other_slides, session))
+        # other_chair manages a session that presents it, but not this session
+        self.assertFalse(can_add_material_to_session(other_chair, other_slides, session))
+        # once the user also manages a session that presents it
+        RoleFactory(name_id="chair", group=other_session.group, person=chair_role.person)
+        self.assertTrue(can_add_material_to_session(chair, other_slides, session))
 
 
 class GroupWideMaterialNameTests(TestCase):

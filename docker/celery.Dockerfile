@@ -17,14 +17,6 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
     # Syntax: ./docker-setup-debian.sh [install zsh flag] [username] [user UID] [user GID] [upgrade packages flag] [install Oh My Zsh! flag] [Add non-free packages]
     && bash /tmp/library-scripts/docker-setup-debian.sh "true" "${USERNAME}" "${USER_UID}" "${USER_GID}" "false" "true" "true"
 
-# Setup default python tools in a venv via pipx to avoid conflicts
-ENV PIPX_HOME=/usr/local/py-utils \
-    PIPX_BIN_DIR=/usr/local/py-utils/bin
-ENV PATH=${PATH}:${PIPX_BIN_DIR}
-COPY docker/scripts/app-setup-python.sh /tmp/library-scripts/docker-setup-python.sh
-RUN sed -i 's/\r$//' /tmp/library-scripts/docker-setup-python.sh && chmod +x /tmp/library-scripts/docker-setup-python.sh
-RUN bash /tmp/library-scripts/docker-setup-python.sh "none" "/usr/local" "${PIPX_HOME}" "${USERNAME}"
-
 # Remove library scripts for final image
 RUN rm -rf /tmp/library-scripts
 

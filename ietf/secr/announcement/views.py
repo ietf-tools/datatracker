@@ -3,6 +3,7 @@
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponseBadRequest
 from django.shortcuts import render, redirect
 
 from ietf.group.models import Role
@@ -92,7 +93,10 @@ def confirm(request):
 
     if request.method == "POST":
         form = AnnounceForm(request.POST, user=request.user)
-        if request.method == "POST":
+        if not form.is_valid():
+            # the first page only passes on a valid form, and this page posts the same values back
+            return HttpResponseBadRequest("The announcement is not valid")
+        else:
             message = form.save(user=request.user, commit=True)
             extra = {"Reply-To": message.get("reply_to")}
             send_mail_text(

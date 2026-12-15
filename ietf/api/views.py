@@ -41,7 +41,6 @@ from ietf.meeting.models import Meeting
 from ietf.meeting.utils import import_registration_json_validator, process_single_registration
 from ietf.nomcom.utils import ingest_feedback_email as nomcom_ingest_feedback_email
 from ietf.person.models import Email
-from ietf.sync.iana import ingest_review_email as iana_ingest_review_email
 from ietf.utils import log
 from ietf.utils.mail import send_smtp
 from ietf.utils.models import DumpInfo
@@ -818,11 +817,7 @@ def ingest_email_handler(request, test_mode=False):
     dest = payload["dest"]
     valid_dest = False
     try:
-        if dest == "iana-review":
-            valid_dest = True
-            if not test_mode:
-                iana_ingest_review_email(message)
-        elif dest == "ipr-response":
+        if dest == "ipr-response":
             valid_dest = True
             if not test_mode:
                 ipr_ingest_response_email(message)
