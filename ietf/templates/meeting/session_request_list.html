@@ -10,7 +10,7 @@
     <div class="d-flex mb-3">
       <a href="https://www.ietf.org/chairs/session-request-tool-instructions/" class="btn btn-primary me-3" target="_blank">Instructions</a>
 
-      <a href="{% url 'ietf.meeting.views.meeting_requests' %}" class="btn btn-primary me-3">View list of timeslot requests</a>
+      <a href="{% url 'ietf.meeting.views.meeting_requests' num=meeting.number %}" class="btn btn-primary me-3">View list of timeslot requests</a>
       {% if user|has_role:"Secretariat" %}
         {% if is_locked %}
           <a href="{% url 'ietf.meeting.views_session_request.status' %}" class="btn btn-danger ms-auto">Unlock Tool</a>

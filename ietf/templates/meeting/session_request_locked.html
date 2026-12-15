@@ -6,7 +6,7 @@
 {% block content %}
     <h1 class="">Session Request - IETF {{ meeting.number }}</h1>
 
-    <a href="{% url 'ietf.meeting.views.meeting_requests' %}" class="btn btn-primary">View list of timeslot requests</a>
+    <a href="{% url 'ietf.meeting.views.meeting_requests' num=meeting.number %}" class="btn btn-primary">View list of timeslot requests</a>
 
     <hr>
 
