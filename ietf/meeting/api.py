@@ -6,7 +6,6 @@ from django.db.models import IntegerField
 from django.db.models.functions import Cast
 from django.http import Http404
 from django.template.loader import render_to_string
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
