@@ -256,7 +256,7 @@ class AgendaApiTests(TestCase):
         meeting = MeetingFactory(type_id='ietf')
         unnamed = SessionFactory(meeting=meeting)
         named = MeetechoSessionRecordingFactory(
-            session__meeting=meeting, name='IETF123-NAMED-20250101-0900'
+            session__meeting=meeting, streaming_name='IETF123-NAMED-20250101-0900'
         ).session
         processed = preprocess_assignments_for_agenda(meeting.schedule.assignments.all(), meeting)
         AgendaKeywordTagger(assignments=processed).apply()
@@ -519,7 +519,9 @@ class MeetingTests(BaseMeetingTestCase):
         self.assertNotContains(r, "Meetecho session recording")
         self.assertEqual(len(q('a[title="Session recording"]')), 0)
 
-        MeetechoSessionRecordingFactory(session=session, name='my_test_session_name')
+        MeetechoSessionRecordingFactory(
+            session=session, streaming_name="my_test_session_name"
+        )
         session.refresh_from_db()
         r = self.client.get(url)
         q = PyQuery(r.content)

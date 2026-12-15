@@ -199,7 +199,7 @@ class SessionDataViewSet(viewsets.GenericViewSet):
         data = self.validated(request)
         MeetechoSessionRecording.objects.update_or_create(
             session=session,
-            defaults={"name": data["name"]},
+            defaults={"streaming_name": data["name"]},
         )
         return self.applied(session)
 

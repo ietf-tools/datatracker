@@ -12,7 +12,7 @@ def forward(apps, schema_editor):
     MeetechoSessionRecording.objects.bulk_create(
         [
             MeetechoSessionRecording(
-                session=session, name=session.meetecho_recording_name
+                session=session, streaming_name=session.meetecho_recording_name
             )
             for session in sessions_with_recording_names
         ]
@@ -36,7 +36,7 @@ def reverse(apps, schema_editor):
         )
     sessions = []
     for msr in MeetechoSessionRecording.objects.select_related("session"):
-        msr.session.meetecho_recording_name = msr.name
+        msr.session.meetecho_recording_name = msr.streaming_name
         sessions.append(msr.session)
     Session.objects.bulk_update(sessions, ["meetecho_recording_name"])
 
@@ -58,9 +58,9 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
-                    "name",
+                    "streaming_name",
                     models.CharField(
-                        help_text="Name of the recording",
+                        help_text="Name of the recording stream",
                         max_length=64,
                     ),
                 ),

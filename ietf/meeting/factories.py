@@ -385,6 +385,6 @@ class MeetechoSessionRecordingFactory(factory.django.DjangoModelFactory):
         skip_postgeneration_save = True
     
     session = factory.SubFactory(SessionFactory)
-    name = factory.Faker("slug")
+    streaming_name = factory.Faker("slug")
     audio_url = factory.Faker("uri")
     video_url = factory.Faker("uri")

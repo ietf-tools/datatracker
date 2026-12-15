@@ -503,7 +503,7 @@ class MeetechoSessionRecordingResource(ModelResource):
         ordering = ['id', ]
         filtering = { 
             "id": ALL,
-            "name": ALL,
+            "streaming_name": ALL,
             "audio_url": ALL,
             "video_url": ALL,
             "session": ALL_WITH_RELATIONS,

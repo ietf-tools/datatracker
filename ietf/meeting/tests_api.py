@@ -425,13 +425,17 @@ class SessionDataApiTests(TestCase):
         before = timezone.now()
         self.post("recording_name", {"name": "the-recording"})
         self.session.refresh_from_db()
-        self.assertEqual(self.session.meetecho_recording.name, "the-recording")
+        self.assertEqual(
+            self.session.meetecho_recording.streaming_name, "the-recording"
+        )
         self.assertGreaterEqual(self.session.meetecho_recording.modified, before)
         # now update
         past = self.backdate_recording()
         self.post("recording_name", {"name": "the-new-recording"})
         self.session.refresh_from_db()
-        self.assertEqual(self.session.meetecho_recording.name, "the-new-recording")
+        self.assertEqual(
+            self.session.meetecho_recording.streaming_name, "the-new-recording"
+        )
         self.assertGreater(self.session.meetecho_recording.modified, past)
 
     def test_rejects_recording_name_the_column_cannot_hold(self):

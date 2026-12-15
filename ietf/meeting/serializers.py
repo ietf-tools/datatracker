@@ -42,7 +42,7 @@ class SessionVideoUrlSerializer(serializers.Serializer):
 class SessionRecordingNameSerializer(serializers.Serializer):
     """The name the recording is served under by the player"""
 
-    # max_length matches MeetechoSessionRecording.name
+    # max_length matches MeetechoSessionRecording.streaming_name
     name = serializers.CharField(max_length=64)
 
 

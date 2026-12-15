@@ -324,7 +324,9 @@ class SessionTests(TestCase):
                 )
                 self.assertIsNone(session.session_recording_url())
 
-                MeetechoSessionRecordingFactory(session=session, name="actualname")
+                MeetechoSessionRecordingFactory(
+                    session=session, streaming_name="actualname"
+                )
                 session.refresh_from_db()
                 self.assertEqual(
                     session.session_recording_url(),

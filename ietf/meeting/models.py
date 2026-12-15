@@ -1486,7 +1486,7 @@ class Session(models.Model):
             recording = self.meetecho_recording
         except ObjectDoesNotExist:
             return None
-        return url_formatter.format(session_label=recording.name)
+        return url_formatter.format(session_label=recording.streaming_name)
 
 
 class SchedulingEvent(models.Model):
@@ -1590,13 +1590,15 @@ class MeetechoSessionRecording(models.Model):
     be available before the audio / video recording URLs, which may not exist for all
     recordings.
     
-    The modified field needs to be manually updated when changes are made other than
-    via .save()
+    The modified field needs to be manually updated when changes are made via .update()
+    or .bulk_update() on a queryset
     """
     session = models.OneToOneField(
         "Session", related_name="meetecho_recording", on_delete=models.CASCADE
     )
-    name = models.CharField(max_length=64, help_text="Name of the recording")
+    streaming_name = models.CharField(
+        max_length=64, help_text="Name of the recording stream"
+    )
     audio_url = models.URLField(blank=True, help_text="Audio recording URL, if any")
     video_url = models.URLField(blank=True, help_text="Video recording URL, if any")
     modified = models.DateTimeField(auto_now=True)
