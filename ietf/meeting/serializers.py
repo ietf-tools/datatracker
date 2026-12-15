@@ -42,8 +42,28 @@ class SessionVideoUrlSerializer(serializers.Serializer):
 class SessionRecordingNameSerializer(serializers.Serializer):
     """The name the recording is served under by the player"""
 
-    # max_length matches Session.meetecho_recording_name
+    # max_length matches MeetechoSessionRecording.streaming_name
     name = serializers.CharField(max_length=64)
+
+
+class SessionRecordingUrlsSerializer(serializers.Serializer):
+    """The URLs associated with the session recording
+
+    An omitted field is left unchanged. A blank value clears the stored URL.
+    """
+
+    # it'd be nice if this were a ModelSerializer, but since it's not, set the
+    # max_length manually to match the MeetechoSessionRecording fields (which use
+    # the URLField default of 200)
+    audio_url = serializers.URLField(max_length=200, allow_blank=True, required=False)
+    video_url = serializers.URLField(max_length=200, allow_blank=True, required=False)
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError(
+                "At least one of audio_url or video_url is required"
+            )
+        return attrs
 
 
 class BluesheetEntrySerializer(serializers.Serializer):

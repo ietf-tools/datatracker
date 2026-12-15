@@ -1873,6 +1873,7 @@ def generate_proceedings_content(meeting, force_refresh=False):
         .filter(Q(timeslotassignments__schedule__in=[schedule, schedule.base if schedule else None])
                 | Q(current_status='notmeet'))
         .select_related()
+        .prefetch_related("meetecho_recording")
         .order_by('-current_status')
     )
 

@@ -271,7 +271,9 @@ def materials(request, num=None):
     sessions  = add_event_info_to_session_qs(Session.objects.filter(
         meeting__number=meeting.number,
         timeslotassignments__schedule__in=[schedule, schedule.base if schedule else None]
-    ).distinct().select_related('meeting__schedule', 'group__state', 'group__parent').with_active_materials(
+    ).distinct().select_related(
+        'meeting__schedule', 'group__state', 'group__parent', 'meetecho_recording'
+    ).with_active_materials(
     ).with_has_attendance().prefetch_related('presentations')).order_by('group__acronym')
 
     plenaries = sessions.filter(name__icontains='plenary')
@@ -4897,7 +4899,7 @@ def upcoming(request):
             meeting__type_id='interim', 
             timeslotassignments__schedule=F('meeting__schedule'),
             timeslotassignments__timeslot__time__gte=today
-        )
+        ).select_related("meetecho_recording")
     ).filter(current_status__in=('sched','canceled'))
 
     # Set up for agenda filtering - only one filter_category here
