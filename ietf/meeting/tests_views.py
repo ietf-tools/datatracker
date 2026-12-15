@@ -3595,13 +3595,46 @@ class EditTimeslotsTests(TestCase):
 
 class ReorderSlidesTests(TestCase):
 
+    def test_add_slides_of_another_group_to_session(self):
+        chair_role = RoleFactory(name_id='chair')
+        chair = chair_role.person
+        session = SessionFactory(group=chair_role.group, meeting__date=date_today(), meeting__type_id='ietf')
+        url = urlreverse('ietf.meeting.views.ajax_add_slides_to_session', kwargs={'session_id': session.pk, 'num': session.meeting.number})
+        other_session = SessionFactory(meeting=session.meeting)
+        other_slides = SessionPresentationFactory(
+            session=other_session, document__type_id='slides', document__group=other_session.group, order=1
+        ).document
+        other_agenda = SessionPresentationFactory(
+            session=other_session, document__type_id='agenda', document__group=other_session.group
+        ).document
+        self.client.login(username=chair.user.username, password=chair.user.username + '+password')
+
+        # slides of a group the user has no role in
+        r = self.client.post(url, {'order': 1, 'name': other_slides.name})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(session.presentations.count(), 0)
+
+        # a document that is not slides
+        r = self.client.post(url, {'order': 1, 'name': other_agenda.name})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['success'], False)
+        self.assertIn('name is not valid', r.json()['error'])
+        self.assertEqual(session.presentations.count(), 0)
+
+        # slides of another group that the user also manages
+        RoleFactory(name_id='chair', group=other_session.group, person=chair)
+        r = self.client.post(url, {'order': 1, 'name': other_slides.name})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['success'], True)
+        self.assertEqual(list(session.presentations.values_list('document__name', flat=True)), [other_slides.name])
+
     @override_settings(MEETECHO_API_CONFIG="fake settings")  # enough to trigger API calls
     @patch("ietf.meeting.views.SlidesManager")
     def test_add_slides_to_session(self, mock_slides_manager_cls):
         for type_id in ('ietf','interim'):
             chair_role = RoleFactory(name_id='chair')
             session = SessionFactory(group=chair_role.group, meeting__date=date_today() - datetime.timedelta(days=90), meeting__type_id=type_id)
-            slides = DocumentFactory(type_id='slides')
+            slides = DocumentFactory(type_id='slides', group=session.group)
             url = urlreverse('ietf.meeting.views.ajax_add_slides_to_session', kwargs={'session_id':session.pk, 'num':session.meeting.number})
 
             # Not a valid user
@@ -3692,7 +3725,7 @@ class ReorderSlidesTests(TestCase):
 
             url = urlreverse('ietf.meeting.views.ajax_add_slides_to_session', kwargs={'session_id':session2.pk, 'num':session2.meeting.number})
 
-            more_slides = DocumentFactory.create_batch(3, type_id='slides')
+            more_slides = DocumentFactory.create_batch(3, type_id='slides', group=session2.group)
 
             # Insert at beginning
             r = self.client.post(url, {'order':1, 'name':more_slides[0].name})
@@ -6762,6 +6795,33 @@ class InterimTests(TestCase):
         self.assertIn(comments, get_payload_text(outbox[-1]))
         self.assertTrue(mock.called, 'Should cancel sessions if request handled')
         self.assertCountEqual(mock.call_args[0][1], meeting.session_set.all())
+
+    def test_interim_views_refuse_other_meetings(self):
+        """The interim request views only act on interim meetings"""
+        session = SessionFactory(meeting__type_id='ietf', group__type_id='wg')
+        meeting = session.meeting
+        RoleFactory(name_id='chair', group=session.group, person__user__username='ietfsessionchair')
+        for username in ('ietfsessionchair', 'secretary'):
+            self.client.login(username=username, password=f'{username}+password')
+            urls = [
+                urlreverse('ietf.meeting.views.interim_request_session_cancel', kwargs={'sessionid': session.pk}),
+            ] + [
+                urlreverse(f'ietf.meeting.views.{view}', kwargs={'number': meeting.number})
+                for view in (
+                    'interim_request_cancel',
+                    'interim_request_details',
+                    'interim_request_edit',
+                    'interim_send_announcement',
+                    'interim_skip_announcement',
+                )
+            ]
+            for url in urls:
+                with self.subTest(username=username, url=url):
+                    # the announcement views are for the Secretariat only
+                    expected = 403 if username != 'secretary' and 'announce' in url else 404
+                    self.assertEqual(self.client.get(url).status_code, expected)
+                    self.assertEqual(self.client.post(url, {'comments': 'x'}).status_code, expected)
+        self.assertEqual(Session.objects.with_current_status().get(pk=session.pk).current_status, 'sched')
 
     @patch('ietf.meeting.views.sessions_post_cancel')
     def test_interim_request_session_cancel(self, mock):
@@ -11177,6 +11237,18 @@ class ProceedingsTests(BaseMeetingTestCase):
         url = urlreverse('ietf.meeting.views.proceedings_acknowledgements',kwargs={'num':meeting.number})
         response = self.client.get(url)
         self.assertContains(response, 'test acknowledgements')
+
+    def test_proceedings_acknowledgements_links(self):
+        """Links in the rendered text keep only web and mail targets"""
+        meeting = MeetingFactory(type_id='ietf', date=datetime.date(2016,11,13), number="97")
+        meeting.acknowledgements = "See `one <other:thing>`_ and `two <https://example.com/>`_ and *three*."
+        meeting.save()
+        url = urlreverse('ietf.meeting.views.proceedings_acknowledgements',kwargs={'num':meeting.number})
+        response = self.client.get(url)
+        self.assertNotContains(response, 'other:thing')
+        self.assertContains(response, '<a>one</a>')
+        self.assertContains(response, '<a href="https://example.com/">two</a>')
+        self.assertContains(response, '<em>three</em>')
 
     def test_proceedings_acknowledgements_link(self):
         """Link to proceedings_acknowledgements view should not appear for 'new' meetings

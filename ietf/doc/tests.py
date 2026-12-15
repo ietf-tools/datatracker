@@ -3576,7 +3576,7 @@ class DocumentMeetingTests(TestCase):
         self.assertFalse(mock_slides_manager_cls.called)
 
         # adding slides should set order / call Meetecho API
-        slides = DocumentFactory(type_id="slides")
+        slides = DocumentFactory(type_id="slides", group=self.group)
         url = urlreverse("ietf.doc.views_doc.add_sessionpresentation", kwargs=dict(name=slides.name))
         response = self.client.post(url, {"session": self.future.pk, "version": "current"})
         self.assertEqual(response.status_code,302)
@@ -3587,6 +3587,29 @@ class DocumentMeetingTests(TestCase):
             mock_slides_manager_cls.return_value.add.call_args,
             mock.call(self.future, slides, order=1),
         )
+
+    def test_add_materials_of_another_group_to_session(self):
+        other_future = SessionFactory(meeting=self.future.meeting, group=self.other_group)
+        for type_id in ("slides", "agenda", "minutes", "recording", "bluesheets"):
+            with self.subTest(type_id=type_id):
+                doc = SessionPresentationFactory(
+                    session=other_future, document__type_id=type_id, document__group=self.other_group
+                ).document
+                url = urlreverse("ietf.doc.views_doc.add_sessionpresentation", kwargs=dict(name=doc.name))
+                self.client.login(username=self.group_chair.user.username, password="%s+password" % self.group_chair.user.username)
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(PyQuery(response.content)(f'option[value="{self.future.pk}"]')), 0)
+                response = self.client.post(url, {"session": self.future.pk, "version": "current"})
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(PyQuery(response.content)(".form-select.is-invalid"))
+                self.assertFalse(doc.presentations.filter(session=self.future).exists())
+
+                # the Secretariat can still add it
+                self.client.login(username="secretary", password="secretary+password")
+                response = self.client.post(url, {"session": self.future.pk, "version": "current"})
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(doc.presentations.filter(session=self.future).exists())
 
     def test_get_related_meeting(self):
         """Should be able to retrieve related meeting"""
@@ -3789,6 +3812,64 @@ class MaterialsTests(TestCase):
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
 
+    def _write_session_json_doc(self, type_id, data):
+        doc = DocumentFactory(type_id=type_id, name=f"{type_id}-72-mars-197001010000")
+        session = SessionPresentationFactory(document=doc).session
+        doc.uploaded_filename = f"{doc.name}-{doc.rev}.json"
+        doc.save()
+        path = Path(session.meeting.get_materials_path()) / type_id
+        path.mkdir(parents=True)
+        (path / doc.uploaded_filename).write_text(json.dumps(data))
+        return doc
+
+    def test_chatlog_content(self):
+        doc = self._write_session_json_doc(
+            "chatlog",
+            [
+                {
+                    "author": "A <i>Person</i>",
+                    "text": '<p onclick="x()">Some <em>text</em><iframe></iframe></p>',
+                    "time": "1970-01-01T00:00:00Z",
+                },
+            ],
+        )
+        r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=doc.name)))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "<iframe>")
+        self.assertNotContains(r, "<i>Person</i>")
+        q = PyQuery(r.content)
+        data = json.loads(q("script#chat-data").text())
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["author"], "A <i>Person</i>")
+        self.assertEqual(data[0]["text"], "<p>Some <em>text</em></p>")
+
+    def test_polls_content(self):
+        polls = [
+            {
+                "text": "Is <i>this</i> clear?",
+                "start_time": "1970-01-01T00:00:00Z",
+                "end_time": "1970-01-01T00:01:00Z",
+                "raise_hand": 3,
+                "do_not_raise_hand": 1,
+            },
+        ]
+        doc = self._write_session_json_doc("polls", polls)
+        r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=doc.name)))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "<i>this</i>")
+        q = PyQuery(r.content)
+        self.assertEqual(json.loads(q("script#polls-data").text()), polls)
+
+    def test_chatlog_and_polls_unreadable_content(self):
+        for type_id in ("chatlog", "polls"):
+            doc = DocumentFactory(type_id=type_id, name=f"{type_id}-72-mars-197001010000")
+            SessionPresentationFactory(document=doc)
+            r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=doc.name)))
+            self.assertEqual(r.status_code, 200)
+            q = PyQuery(r.content)
+            element_id = "chat-data" if type_id == "chatlog" else "polls-data"
+            self.assertEqual(json.loads(q(f"script#{element_id}").text()), [])
+
 
 class Idnits2SupportTests(TestCase):
     settings_temp_path_overrides = TestCase.settings_temp_path_overrides + ['DERIVED_DIR']
@@ -3866,6 +3947,48 @@ class Idnits2SupportTests(TestCase):
         self.assertContains(r,'Proposed')
 
 
+class HtmlBodyTests(TestCase):
+    STORED_HTML = (
+        '<!DOCTYPE html><html><head><title>t</title><script>var a;</script></head>'
+        '<body class="xml2rfc"><script>var b;</script>'
+        '<nav id="toc"><a href="#" onclick="scroll(0,0)" class="toplink">top</a></nav>'
+        '<p id="p1">See <a href="https://example.com/" class="eref">a site</a>, '
+        '<a href="other:thing" class="eref">another</a> and '
+        '<a href="#section-1" class="internal xref">Section 1</a>.</p>'
+        '<address><a href="tel:+1-555-0100" class="tel">+1-555-0100</a>'
+        '<a href="mailto:author@example.com" class="email">author@example.com</a></address>'
+        '<svg><a xlink:href="other:thing"><text>label</text></a>'
+        '<image xlink:href="data:image/png;base64,AAAA"></image></svg>'
+        '</body></html>'
+    )
+
+    def assert_cleaned(self, html):
+        q = PyQuery(html)
+        self.assertEqual(len(q("script")), 0)
+        self.assertEqual(len(q("[onclick]")), 0)
+        self.assertEqual(
+            [a.get("href") for a in q("a") if a.get("href") is not None],
+            ["#", "https://example.com/", "#section-1", "tel:+1-555-0100", "mailto:author@example.com"],
+        )
+        self.assertNotIn("other:thing", html)
+        self.assertEqual(q('a.eref:not([href])').text(), "another")
+        self.assertEqual(q("svg a").text(), "label")
+        self.assertIn("data:image/png;base64,AAAA", html)
+
+    def test_html_body(self):
+        draft = WgDraftFactory()
+        self.assertIsNone(draft.html_body())
+        path = Path(settings.INTERNET_ALL_DRAFTS_ARCHIVE_DIR) / f"{draft.name}-{draft.rev}.html"
+        path.write_text(self.STORED_HTML)
+        html = draft.html_body(classes="rfchtml")
+        self.assertTrue(html.startswith('<div class="rfchtml">'))
+        self.assert_cleaned(html)
+
+        rfc = WgRfcFactory()
+        (Path(settings.RFC_PATH) / f"{rfc.name}.html").write_text(self.STORED_HTML)
+        self.assert_cleaned(rfc.html_body())
+
+
 class RawIdTests(TestCase):
 
     def __init__(self, *args, **kwargs):
@@ -3898,6 +4021,9 @@ class RawIdTests(TestCase):
         self.should_succeed(dict(name=draft.name))
         for ext in ('txt', 'html', 'xml'):
             self.should_succeed(dict(name=draft.name, ext=ext))
+            # a stored HTML file is sent sandboxed
+            r = self.client.get(urlreverse(self.view, kwargs=dict(name=draft.name, ext=ext)), skip_verify=True)
+            self.assertEqual(r.get("Content-Security-Policy"), "sandbox" if ext == "html" else None)
             self.should_succeed(dict(name=draft.name, rev='01', ext=ext))
         self.should_404(dict(name=draft.name, ext='pdf'))
 

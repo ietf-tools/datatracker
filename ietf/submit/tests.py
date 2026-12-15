@@ -1350,6 +1350,86 @@ class SubmitTests(BaseSubmitTestCase):
     def test_submit_update_individual_with_extresources(self):
         self.submit_existing_with_extresources(group_type=None, stream_type='ietf')
 
+    def submit_new_individual_with_replaces_and_confirm(self, confirmer_logged_in):
+        """Submit without logging in, naming a draft of the same author as replaced, then confirm"""
+        name = "draft-authorname-testing-tests"
+        rev = "00"
+        author = PersonFactory()
+        replaced_draft = IndividualDraftFactory(authors=[author])
+        status_url, author = self.do_submission(name, rev, None, author=author)
+
+        mailbox_before = len(outbox)
+        r = self.supply_extra_metadata(
+            name,
+            status_url,
+            author.name,
+            author.email().address.lower(),
+            replaces=[str(replaced_draft.pk)],
+        )
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Submission.objects.get(name=name, rev=rev).replaces, replaced_draft.name)
+        self.assertEqual(len(outbox), mailbox_before + 1)
+        confirmation_url = self.extract_confirmation_url(outbox[-1])
+
+        if confirmer_logged_in:
+            username = author.user.username
+            self.client.login(username=username, password=username + "+password")
+        r = self.client.post(confirmation_url, {"action": "confirm"})
+        self.assertEqual(r.status_code, 302)
+        draft = Document.objects.get(name=name)
+        self.assertEqual(draft.rev, rev)
+        return draft, replaced_draft
+
+    def test_submit_new_individual_with_replaces_confirmed_without_login(self):
+        draft, replaced_draft = self.submit_new_individual_with_replaces_and_confirm(False)
+        self.assertEqual(list(draft.related_that_doc("replaces")), [])
+        self.assertEqual(list(draft.related_that_doc("possibly-replaces")), [])
+        self.assertEqual(Document.objects.get(pk=replaced_draft.pk).get_state_slug(), "active")
+
+    def test_submit_new_individual_with_replaces_confirmed_by_author(self):
+        draft, replaced_draft = self.submit_new_individual_with_replaces_and_confirm(True)
+        self.assertEqual(list(draft.related_that_doc("replaces")), [replaced_draft])
+        self.assertEqual(list(draft.related_that_doc("possibly-replaces")), [])
+        self.assertEqual(Document.objects.get(pk=replaced_draft.pk).get_state_slug(), "repl")
+
+    def submit_new_individual_with_replaces_logged_in(self, submitter_is_author_of_replaced):
+        name = "draft-authorname-testing-tests"
+        rev = "00"
+        author = PersonFactory()
+        username = author.user.username
+        self.client.login(username=username, password=username + "+password")
+        status_url, author = self.do_submission(name, rev, None, author=author)
+
+        other_author = PersonFactory()
+        replaced_draft = IndividualDraftFactory(
+            authors=[author if submitter_is_author_of_replaced else other_author]
+        )
+        # The submitter address is whatever the submitter types. It does not
+        # decide whether the replacement is approved.
+        r = self.supply_extra_metadata(
+            name,
+            status_url,
+            other_author.name,
+            other_author.email().address.lower(),
+            replaces=[str(replaced_draft.pk)],
+        )
+        self.assertEqual(r.status_code, 302)
+        draft = Document.objects.get(name=name)
+        self.assertEqual(draft.rev, rev)
+        return draft, replaced_draft
+
+    def test_submit_new_individual_replacing_own_draft(self):
+        draft, replaced_draft = self.submit_new_individual_with_replaces_logged_in(True)
+        self.assertEqual(list(draft.related_that_doc("replaces")), [replaced_draft])
+        self.assertEqual(list(draft.related_that_doc("possibly-replaces")), [])
+        self.assertEqual(Document.objects.get(pk=replaced_draft.pk).get_state_slug(), "repl")
+
+    def test_submit_new_individual_replacing_draft_of_another_author(self):
+        draft, replaced_draft = self.submit_new_individual_with_replaces_logged_in(False)
+        self.assertEqual(list(draft.related_that_doc("replaces")), [])
+        self.assertEqual(list(draft.related_that_doc("possibly-replaces")), [replaced_draft])
+        self.assertEqual(Document.objects.get(pk=replaced_draft.pk).get_state_slug(), "active")
+
     def submit_new_individual_replacing_wg(self, logged_in=False, group_state_id='active', notify_ad=False):
         """Chair of an active WG should be notified if individual draft is proposed to replace a WG draft"""
         TestBlobstoreManager().emptyTestBlobstores()
@@ -3380,6 +3460,56 @@ class AsyncSubmissionTests(BaseSubmitTestCase):
         store_str("staging", "draft-somebody-test-00.xml", re.sub(r"<date(.+) day=.+>", r"<date\1>", xml_contents), allow_overwrite=True)
         output = process_submission_xml("draft-somebody-test", "00")
         self.assertEqual(output["document_date"], date_today())
+
+        # link targets
+        def with_extra(address_extra="", middle_extra=""):
+            contents = xml_contents.replace("</address>", address_extra + "</address>", 1)
+            contents = contents.replace("</middle>", "<section><name>Extra</name>" + middle_extra + "</section></middle>", 1)
+            TestBlobstoreManager().emptyTestBlobstores()
+            xml_path.write_text(contents)
+            store_str("staging", "draft-somebody-test-00.xml", contents, allow_overwrite=True)
+
+        svg_start = '<artwork type="svg"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+        with_extra(
+            address_extra="<uri>https://example.com/author</uri>",
+            middle_extra=(
+                '<t><eref target="https://example.com/"/> <eref target="mailto:someone@example.com">mail</eref>'
+                ' <eref target="#extra">here</eref></t>'
+                f'<figure>{svg_start}<a xlink:href="https://example.com/"><text>t</text></a>'
+                '<image xlink:href="data:image/png;base64,AAAA"/></svg></artwork></figure>'
+            ),
+        )
+        output = process_submission_xml("draft-somebody-test", "00")
+        self.assertEqual(output["filename"], "draft-somebody-test")
+
+        for address_extra, middle_extra, description in (
+            ("<uri>other:thing</uri>", "", 'author uri "other:thing"'),
+            ("", '<t><eref target="other:thing"/></t>', 'eref target "other:thing"'),
+            ("", '<t><eref target=" Urn:ietf:rfc:1">text</eref></t>', 'eref target " Urn:ietf:rfc:1"'),
+            (
+                "",
+                f'<figure>{svg_start}<a xlink:href="other:thing"><text>t</text></a></svg></artwork></figure>',
+                'link in SVG artwork "other:thing"',
+            ),
+        ):
+            with self.subTest(description=description):
+                with_extra(address_extra, middle_extra)
+                with self.assertRaisesMessage(SubmissionError, "link targets that are not accepted: " + description):
+                    process_submission_xml("draft-somebody-test", "00")
+
+        # a reference target
+        contents = xml_contents.replace(
+            "<back/>",
+            '<back><references><name>References</name><reference anchor="X" target="other:thing">'
+            "<front><title>A title</title><author/><date/></front></reference></references></back>",
+            1,
+        )
+        self.assertNotEqual(contents, xml_contents)
+        TestBlobstoreManager().emptyTestBlobstores()
+        xml_path.write_text(contents)
+        store_str("staging", "draft-somebody-test-00.xml", contents, allow_overwrite=True)
+        with self.assertRaisesMessage(SubmissionError, 'reference target "other:thing"'):
+            process_submission_xml("draft-somebody-test", "00")
 
         # name mismatch
         TestBlobstoreManager().emptyTestBlobstores()

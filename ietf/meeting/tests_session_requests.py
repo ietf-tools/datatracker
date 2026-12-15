@@ -935,6 +935,88 @@ class SubmitRequestCase(TestCase):
         self.assertIn('The third session requires your approval', notification_payload)
 
 
+class ConfirmRequestCase(TestCase):
+    def setUp(self):
+        super().setUp()
+        self.meeting = MeetingFactory(type_id='ietf', date=date_today())
+        self.group = GroupFactory()
+        self.other_group = GroupFactory()
+        RoleFactory(name_id='chair', group=self.group, person__user__username='groupchair')
+        RoleFactory(name_id='chair', group=self.other_group, person__user__username='otherchair')
+        self.confirm_url = reverse('ietf.meeting.views_session_request.confirm', kwargs={'acronym': self.group.acronym})
+        self.main_url = reverse('ietf.meeting.views_session_request.list_view')
+        self.post_data = {
+            'num_session': '1',
+            'attendees': '10',
+            'constraint_chair_conflict': '',
+            'comments': '',
+            'session_set-TOTAL_FORMS': '1',
+            'session_set-INITIAL_FORMS': '0',
+            'session_set-MIN_NUM_FORMS': '1',
+            'session_set-MAX_NUM_FORMS': '3',
+            'session_set-0-name': '',
+            'session_set-0-short': '',
+            'session_set-0-purpose': 'regular',
+            'session_set-0-type': 'regular',
+            'session_set-0-requested_duration': '3600',
+            'session_set-0-on_agenda': True,
+            'session_set-0-remote_instructions': '',
+            'session_set-0-attendees': '10',
+            'session_set-0-comments': '',
+            'session_set-0-DELETE': '',
+            'submit': 'Submit',
+        }
+
+    def test_confirm_as_group_chair(self):
+        self.client.login(username='groupchair', password='groupchair+password')
+        r = self.client.get(self.confirm_url)
+        self.assertEqual(r.status_code, 405)
+        r = self.client.post(self.confirm_url, self.post_data)
+        self.assertRedirects(r, self.main_url)
+        self.assertEqual(Session.objects.filter(meeting=self.meeting, group=self.group).count(), 1)
+
+    def test_confirm_needs_role_in_group(self):
+        not_meeting = SessionFactory(meeting=self.meeting, group=self.group, status_id='notmeet')
+        self.client.login(username='otherchair', password='otherchair+password')
+        r = self.client.post(self.confirm_url, self.post_data)
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(
+            list(Session.objects.filter(meeting=self.meeting, group=self.group)),
+            [not_meeting],
+        )
+
+    def test_confirm_when_locked(self):
+        self.meeting.session_request_lock_message = 'locked'
+        self.meeting.save()
+        self.client.login(username='groupchair', password='groupchair+password')
+        r = self.client.post(self.confirm_url, self.post_data)
+        self.assertRedirects(r, self.main_url)
+        self.assertEqual(Session.objects.filter(meeting=self.meeting, group=self.group).count(), 0)
+        # the Secretariat can still make the request
+        self.client.login(username='secretary', password='secretary+password')
+        r = self.client.post(self.confirm_url, self.post_data)
+        self.assertRedirects(r, self.main_url)
+        self.assertEqual(Session.objects.filter(meeting=self.meeting, group=self.group).count(), 1)
+
+    def test_confirm_invalid_form(self):
+        self.client.login(username='groupchair', password='groupchair+password')
+        post_data = dict(self.post_data)
+        del post_data['num_session']
+        r = self.client.post(self.confirm_url, post_data)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Session.objects.filter(meeting=self.meeting, group=self.group).count(), 0)
+
+    def test_view_request_needs_role_in_group(self):
+        SessionFactory(meeting=self.meeting, group=self.group)
+        url = reverse('ietf.meeting.views_session_request.view_request', kwargs={'acronym': self.group.acronym})
+        self.client.login(username='otherchair', password='otherchair+password')
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 403)
+        self.client.login(username='groupchair', password='groupchair+password')
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+
+
 class LockAppTestCase(TestCase):
     def setUp(self):
         super().setUp()

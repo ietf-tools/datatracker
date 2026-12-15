@@ -209,6 +209,41 @@ class ReviewTests(TestCase):
         self.assertEqual(r.status_code, 200)
 
 
+    def test_request_and_assignment_must_belong_to_document(self):
+        """The views act only on a request or assignment of the document named in the URL"""
+        doc = WgDraftFactory(group__acronym='mars', rev='01')
+        other_doc = WgDraftFactory()
+        review_team = ReviewTeamFactory(acronym="reviewteam", name="Review Team", type_id="review", list_email="reviewteam@ietf.org", parent=Group.objects.get(acronym="farfut"))
+        rev_role = RoleFactory(group=review_team, person__user__username='reviewer', person__user__email='reviewer@example.com', name_id='reviewer')
+        review_req = ReviewRequestFactory(doc=doc, team=review_team, type_id='early', state_id='assigned', requested_by=rev_role.person, deadline=timezone.now() + datetime.timedelta(days=20))
+        assignment = ReviewAssignmentFactory(review_request=review_req, state_id='accepted', reviewer=rev_role.person.email_set.first())
+
+        self.client.login(username="secretary", password="secretary+password")
+        for view, id_kwarg in (
+            ('review_request', {"request_id": review_req.pk}),
+            ('close_request', {"request_id": review_req.pk}),
+            ('add_request_comment', {"request_id": review_req.pk}),
+            ('assign_reviewer', {"request_id": review_req.pk}),
+            ('edit_comment', {"request_id": review_req.pk}),
+            ('edit_deadline', {"request_id": review_req.pk}),
+            ('reject_reviewer_assignment', {"assignment_id": assignment.pk}),
+            ('withdraw_reviewer_assignment', {"assignment_id": assignment.pk}),
+            ('mark_reviewer_assignment_no_response', {"assignment_id": assignment.pk}),
+            ('complete_review', {"assignment_id": assignment.pk}),
+            ('search_mail_archive', {"assignment_id": assignment.pk}),
+        ):
+            with self.subTest(view=view):
+                url = urlreverse(f'ietf.doc.views_review.{view}', kwargs=dict(id_kwarg, name=doc.name))
+                self.assertNotEqual(self.client.get(url).status_code, 404)
+                url = urlreverse(f'ietf.doc.views_review.{view}', kwargs=dict(id_kwarg, name=other_doc.name))
+                self.assertEqual(self.client.get(url).status_code, 404)
+                self.assertEqual(self.client.post(url, {"action": "x"}).status_code, 404)
+
+        review_req.refresh_from_db()
+        assignment.refresh_from_db()
+        self.assertEqual(review_req.state_id, 'assigned')
+        self.assertEqual(assignment.state_id, 'accepted')
+
     def test_close_request(self):
         doc = WgDraftFactory(group__acronym='mars',rev='01')
         review_team = ReviewTeamFactory(acronym="reviewteam", name="Review Team", type_id="review", list_email="reviewteam@ietf.org", parent=Group.objects.get(acronym="farfut"))

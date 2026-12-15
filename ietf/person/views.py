@@ -240,6 +240,10 @@ def profile_by_uuid(request, uuid):
     )
 
 
+# Largest width or height, in pixels, that the photo view will produce
+PHOTO_MAX_SIZE = 1000
+
+
 def photo(request, email_or_name):
     persons = lookup_persons(email_or_name)
     if len(persons) > 1:
@@ -248,11 +252,16 @@ def photo(request, email_or_name):
     if not person.photo:
         raise Http404("No photo found")
     size = request.GET.get('s') or request.GET.get('size', '80')
-    if not size.isdigit():
+    if not (size.isascii() and size.isdigit() and len(size) <= 4):
         return HttpResponse("Size must be integer", status=400)
     size = int(size)
+    if not 1 <= size <= PHOTO_MAX_SIZE:
+        return HttpResponse(f"Size must be between 1 and {PHOTO_MAX_SIZE}", status=400)
     with Image.open(person.photo) as img:
-        img = img.resize((size, img.height*size//img.width))
+        height = img.height * size // img.width
+        if not 1 <= height <= PHOTO_MAX_SIZE:
+            return HttpResponse("Size is not usable for this photo", status=400)
+        img = img.resize((size, height))
         bytes = BytesIO()
         try:
             img.save(bytes, format='JPEG')

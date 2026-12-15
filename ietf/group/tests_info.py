@@ -583,6 +583,8 @@ class GroupPagesTests(TestCase):
     def test_group_about(self):
 
         interesting_users = [ 'plain','iana','iab-chair','irtf-chair', 'marschairman', 'teamchairman','ad', 'iab-member', 'secretary', ]
+        # an area director has the ad role in the IESG
+        RoleFactory(name_id='ad', group=Group.objects.get(acronym='iesg'), person=Person.objects.get(user__username='ad'))
 
         can_edit = {
             'wg'   : ['secretary','ad'],
@@ -590,8 +592,9 @@ class GroupPagesTests(TestCase):
             'ag'   : ['secretary', 'ad' ],
             'rag'  : ['secretary', 'irtf-chair'],
             'team' : ['secretary' , 'ad'],
-            'dir'  : ['secretary',],
-            'review'  : ['secretary',],
+            # any area director can set some of the roles of a directorate or review team
+            'dir'  : ['secretary', 'ad'],
+            'review'  : ['secretary', 'ad'],
             'program' : ['secretary', 'iab-member'],
         }
 
@@ -645,6 +648,19 @@ class GroupPagesTests(TestCase):
     
                 for username in list(set(interesting_users)-set(can_edit[group.type_id])):
                     verify_cannot_edit_group(url, group, username)
+
+    def test_group_about_description_links(self):
+        """Links in the rendered description keep only web and mail targets"""
+        group = GroupFactory(
+            type_id="team",
+            description="See `one <other:thing>`_ and `two <https://example.com/>`_ and *three*.",
+        )
+        r = self.client.get(group.about_url())
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "other:thing")
+        self.assertContains(r, "<a>one</a>")
+        self.assertContains(r, '<a href="https://example.com/">two</a>')
+        self.assertContains(r, "<em>three</em>")
 
     def test_group_about_team_parent(self):
         """Team about page should show parent when parent is not an area"""
@@ -1002,9 +1018,9 @@ class GroupEditTests(TestCase):
                                   liaison_cc_contact_roles=["aread@example.org", "ad2@example.org"],
                                   techadv_roles=["aread@example.org"],
                                   delegate_roles=["ad2@example.org"],
-                                  list_email="mars@mail",
-                                  list_subscribe="subscribe.mars",
-                                  list_archive="archive.mars",
+                                  list_email="mars@mail.example",
+                                  list_subscribe="subscribe.mars@mail.example",
+                                  list_archive="https://archive.mars.example/",
                                   description='ignored'
                                   ))
         self.assertEqual(r.status_code, 302)
@@ -1021,9 +1037,9 @@ class GroupEditTests(TestCase):
         self.assertFalse(group.role_set.filter(name='liaison_cc_contact', email__address='ad1@example.org'))
         self.assertTrue(group.role_set.filter(name='liaison_cc_contact', email__address='ad2@example.org'))
         self.assertTrue(group.role_set.filter(name="delegate", email__address="ad2@example.org"))
-        self.assertEqual(group.list_email, "mars@mail")
-        self.assertEqual(group.list_subscribe, "subscribe.mars")
-        self.assertEqual(group.list_archive, "archive.mars")
+        self.assertEqual(group.list_email, "mars@mail.example")
+        self.assertEqual(group.list_subscribe, "subscribe.mars@mail.example")
+        self.assertEqual(group.list_archive, "https://archive.mars.example/")
         self.assertEqual(group.description, '')
 
         self.assertTrue(
@@ -1123,7 +1139,7 @@ class GroupEditTests(TestCase):
 
         # Test various fields
         _test_field(group, 'name', 'Mars Not Special Interest Group', ['acronym'])
-        _test_field(group, 'list_email', 'mars@mail', ['name'])
+        _test_field(group, 'list_email', 'mars@mail.example', ['name'])
         _test_field(group, 'liaison_contact_roles', ['user@example.com', 'other_user@example.com'], ['list_email'])
         _test_field(group, 'liaison_cc_contact_roles', ['user@example.com', 'other_user@example.com'], ['liaison_contact'])
 
@@ -1221,13 +1237,13 @@ class GroupEditTests(TestCase):
         self.client.login(username='plain', password='plain+password')
 
         # mock the auth check so we don't have to delve into details of GroupFeatures for testing
-        with patch('ietf.group.views.can_manage_group', return_value=True):
+        with patch('ietf.group.views.editable_group_fields', return_value={'description'}):
             r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
         q = PyQuery(r.content)
         self.assertTrue(q('textarea[name="description"]'))
 
-        with patch('ietf.group.views.can_manage_group', return_value=True):
+        with patch('ietf.group.views.editable_group_fields', return_value={'description'}):
             r = self.client.post(url, {
                 'name': group.name,
                 'acronym': group.acronym,
@@ -1248,7 +1264,7 @@ class GroupEditTests(TestCase):
         self.client.login(username='plain', password='plain+password')
 
         # mock the auth check so we don't have to delve into details of GroupFeatures for testing
-        with patch('ietf.group.views.can_manage_group', return_value=True):
+        with patch('ietf.group.views.editable_group_fields', return_value={'description'}):
             r = self.client.post(url, {
                 'description': 'Updated description',
             })
@@ -1259,7 +1275,7 @@ class GroupEditTests(TestCase):
         # Convert the group to a chartered type and repeat - should no longer be able to edit the desc
         group.type = GroupTypeName.objects.filter(used=True, features__has_chartering_process=True).first()
         group.save()
-        with patch('ietf.group.views.can_manage_group', return_value=True):
+        with patch('ietf.group.views.editable_group_fields', return_value={'description'}):
             r = self.client.post(url, {
                 'description': 'Ignored description',
             })
@@ -1467,6 +1483,9 @@ class GroupFormTests(TestCase):
             data = orig_data.copy()
             edit_field = '{}_roles'.format(rslug)
             data[edit_field] = [new_email.address]
+            if rslug == 'ad':
+                # only an area director can be given this role
+                RoleFactory(name_id='ad', group__type_id='area', person=new_email.person, email=new_email)
 
             form = GroupForm(data, group=group, group_type=group.type_id, field=None)
 
