@@ -336,28 +336,24 @@ th,
       }
     }
 
-    // Light mode: dark bars with white text. Dark mode: light bars with black text.
-    // Colors are the Okabe-Ito color-blind-safe palette (bluish green and
+    // Dark mode bars use the Okabe-Ito color-blind-safe palette (bluish green and
     // vermillion), which stay distinguishable under red-green color blindness and
     // are distinct from the blue buttons and links elsewhere on the page. As hue
-    // alone is a weak cue, the two also differ in lightness (about 2:1): the green
-    // is the darker bar in light mode and the lighter bar in dark mode. They meet
-    // WCAG 1.4.11 (3:1, bar against the page background) and 1.4.3 (4.5:1, text on
-    // the bar). Hover/focus moves further from the page background in each theme so
-    // contrast only increases. Ratios against the page background (in light mode
-    // text vs bar is the same, in dark mode it is higher):
-    //   light: green 9.6, vermillion 4.7; hover green 14, vermillion 6.9
-    //   dark:  green 8.4, vermillion 4.0; hover green 10.8, vermillion 6.0
+    // alone is a weak cue, the two also differ in lightness (green is the lighter
+    // bar). They meet WCAG 1.4.11 (3:1, bar against the page background) and
+    // 1.4.3 (4.5:1, black text on the bar). Hover/focus moves further from the
+    // page background so contrast only increases. Ratios against the page background:
+    //   dark: green 8.4, vermillion 4.0; hover green 10.8, vermillion 6.0
     $okabe-ito-bluish-green: #009e73;
     $okabe-ito-vermillion: #d55e00;
 
-    $timeline-bar-text-color: $white;
+    $timeline-bar-text-color: $gray-900;
     $timeline-bar-text-darkmode-color: $black;
 
-    $timeline-odd-color: shade-color($okabe-ito-bluish-green, 50%);
-    $timeline-odd-hover-color: shade-color($okabe-ito-bluish-green, 70%);
-    $timeline-even-color: shade-color($okabe-ito-vermillion, 10%);
-    $timeline-even-hover-color: shade-color($okabe-ito-vermillion, 30%);
+    $timeline-odd-color: $info;
+    $timeline-odd-hover-color: shift-color($timeline-odd-color, $link-shade-percentage) !default;
+    $timeline-even-color: $warning;
+    $timeline-even-hover-color: shift-color($timeline-even-color, $link-shade-percentage) !default;
 
     $timeline-odd-darkmode-color: tint-color($okabe-ito-bluish-green, 50%);
     $timeline-odd-darkmode-hover-color: tint-color($okabe-ito-bluish-green, 70%);
