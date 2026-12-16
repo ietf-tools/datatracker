@@ -3,15 +3,19 @@
 # Celery task definitions
 #
 import datetime
+from itertools import batched
 import requests
 
-from celery import shared_task
+from celery import chain, shared_task
 
 from django.conf import settings
+from django.db.models import F, IntegerField
+from django.db.models.functions import Cast, Substr
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from ietf.doc.models import (
+    SUBSERIES_DOC_TYPE_IDS,
     DocEvent,
     DocTagName,
     Document,
@@ -23,6 +27,12 @@ from ietf.doc.utils import add_state_change_event, new_state_change_event, updat
 from ietf.person.models import Person
 from ietf.utils.mail import send_mail_text
 from ietf.sync import iana
+from ietf.sync.bibxml import (
+    create_rfc_bibxml,
+    create_subseries_bibxml,
+    recreate_rfc_bibxml,
+    recreate_rfcsubseries_bibxml,
+)
 from ietf.sync.errata import (
     errata_are_dirty,
     mark_errata_as_processed,
@@ -163,6 +173,9 @@ def update_rfc_json_task(rfc_numbers: list[int]) -> None:
     from ietf.doc.utils_rfc_json import generate_rfc_json
     from ietf.sync.rfcindex import get_publication_std_levels
 
+    # BibXML is built from the same RFC metadata as the JSON, so refresh it too
+    update_rfc_bibxml_task.delay(rfc_numbers)
+
     try:
         pub_levels = get_publication_std_levels()
     except Exception as e:
@@ -173,6 +186,41 @@ def update_rfc_json_task(rfc_numbers: list[int]) -> None:
             generate_rfc_json(rfc_number, pub_levels=pub_levels)
         except Exception as e:
             log.log(f"update_rfc_json_task: failed for RFC {rfc_number}: {e}")
+
+
+@shared_task
+def update_rfc_bibxml_task(rfc_numbers: list[int]) -> None:
+    """Regenerate BibXML for the given RFCs and the subseries that contain them
+
+    A subseries BibXML file embeds the BibXML of each RFC it contains, so every
+    BCP, STD or FYI that one of these RFCs is part of is regenerated as well.
+    """
+    subseries: set[Document] = set()
+    for rfc in Document.objects.filter(type_id="rfc", rfc_number__in=rfc_numbers):
+        try:
+            create_rfc_bibxml(rfc)
+        except Exception as e:
+            log.log(f"update_rfc_bibxml_task: failed for RFC {rfc.rfc_number}: {e}")
+        subseries.update(
+            d for d in rfc.part_of() if d.type_id in ("bcp", "std", "fyi")
+        )
+    for doc in sorted(subseries, key=lambda d: d.name):
+        try:
+            create_subseries_bibxml(doc.type_id, doc.name[3:])
+        except Exception as e:
+            log.log(f"update_rfc_bibxml_task: failed for {doc.name}: {e}")
+
+
+@shared_task
+def update_subseries_bibxml_task(subseries_type: str, numbers: list[int]) -> None:
+    """Regenerate BibXML for the given BCPs, STDs or FYIs"""
+    for number in numbers:
+        try:
+            create_subseries_bibxml(subseries_type, number)
+        except Exception as e:
+            log.log(
+                f"update_subseries_bibxml_task: failed for {subseries_type}{number}: {e}"
+            )
 
 
 @shared_task
@@ -481,3 +529,71 @@ def process_rpc_queue_task(data: list):
         d.tags.remove(*iana_ref_tags)
         d.unset_state("draft-rfceditor")
         RpcActionHolderOpenEntry.objects.filter(document=d).delete()
+
+
+@shared_task
+def recreate_rfc_related_bibxml_task():
+    recreate_rfc_bibxml()
+    recreate_rfcsubseries_bibxml()
+
+
+# Number of RFCs handed to each update_rfc_bibxml_task when recreating in batches.
+DEFAULT_BIBXML_BATCH_SIZE = 500
+
+
+@shared_task
+def recreate_all_rfc_bibxml_task(
+    doc_type: str = "rfc",
+    batch_size: int = DEFAULT_BIBXML_BATCH_SIZE,
+    start: int | None = None,
+    end: int | None = None,
+) -> None:
+    """Regenerate BibXML for every RFC, BCP, STD or FYI in batches.
+
+    ``doc_type`` is one of ``rfc``, ``bcp``, ``std`` or ``fyi``. The document
+    numbers of that type are split into batches of ``batch_size``, and the
+    batches run one after another as a chain of Celery tasks, using one
+    worker at a time, rather than as a single long-running task.
+
+    * RFC batches are dispatched to ``update_rfc_bibxml_task``, which
+      regenerates those RFCs and the subseries (BCP/STD/FYI) that contain them.
+      A subseries whose member RFCs fall in more than one batch is regenerated
+      once per such batch; this is redundant but harmless.
+    * BCP, STD and FYI batches are dispatched to
+      ``update_subseries_bibxml_task``, which regenerates only those subseries.
+
+    ``start`` and ``end`` optionally limit the run to document numbers in that
+    inclusive range; either may be omitted to leave that side open.
+    """
+    if doc_type == "rfc":
+        docs = Document.objects.filter(type_id="rfc").annotate(
+            number=F("rfc_number")
+        )
+    elif doc_type in SUBSERIES_DOC_TYPE_IDS:
+        # Subseries are named e.g. bcp14; the number is not stored separately
+        docs = Document.objects.filter(type_id=doc_type).annotate(
+            number=Cast(Substr("name", 4), output_field=IntegerField())
+        )
+    else:
+        raise ValueError(f"Unsupported doc_type {doc_type!r}")
+    if start is not None:
+        docs = docs.filter(number__gte=start)
+    if end is not None:
+        docs = docs.filter(number__lte=end)
+    numbers = docs.order_by("number").values_list("number", flat=True)
+    # Immutable signatures (si) so each batch ignores the previous batch's
+    # return value.
+    if doc_type == "rfc":
+        signatures = [
+            update_rfc_bibxml_task.si(list(batch))
+            for batch in batched(numbers, batch_size)
+        ]
+    else:
+        signatures = [
+            update_subseries_bibxml_task.si(doc_type, list(batch))
+            for batch in batched(numbers, batch_size)
+        ]
+    # Chain the batches rather than fanning them out so that only one worker
+    # is used at a time.
+    if signatures:
+        chain(*signatures).delay()

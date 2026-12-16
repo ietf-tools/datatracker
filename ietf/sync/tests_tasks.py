@@ -4,7 +4,13 @@ import datetime
 import mock
 from django.test.utils import override_settings
 
-from ietf.doc.factories import WgDraftFactory
+from ietf.doc.factories import (
+    BcpFactory,
+    FyiFactory,
+    RfcFactory,
+    StdFactory,
+    WgDraftFactory,
+)
 from ietf.doc.models import (
     DocEvent,
     DocTagName,
@@ -857,3 +863,158 @@ class UpdateRfcJsonByRangeListTaskTests(TestCase):
     def test_empty_input_does_not_call_update(self, mock_update):
         tasks.update_rfc_json_by_range_list_task("[]")
         mock_update.assert_not_called()
+
+
+class UpdateRfcJsonTaskTests(TestCase):
+    @mock.patch("ietf.sync.tasks.update_rfc_bibxml_task.delay")
+    @mock.patch("ietf.doc.utils_rfc_json.generate_rfc_json")
+    @mock.patch("ietf.sync.rfcindex.get_publication_std_levels")
+    def test_dispatches_bibxml_task(
+        self, mock_pub_levels, mock_generate_json, mock_bibxml_delay
+    ):
+        tasks.update_rfc_json_task([9000, 9001])
+        mock_bibxml_delay.assert_called_once_with([9000, 9001])
+        self.assertEqual(mock_generate_json.call_count, 2)
+
+    @mock.patch("ietf.sync.tasks.update_rfc_bibxml_task.delay")
+    @mock.patch("ietf.doc.utils_rfc_json.generate_rfc_json")
+    @mock.patch("ietf.sync.rfcindex.get_publication_std_levels")
+    def test_dispatches_bibxml_task_when_json_cannot_be_built(
+        self, mock_pub_levels, mock_generate_json, mock_bibxml_delay
+    ):
+        """BibXML does not depend on publication std levels"""
+        mock_pub_levels.side_effect = RuntimeError("boom")
+        tasks.update_rfc_json_task([9000])
+        mock_bibxml_delay.assert_called_once_with([9000])
+        mock_generate_json.assert_not_called()
+
+
+class RecreateAllRfcBibxmlTaskTests(TestCase):
+    def setUp(self):
+        super().setUp()
+        for number in (9003, 9000, 9004, 9001, 9002):
+            RfcFactory(rfc_number=number)
+
+    def assert_chained(self, mock_chain, *signatures):
+        mock_chain.assert_called_once_with(*signatures)
+        mock_chain.return_value.delay.assert_called_once_with()
+        mock_chain.reset_mock()
+
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_dispatches_all_rfcs_in_batches(self, mock_chain):
+        rfc_batch = tasks.update_rfc_bibxml_task.si
+        tasks.recreate_all_rfc_bibxml_task(batch_size=2)
+        self.assert_chained(
+            mock_chain,
+            rfc_batch([9000, 9001]),
+            rfc_batch([9002, 9003]),
+            rfc_batch([9004]),
+        )
+
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_start_and_end_are_inclusive(self, mock_chain):
+        rfc_batch = tasks.update_rfc_bibxml_task.si
+        tasks.recreate_all_rfc_bibxml_task(batch_size=2, start=9001, end=9003)
+        self.assert_chained(mock_chain, rfc_batch([9001, 9002]), rfc_batch([9003]))
+
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_start_or_end_alone(self, mock_chain):
+        rfc_batch = tasks.update_rfc_bibxml_task.si
+        tasks.recreate_all_rfc_bibxml_task(start=9003)
+        self.assert_chained(mock_chain, rfc_batch([9003, 9004]))
+        tasks.recreate_all_rfc_bibxml_task(end=9001)
+        self.assert_chained(mock_chain, rfc_batch([9000, 9001]))
+
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_empty_range_dispatches_nothing(self, mock_chain):
+        tasks.recreate_all_rfc_bibxml_task(start=9003, end=9001)
+        mock_chain.assert_not_called()
+
+    @mock.patch("ietf.sync.tasks.chain")
+    def test_subseries_types(self, mock_chain):
+        subseries_batch = tasks.update_subseries_bibxml_task.si
+        rfc = Document.objects.get(type_id="rfc", rfc_number=9000)
+        # numbered so that numeric and lexical order differ
+        for number in (2, 10, 1, 3):
+            BcpFactory(name=f"bcp{number}", contains=[rfc])
+        StdFactory(name="std5", contains=[rfc])
+        FyiFactory(name="fyi7", contains=[rfc])
+
+        tasks.recreate_all_rfc_bibxml_task("bcp", batch_size=2)
+        self.assert_chained(
+            mock_chain,
+            subseries_batch("bcp", [1, 2]),
+            subseries_batch("bcp", [3, 10]),
+        )
+
+        tasks.recreate_all_rfc_bibxml_task("bcp", start=2, end=3)
+        self.assert_chained(mock_chain, subseries_batch("bcp", [2, 3]))
+
+        tasks.recreate_all_rfc_bibxml_task("std")
+        self.assert_chained(mock_chain, subseries_batch("std", [5]))
+
+        tasks.recreate_all_rfc_bibxml_task("fyi")
+        self.assert_chained(mock_chain, subseries_batch("fyi", [7]))
+
+    def test_unsupported_doc_type(self):
+        with self.assertRaises(ValueError):
+            tasks.recreate_all_rfc_bibxml_task("draft")
+
+
+class UpdateSubseriesBibxmlTaskTests(TestCase):
+    @mock.patch("ietf.sync.tasks.log.log")
+    @mock.patch("ietf.sync.tasks.create_subseries_bibxml")
+    def test_creates_each_subseries_and_logs_failures(self, mock_create, mock_log):
+        mock_create.side_effect = [RuntimeError("boom"), None]
+        tasks.update_subseries_bibxml_task("bcp", [14, 15])
+        self.assertEqual(
+            mock_create.call_args_list, [mock.call("bcp", 14), mock.call("bcp", 15)]
+        )
+        mock_log.assert_called_once()
+
+
+class UpdateRfcBibxmlTaskTests(TestCase):
+    def setUp(self):
+        super().setUp()
+        self.rfc = RfcFactory(rfc_number=9000)
+        self.other_rfc = RfcFactory(rfc_number=9001)
+        self.untouched_rfc = RfcFactory(rfc_number=9002)
+        self.bcp = BcpFactory(name="bcp14", contains=[self.rfc])
+        self.std = StdFactory(name="std1", contains=[self.rfc, self.other_rfc])
+        self.other_bcp = BcpFactory(name="bcp15", contains=[self.untouched_rfc])
+
+    @mock.patch("ietf.sync.tasks.create_subseries_bibxml")
+    @mock.patch("ietf.sync.tasks.create_rfc_bibxml")
+    def test_creates_rfc_and_containing_subseries_bibxml(
+        self, mock_create_rfc, mock_create_subseries
+    ):
+        tasks.update_rfc_bibxml_task([9000, 9001])
+        self.assertCountEqual(
+            [c.args[0] for c in mock_create_rfc.call_args_list],
+            [self.rfc, self.other_rfc],
+        )
+        # each containing subseries is regenerated once, others are left alone
+        self.assertEqual(
+            mock_create_subseries.call_args_list,
+            [mock.call("bcp", "14"), mock.call("std", "1")],
+        )
+
+    @mock.patch("ietf.sync.tasks.create_subseries_bibxml")
+    @mock.patch("ietf.sync.tasks.create_rfc_bibxml")
+    def test_ignores_unknown_rfc_numbers(self, mock_create_rfc, mock_create_subseries):
+        tasks.update_rfc_bibxml_task([99999])
+        mock_create_rfc.assert_not_called()
+        mock_create_subseries.assert_not_called()
+
+    @mock.patch("ietf.sync.tasks.log.log")
+    @mock.patch("ietf.sync.tasks.create_subseries_bibxml")
+    @mock.patch("ietf.sync.tasks.create_rfc_bibxml")
+    def test_failures_are_logged_and_skipped(
+        self, mock_create_rfc, mock_create_subseries, mock_log
+    ):
+        mock_create_rfc.side_effect = [RuntimeError("rfc boom"), None]
+        mock_create_subseries.side_effect = [RuntimeError("subseries boom"), None]
+        tasks.update_rfc_bibxml_task([9000, 9001])
+        self.assertEqual(mock_create_rfc.call_count, 2)
+        self.assertEqual(mock_create_subseries.call_count, 2)
+        self.assertEqual(mock_log.call_count, 2)
