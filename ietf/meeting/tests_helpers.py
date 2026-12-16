@@ -495,8 +495,8 @@ class InterimTests(TestCase):
     def test_create_interim_session_conferences(self, mock):
         mock_conf_mgr = mock.return_value  # "instance" seen by the internals
         sessions = [
-            SessionFactory(meeting__type_id='interim', meeting__time_zone='america/halifax', remote_instructions='junk'),
-            SessionFactory(meeting__type_id='interim', meeting__time_zone='asia/kuala_lumpur', remote_instructions=''),
+            SessionFactory(meeting__type_id='interim', meeting__time_zone='America/Halifax', remote_instructions='junk'),
+            SessionFactory(meeting__type_id='interim', meeting__time_zone='Asia/Kuala_Lumpur', remote_instructions=''),
         ]
         timeslots = [
             session.official_timeslotassignment().timeslot for session in sessions

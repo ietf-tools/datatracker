@@ -371,7 +371,7 @@ def make_test_data():
         date=date_today() + datetime.timedelta(days=180),
         city="New York",
         country="US",
-        time_zone="US/Eastern",
+        time_zone="America/New_York",
         break_area="Lounge",
         reg_area="Lobby",
         )
