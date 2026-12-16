@@ -2018,18 +2018,6 @@ def generate_agenda_data(num=None, force_refresh=False):
         if cached_value is not None:
             return cached_value
 
-    # Validate that time_zone is recognized by ZoneInfo so we don't get errors later
-    try:
-        zoneinfo.ZoneInfo(meeting.time_zone)
-    except zoneinfo.ZoneInfoNotFoundError:
-        log(
-            f"Error: ZoneInfo not found for meeting {num} time_zone "
-            f"{meeting.time_zone}. Falling back to UTC."
-        )
-        timezone_name = "UTC"
-    else:
-        timezone_name = meeting.time_zone
-        
     # Select the schedule to show
     schedule = get_schedule(meeting, None)
 
@@ -2057,7 +2045,7 @@ def generate_agenda_data(num=None, force_refresh=False):
             "startDate": schedule.meeting.date.isoformat(),
             "endDate": schedule.meeting.end_date().isoformat(),
             "updated": updated,
-            "timezone": timezone_name,
+            "timezone": meeting.time_zone,
             "infoNote": schedule.meeting.agenda_info_note,
             "warningNote": schedule.meeting.agenda_warning_note,
             "prelimAgendaDate": prelimAgendaDate.date.isoformat() if prelimAgendaDate else ""
