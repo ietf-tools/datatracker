@@ -552,8 +552,8 @@ def recreate_all_rfc_bibxml_task(
 
     ``doc_type`` is one of ``rfc``, ``bcp``, ``std`` or ``fyi``. The document
     numbers of that type are split into batches of ``batch_size``, and the
-    batches run one after another as a chain of Celery tasks, so only one
-    worker is used at a time rather than a single long-running task:
+    batches run one after another as a chain of Celery tasks, using one
+    worker at a time, rather than as a single long-running task.
 
     * RFC batches are dispatched to ``update_rfc_bibxml_task``, which
       regenerates those RFCs and the subseries (BCP/STD/FYI) that contain them.
