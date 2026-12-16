@@ -48,7 +48,7 @@ from ietf.utils.decorators import memoize
 from ietf.utils.history import find_history_replacements_active_at, find_history_active_at
 from ietf.utils.storage import BlobShadowFileSystemStorage
 from ietf.utils.text import xslugify
-from ietf.utils.timezone import datetime_from_date, date_today
+from ietf.utils.timezone import datetime_from_date, date_today, MEETING_TIMEZONES
 from ietf.utils.models import ForeignKey
 from ietf.utils.validators import (
     MaxImageSizeValidator, WrappedValidator, validate_file_size, validate_mime_type,
@@ -72,7 +72,7 @@ COUNTRIES = (EMPTY_CHOICE,) + tuple(
     )
 )
 TIMEZONES = (EMPTY_CHOICE,) + tuple(
-    sorted((name, name) for name in zoneinfo.available_timezones())
+    sorted((name, name) for name in MEETING_TIMEZONES)
 )
 locale.setlocale(locale.LC_ALL, _stashed_locale)  # restore original settings
 
