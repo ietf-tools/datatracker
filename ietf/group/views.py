@@ -87,7 +87,7 @@ from ietf.group.utils import (can_manage_all_groups_of_type,
                               construct_group_menu_context, get_group_materials,
                               save_group_in_history, can_manage_group, update_role_set,
                               get_group_or_404, setup_default_community_list_for_group, fill_in_charter_info,
-                              get_group_email_aliases)                              
+                              get_group_email_aliases, editable_group_fields)
 #
 from ietf.ietfauth.utils import has_role, is_authorized_in_group
 from ietf.mailtrigger.utils import gather_relevant_expansions
@@ -585,7 +585,11 @@ def group_about(request, acronym, group_type=None):
                       "can_provide_status_update": can_provide_update,
                       "status_update": status_update,
                       "charter_submit_url": charter_submit_url,
-                      "editable_roles": group.used_roles or group.features.default_used_roles,
+                      "editable_roles": [
+                          slug
+                          for slug in (group.used_roles or group.features.default_used_roles)
+                          if f"{slug}_roles" in editable_group_fields(request.user, group)
+                      ],
                       "closing_note": e,
                       "subgroups": subgroups,
                   }))
@@ -907,7 +911,8 @@ def meetings(request, acronym, group_type=None):
         sessionstatus__in=["sched", "schedw", "appr", "canceled"],
         session__meeting__schedule=F("schedule")
     ).distinct().select_related(
-        "session", "session__group", "session__group__parent", "session__meeting__type", "timeslot"
+        "session", "session__group", "session__group__parent",
+        "session__meeting__type", "timeslot", "session__meetecho_recording",
     ).prefetch_related(
         "session__materials",
         "session__materials__states",
@@ -1099,18 +1104,18 @@ def edit(request, group_type=None, acronym=None, action="edit", field=None):
         group = get_group_or_404(acronym, group_type)
         if not group_type and group:
             group_type = group.type_id
-        if not (can_manage_group(request.user, group)
-                or group.has_role(request.user, group.features.groupman_roles)):
+        # Which fields the user may change depends on the user's roles and the group
+        editable_fields = editable_group_fields(request.user, group)
+        if not editable_fields:
             permission_denied(request, "You don't have permission to access this view")
-        hide_parent = not has_role(request.user, ("Secretariat", "Area Director", "IRTF Chair"))
     else:
         # This allows ADs to create RG and the IRTF Chair to create WG, but we trust them not to
         if not has_role(request.user, ("Secretariat", "Area Director", "IRTF Chair")):
              permission_denied(request, "You don't have permission to access this view")
-        hide_parent = False
+        editable_fields = None  # no limit when creating a group
 
     if request.method == 'POST':
-        form = GroupForm(request.POST, group=group, group_type=group_type, field=field, hide_parent=hide_parent)
+        form = GroupForm(request.POST, group=group, group_type=group_type, field=field, editable_fields=editable_fields)
         if field and not form.fields:
             permission_denied(request, "You don't have permission to edit this field")
         if form.is_valid():
@@ -1237,7 +1242,8 @@ def edit(request, group_type=None, acronym=None, action="edit", field=None):
             if e:
                 closing_note = e.desc
 
-            if closing_note != clean.get("closing_note", ""):
+            # The note is left as it is when the form does not have the field
+            if "closing_note" in form.fields and closing_note != clean.get("closing_note", ""):
                 closing_note = clean.get("closing_note", "")
                 e = GroupEvent(group=group, by=request.user.person)
                 e.type = "closing_note"
@@ -1274,7 +1280,7 @@ def edit(request, group_type=None, acronym=None, action="edit", field=None):
 
         else:
             init = dict()
-        form = GroupForm(initial=init, group=group, group_type=group_type, field=field, hide_parent=hide_parent)
+        form = GroupForm(initial=init, group=group, group_type=group_type, field=field, editable_fields=editable_fields)
         if field and not form.fields:
             permission_denied(request, "You don't have permission to edit this field")
 
@@ -1980,7 +1986,9 @@ def email_open_review_assignments(request, acronym, group_type=None):
 
     back_url = urlreverse("ietf.group.views.review_requests", kwargs=kwargs)
     if request.method == "POST" and request.POST.get("action") == "email":
-        form = EmailOpenAssignmentsForm(request.POST)
+        form = EmailOpenAssignmentsForm(
+            request.POST, initial={"frm": request.user.person.formatted_email()}
+        )
         if form.is_valid():
             send_mail_text(request,
                             to=form.cleaned_data["to"],

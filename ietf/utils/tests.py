@@ -26,8 +26,8 @@ from xml2rfc import log as xml2rfc_log
 from xml2rfc.util.date import extract_date as xml2rfc_extract_date
 
 from django.apps import apps
-from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
+from django.contrib.auth.models import AnonymousUser, User
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.conf import settings
 from django.forms import Form
 from django.http import HttpResponseNotFound
@@ -38,6 +38,7 @@ from django.template.loader import get_template, render_to_string
 from django.templatetags.static import StaticNode
 from django.test import RequestFactory
 from django.urls import reverse as urlreverse
+from django.utils.safestring import SafeString
 
 import debug                            # pyflakes:ignore
 
@@ -58,6 +59,7 @@ from ietf.utils.mail import (
     decode_header_value,
     show_that_mail_was_sent,
 )
+from ietf.utils.response import permission_denied
 from ietf.utils.test_runner import (
     get_template_paths,
     set_template_coverage,
@@ -1166,3 +1168,24 @@ class RedirectTrailingPeriodMiddlewareTests(TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(self.get_response(path).status_code, 404)
+
+
+class PermissionDeniedTests(TestCase):
+    def test_message_and_path_are_escaped(self):
+        request = RequestFactory().get('/some/path/"><b>x</b>/')
+        request.user = AnonymousUser()
+        with self.assertRaises(PermissionDenied) as context:
+            permission_denied(request, "Not for <i>you</i>")
+        msg = str(context.exception)
+        self.assertNotIn("<b>", msg)
+        self.assertNotIn("<i>", msg)
+        self.assertIn("Not for &lt;i&gt;you&lt;/i&gt;", msg)
+        self.assertIn('<a href="/accounts/login?next=/some/path/%22%3E%3Cb%3Ex%3C/b%3E/">log in</a>', msg)
+
+    def test_message_is_plain_text_for_logged_in_user(self):
+        request = RequestFactory().get("/some/path/")
+        request.user = User(username="someone")
+        with self.assertRaises(PermissionDenied) as context:
+            permission_denied(request, "Not for <i>you</i>")
+        self.assertEqual(str(context.exception), "Not for <i>you</i>")
+        self.assertNotIsInstance(context.exception.args[0], SafeString)

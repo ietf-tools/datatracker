@@ -1,4 +1,4 @@
-# Copyright The IETF Trust 2012-2020, All Rights Reserved
+# Copyright The IETF Trust 2012-2026, All Rights Reserved
 # -*- coding: utf-8 -*-
 
 
@@ -9,7 +9,7 @@ from ietf.meeting.models import (Attended, Meeting, Room, Session, TimeSlot, Con
     SchedTimeSessAssignment, ResourceAssociation, FloorPlan, UrlResource,
     SessionPresentation, ImportantDate, SlideSubmission, SchedulingEvent, BusinessConstraint,
     ProceedingsMaterial, MeetingHost, Registration, RegistrationTicket,
-    AttendanceTypeName)
+    AttendanceTypeName, MeetechoSessionRecording)
 from ietf.utils.admin import SaferTabularInline
 
 
@@ -98,6 +98,11 @@ class SchedulingEventInline(SaferTabularInline):
     model = SchedulingEvent
     raw_id_fields = ["by"]
 
+
+class MeetechoSessionRecordingInline(SaferTabularInline):
+    model = MeetechoSessionRecording
+
+
 class SessionAdmin(admin.ModelAdmin):
     list_display = [
         "meeting", "name", "group_acronym", "purpose", "attendees", "has_onsite_tool", "chat_room", "requested", "current_status"
@@ -106,7 +111,7 @@ class SessionAdmin(admin.ModelAdmin):
     raw_id_fields = ["meeting", "group", "materials", "joint_with_groups", "tombstone_for"]
     search_fields = ["meeting__number", "name", "group__name", "group__acronym", "purpose__name"]
     ordering = ["-id"]
-    inlines = [SchedulingEventInline]
+    inlines = [SchedulingEventInline, MeetechoSessionRecordingInline]
 
 
     def get_queryset(self, request):
@@ -289,3 +294,36 @@ class RegistrationTicketAdmin(admin.ModelAdmin):
     display_meeting.short_description = "Meeting"  # type: ignore # https://github.com/python/mypy/issues/2087
 
 admin.site.register(RegistrationTicket, RegistrationTicketAdmin)
+
+@admin.register(MeetechoSessionRecording)
+class MeetechoSessionRecordingAdmin(admin.ModelAdmin):
+    model = MeetechoSessionRecording
+    list_display = (
+        "display_meeting",
+        "streaming_name",
+        "audio_url",
+        "video_url",
+        "modified",
+    )
+    list_display_links = ("streaming_name",)
+    list_filter = ("session__meeting__type",)
+    search_fields = (
+        "streaming_name",
+        "audio_url",
+        "video_url",
+        "session__meeting__number",
+        "session__group__name",
+    )
+    readonly_fields = ("modified",)
+    raw_id_fields = ("session",)
+
+    @admin.display(description="Meeting", ordering="session__meeting__number")
+    def display_meeting(self, instance):
+        meeting = instance.session.meeting
+        if meeting.type_id == "ietf":
+            return f"IETF-{meeting.number}"
+        return instance.session.meeting.number
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs.select_related("session__meeting")

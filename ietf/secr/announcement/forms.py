@@ -125,8 +125,10 @@ class AnnounceForm(forms.ModelForm):
         user = kwargs.pop("user")
         person = user.person
         super(AnnounceForm, self).__init__(*args, **kwargs)
-        self.fields["to"].widget = forms.Select(choices=get_to_choices())
-        self.fields["frm"].widget = forms.Select(choices=get_from_choices(user))
+        self.to_choices = get_to_choices()
+        self.frm_choices = get_from_choices(user)
+        self.fields["to"].widget = forms.Select(choices=self.to_choices)
+        self.fields["frm"].widget = forms.Select(choices=self.frm_choices)
         self.fields["reply_to"].required = True
         # nomcom field is defined declaratively so label and help_text must be set here
         self.fields["nomcom"].label = "NomCom message:"
@@ -139,12 +141,34 @@ class AnnounceForm(forms.ModelForm):
         secr_roles = person.role_set.filter(group__acronym="secretariat", name="secr")
         if nomcom_roles:
             self.initial["nomcom"] = nomcom_roles[0].group.pk
+        if not secr_roles:
+            # others can only mark a message as being for a NomCom they chair
+            self.fields["nomcom"].queryset = self.fields["nomcom"].queryset.filter(
+                pk__in=[role.group_id for role in nomcom_roles]
+            )
         if not nomcom_roles and not secr_roles:
             self.fields["nomcom"].widget = forms.HiddenInput()
 
         if self.hidden:
             for key in list(self.fields.keys()):
                 self.fields[key].widget = forms.HiddenInput()
+
+    def _clean_choice(self, field_name, choices):
+        """The To and From widgets are selects, so only their options are valid"""
+        value = self.cleaned_data[field_name]
+        allowed = {choice for choice, _ in choices if choice}
+        if value not in allowed and unescape(value) not in allowed:
+            raise forms.ValidationError(
+                "Select a valid choice. That choice is not one of the available choices.",
+                "invalid_choice",
+            )
+        return value
+
+    def clean_to(self):
+        return self._clean_choice("to", self.to_choices)
+
+    def clean_frm(self):
+        return self._clean_choice("frm", self.frm_choices)
 
     def clean_cc(self):
         cc_data = self.cleaned_data["cc"]

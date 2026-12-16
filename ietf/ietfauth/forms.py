@@ -233,8 +233,13 @@ class ChangeUsernameForm(forms.Form):
         assert isinstance(user, User)
         super(ChangeUsernameForm, self).__init__(*args, **kwargs)
         self.user = user
-        emails = user.person.email_set.filter(active=True)
-        choices = [ (email.address, email.address) for email in emails ]
+        # Primary address first, then alphabetical, so the list is stable.
+        emails = user.person.email_set.filter(active=True).order_by('-primary', 'address')
+        # The empty first choice means nothing is selected until the user picks an
+        # address. Without it a browser submits the first address, so an autofilled and
+        # auto-submitted form (e.g. by a password manager) would change the username.
+        choices = [('', 'Choose one of your active email addresses')]
+        choices += [ (email.address, email.address) for email in emails ]
         self.fields['username'] = forms.ChoiceField(choices=choices)
 
     def clean_password(self):

@@ -151,6 +151,7 @@ from ietf.meeting.helpers import (
     PENDING_INTERIM_MAX_LOOKBACK,
 )
 from ietf.meeting.utils import (
+    can_add_material_to_session,
     condition_slide_order,
     finalize,
     generate_proceedings_content,
@@ -271,7 +272,9 @@ def materials(request, num=None):
     sessions  = add_event_info_to_session_qs(Session.objects.filter(
         meeting__number=meeting.number,
         timeslotassignments__schedule__in=[schedule, schedule.base if schedule else None]
-    ).distinct().select_related('meeting__schedule', 'group__state', 'group__parent').with_active_materials(
+    ).distinct().select_related(
+        'meeting__schedule', 'group__state', 'group__parent', 'meetecho_recording'
+    ).with_active_materials(
     ).with_has_attendance().prefetch_related('presentations')).order_by('group__acronym')
 
     plenaries = sessions.filter(name__icontains='plenary')
@@ -3948,7 +3951,7 @@ def ajax_add_slides_to_session(request, session_id, num):
         )
 
     name = request.POST.get("name", None)
-    doc = Document.objects.filter(name=name).first()
+    doc = Document.objects.filter(name=name, type_id="slides").first()
     if not doc:
         return HttpResponse(
             json.dumps({"success": False, "error": "Supplied name is not valid"}),
@@ -3956,6 +3959,10 @@ def ajax_add_slides_to_session(request, session_id, num):
         )
 
     if not session.presentations.filter(document=doc).exists():
+        if not can_add_material_to_session(request.user, doc, session):
+            permission_denied(
+                request, "You don't have permission to add these slides to this session."
+            )
         condition_slide_order(session)
         session.presentations.filter(
             document__type_id="slides", order__gte=order
@@ -4247,7 +4254,7 @@ def interim_announce(request):
 @role_required('Secretariat',)
 def interim_send_announcement(request, number):
     '''View for sending the announcement of a new interim meeting'''
-    meeting = get_object_or_404(Meeting, number=number)
+    meeting = get_object_or_404(Meeting, number=number, type_id="interim")
     group = meeting.session_set.first().group
 
     if request.method == 'POST':
@@ -4279,7 +4286,7 @@ def interim_skip_announcement(request, number):
     '''View to change status of interim meeting to Scheduled without
     first announcing.  Only applicable to IRTF groups.
     '''
-    meeting = get_object_or_404(Meeting, number=number)
+    meeting = get_object_or_404(Meeting, number=number, type_id="interim")
 
     if request.method == 'POST':
         for session in meeting.session_set.not_canceled():
@@ -4419,7 +4426,7 @@ def interim_request(request):
 @login_required
 def interim_request_cancel(request, number):
     '''View for cancelling an interim meeting request'''
-    meeting = get_object_or_404(Meeting, number=number)
+    meeting = get_object_or_404(Meeting, number=number, type_id="interim")
     first_session = meeting.session_set.first()
     group = first_session.group
     if not can_manage_group(request.user, group):
@@ -4464,7 +4471,7 @@ def interim_request_cancel(request, number):
 @login_required
 def interim_request_session_cancel(request, sessionid):
     '''View for cancelling an interim meeting request'''
-    session = get_object_or_404(Session, pk=sessionid)
+    session = get_object_or_404(Session, pk=sessionid, meeting__type_id="interim")
     group = session.group
     if not can_manage_group(request.user, group):
         permission_denied(request, "You do not have permissions to cancel this session")
@@ -4514,7 +4521,7 @@ def interim_request_session_cancel(request, sessionid):
 @login_required
 def interim_request_details(request, number):
     '''View details of an interim meeting request'''
-    meeting = get_object_or_404(Meeting, number=number)
+    meeting = get_object_or_404(Meeting, number=number, type_id="interim")
     sessions_not_canceled = meeting.session_set.not_canceled()
     first_session = meeting.session_set.first()  # first, whether or not canceled
     group = first_session.group
@@ -4577,7 +4584,7 @@ def interim_request_details(request, number):
 @login_required
 def interim_request_edit(request, number):
     '''Edit details of an interim meeting reqeust'''
-    meeting = get_object_or_404(Meeting, number=number)
+    meeting = get_object_or_404(Meeting, number=number, type_id="interim")
     if not can_edit_interim_request(meeting, request.user):
         permission_denied(request, "You do not have permissions to edit this meeting request")
 
@@ -4907,7 +4914,7 @@ def upcoming(request):
             meeting__type_id='interim', 
             timeslotassignments__schedule=F('meeting__schedule'),
             timeslotassignments__timeslot__time__gte=today
-        )
+        ).select_related("meetecho_recording")
     ).filter(current_status__in=('sched','canceled'))
 
     # Set up for agenda filtering - only one filter_category here

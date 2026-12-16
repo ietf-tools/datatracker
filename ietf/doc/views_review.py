@@ -16,7 +16,7 @@ from simple_history.utils import update_change_reason
 
 import debug    # pyflakes:ignore
 
-from django.http import JsonResponse, Http404, HttpResponse, HttpResponseRedirect
+from django.http import JsonResponse, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render, get_object_or_404, redirect
 from django import forms
 from django.conf import settings
@@ -204,9 +204,7 @@ def review_request_forced_login(request, name, request_id):
 
 def review_request(request, name, request_id):
     doc = get_object_or_404(Document, name=name)
-    review_req = get_object_or_404(ReviewRequest, pk=request_id)
-    if review_req.doc != doc:
-        raise Http404('The indicated ReviewRequest is not a request for the indicated document')
+    review_req = get_object_or_404(ReviewRequest, pk=request_id, doc=doc)
 
     can_manage_request = can_manage_review_requests_for_team(request.user, review_req.team)
 
@@ -291,7 +289,7 @@ class CloseReviewRequestForm(forms.Form):
 @login_required
 def close_request(request, name, request_id):
     doc = get_object_or_404(Document, name=name)
-    review_req = get_object_or_404(ReviewRequest, pk=request_id, state__in=["requested", "assigned"])
+    review_req = get_object_or_404(ReviewRequest, pk=request_id, doc=doc, state__in=["requested", "assigned"])
 
     can_request = is_authorized_in_doc_stream(request.user, doc)
     can_manage_request = can_manage_review_requests_for_team(request.user, review_req.team)
@@ -322,7 +320,7 @@ class AddCommentForm(forms.Form):
 @login_required
 def add_request_comment(request, name, request_id):
     doc = get_object_or_404(Document, name=name)
-    review_req = get_object_or_404(ReviewRequest, pk=request_id)
+    review_req = get_object_or_404(ReviewRequest, pk=request_id, doc=doc)
 
     can_request = is_authorized_in_doc_stream(request.user, doc)
     can_manage_request = can_manage_review_requests_for_team(request.user, review_req.team)
@@ -354,7 +352,7 @@ class AssignReviewerForm(forms.Form):
 @login_required
 def assign_reviewer(request, name, request_id):
     doc = get_object_or_404(Document, name=name)
-    review_req = get_object_or_404(ReviewRequest, pk=request_id, state__in=["requested", "assigned"])
+    review_req = get_object_or_404(ReviewRequest, pk=request_id, doc=doc, state__in=["requested", "assigned"])
 
     if not can_manage_review_requests_for_team(request.user, review_req.team):
         permission_denied(request, "You do not have permission to perform this action")
@@ -384,7 +382,7 @@ class RejectReviewerAssignmentForm(forms.Form):
 @login_required
 def reject_reviewer_assignment(request, name, assignment_id):
     doc = get_object_or_404(Document, name=name)
-    review_assignment = get_object_or_404(ReviewAssignment, pk=assignment_id, state__in=["assigned", "accepted"])
+    review_assignment = get_object_or_404(ReviewAssignment, pk=assignment_id, review_request__doc=doc, state__in=["assigned", "accepted"])
 
     allow_reject_request = True
     # Only check deadline if the group does not allow rejecting always
@@ -452,8 +450,8 @@ def reject_reviewer_assignment(request, name, assignment_id):
 
 @login_required
 def withdraw_reviewer_assignment(request, name, assignment_id):
-    get_object_or_404(Document, name=name)
-    review_assignment = get_object_or_404(ReviewAssignment, pk=assignment_id, state__in=["assigned", "accepted"])
+    doc = get_object_or_404(Document, name=name)
+    review_assignment = get_object_or_404(ReviewAssignment, pk=assignment_id, review_request__doc=doc, state__in=["assigned", "accepted"])
 
     can_manage_request = can_manage_review_requests_for_team(request.user, review_assignment.review_request.team)
     if not can_manage_request:
@@ -493,8 +491,8 @@ def withdraw_reviewer_assignment(request, name, assignment_id):
 
 @login_required
 def mark_reviewer_assignment_no_response(request, name, assignment_id):
-    get_object_or_404(Document, name=name)
-    review_assignment = get_object_or_404(ReviewAssignment, pk=assignment_id, state__in=["assigned", "accepted"])
+    doc = get_object_or_404(Document, name=name)
+    review_assignment = get_object_or_404(ReviewAssignment, pk=assignment_id, review_request__doc=doc, state__in=["assigned", "accepted"])
 
     can_manage_request = can_manage_review_requests_for_team(request.user, review_assignment.review_request.team)
     if not can_manage_request:
@@ -696,7 +694,7 @@ class CompleteReviewForm(forms.Form):
 def complete_review(request, name, assignment_id=None, acronym=None):
     doc = get_object_or_404(Document, name=name)
     if assignment_id:
-        assignment = get_object_or_404(ReviewAssignment, pk=assignment_id)
+        assignment = get_object_or_404(ReviewAssignment, pk=assignment_id, review_request__doc=doc)
     
         revising_review = assignment.state_id not in ["assigned", "accepted"]
     
@@ -978,13 +976,13 @@ def complete_review(request, name, assignment_id=None, acronym=None):
     })
 
 def search_mail_archive(request, name, acronym=None, assignment_id=None):
+    doc = get_object_or_404(Document, name=name)
     if assignment_id:
-        assignment = get_object_or_404(ReviewAssignment, pk=assignment_id)
+        assignment = get_object_or_404(ReviewAssignment, pk=assignment_id, review_request__doc=doc)
         team = assignment.review_request.team
     else:
         assignment = None
         team = get_object_or_404(Group, acronym=acronym)
-    doc = get_object_or_404(Document, name=name)
 
     is_reviewer = assignment and user_is_person(request.user, assignment.reviewer.person)
     can_manage_request = can_manage_review_requests_for_team(request.user, team)
@@ -1019,7 +1017,7 @@ class EditReviewRequestCommentForm(forms.ModelForm):
         model = ReviewRequest
 
 def edit_comment(request, name, request_id):
-    review_req = get_object_or_404(ReviewRequest, pk=request_id)
+    review_req = get_object_or_404(ReviewRequest, pk=request_id, doc__name=name)
     if not can_request_review_of_doc(request.user, review_req.doc):
         permission_denied(request, "You do not have permission to perform this action")
 
@@ -1050,7 +1048,7 @@ class EditReviewRequestDeadlineForm(forms.ModelForm):
 
 
 def edit_deadline(request, name, request_id):
-    review_req = get_object_or_404(ReviewRequest, pk=request_id)
+    review_req = get_object_or_404(ReviewRequest, pk=request_id, doc__name=name)
     if not can_request_review_of_doc(request.user, review_req.doc):
         permission_denied(request, "You do not have permission to perform this action")
 

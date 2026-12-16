@@ -1,4 +1,5 @@
 # Copyright The IETF Trust 2026, All Rights Reserved
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import IntegerField
@@ -10,7 +11,7 @@ from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from ietf.meeting.models import Attended, Meeting, Session
+from ietf.meeting.models import Attended, Meeting, Session, MeetechoSessionRecording
 from ietf.meeting.serializers import (
     PersonAttendedMeetingsSerializer,
     SessionAttendeesSerializer,
@@ -19,7 +20,7 @@ from ietf.meeting.serializers import (
     SessionPollsSerializer,
     SessionRecordingNameSerializer,
     SessionUpdatedSerializer,
-    SessionVideoUrlSerializer,
+    SessionVideoUrlSerializer, SessionRecordingUrlsSerializer,
 )
 from ietf.meeting.utils import (
     SaveMaterialsError,
@@ -138,6 +139,7 @@ class SessionDataViewSet(viewsets.GenericViewSet):
     serializer_classes = {  # noqa: RUF012
         "video_url": SessionVideoUrlSerializer,
         "recording_name": SessionRecordingNameSerializer,
+        "recording_urls": SessionRecordingUrlsSerializer,
         "bluesheet": SessionBluesheetSerializer,
         "attendees": SessionAttendeesSerializer,
         "chatlog": SessionChatlogSerializer,
@@ -194,8 +196,36 @@ class SessionDataViewSet(viewsets.GenericViewSet):
     def recording_name(self, request, pk=None):
         session = self.get_object()
         data = self.validated(request)
-        session.meetecho_recording_name = data["name"]
-        session.save()
+        MeetechoSessionRecording.objects.update_or_create(
+            session=session,
+            defaults={"streaming_name": data["name"]},
+        )
+        return self.applied(session)
+
+    @extend_schema(
+        operation_id="meeting_session_set_recording_urls",
+        summary="Set the URLs associated with a session's recording",
+        description=(
+            "Sets the audio/video URLs used by the player. An omitted parameter is "
+            "left unchanged. a blank value clears the stored URL."
+        ),
+        request=SessionRecordingUrlsSerializer,
+        responses={200: SessionUpdatedSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="recording-urls")
+    def recording_urls(self, request, pk=None):
+        session = self.get_object()
+        try:
+            recording = session.meetecho_recording
+        except ObjectDoesNotExist:
+            raise serializers.ValidationError(
+                "Must set recording name before setting URLs"
+            )
+        data = self.validated(request)
+        for field in ("audio_url", "video_url"):
+            if field in data:
+                setattr(recording, field, data[field])
+        recording.save()
         return self.applied(session)
 
     @extend_schema(

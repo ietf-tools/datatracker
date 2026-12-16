@@ -55,8 +55,11 @@
     {% endif %}
 {% endblock %}
 {% block js %}
+    {{ info_msg|json_script:"info-msg-data" }}
+    {{ states_for_ballot_wo_extern|json_script:"states-for-ballot-wo-extern-data" }}
     <script>
-        var info_msg = {{ info_msg|safe }}, statesForBallotWoExtern = {{ states_for_ballot_wo_extern }};
+        var info_msg = JSON.parse(document.getElementById("info-msg-data").textContent),
+            statesForBallotWoExtern = JSON.parse(document.getElementById("states-for-ballot-wo-extern-data").textContent);
 
         $(document).ready(function () {
             function stateChanged() {

@@ -52,6 +52,7 @@ from ietf.person.models import Email, Person
 from ietf.person.utils import get_active_balloters
 from ietf.utils import log
 from ietf.utils.decorators import memoize
+from ietf.utils.html import clean_generated_html_tree
 from ietf.utils.text import decode_document_content
 from ietf.utils.validators import (
     validate_no_control_chars,
@@ -728,10 +729,8 @@ class DocumentInfo(models.Model):
         if classes:
             body.attrib["class"] = classes
 
-        # remove things
-        for tag in ["script"]:
-            for t in body.xpath(f"//{tag}"):
-                t.getparent().remove(t)
+        # remove scripts, event handlers and link targets that are not web or mail links
+        clean_generated_html_tree(body)
         html = etree.tostring(body, encoding=str, method="html")
 
         return html

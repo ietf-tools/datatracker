@@ -509,6 +509,14 @@ def feedback(request, year, public):
         if selected_nominee and selected_position:
             nominee = get_object_or_404(Nominee, id=selected_nominee, nomcom=nomcom)
             position = get_object_or_404(Position, id=selected_position, nomcom=nomcom)
+            if public and not (
+                NomineePosition.objects.accepted()
+                .not_duplicated()
+                .filter(nominee=nominee, position=position)
+                .exists()
+            ):
+                # The public form only takes feedback on the nominees it lists
+                raise Http404()
         selected_topic = request.GET.get('topic')
         if selected_topic:
             topic = get_object_or_404(Topic, id=selected_topic, nomcom=nomcom)

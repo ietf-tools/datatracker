@@ -20,7 +20,11 @@ from urllib.parse import urljoin
 
 import debug                            # pyflakes:ignore
 
-from django.core.validators import MinValueValidator, RegexValidator
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.validators import (
+    MinValueValidator,
+    RegexValidator,
+)
 from django.db import models
 from django.db.models import Exists, F, Max, Prefetch, Subquery, OuterRef, TextField, Value, Q, Case, When
 from django.db.models.functions import Coalesce
@@ -442,7 +446,15 @@ class Meeting(models.Model):
         assignments_updated = None
         if self.schedule:
             assignments_updated = SchedTimeSessAssignment.objects.filter(schedule__in=[self.schedule, self.schedule.base if self.schedule else None]).aggregate(Max('modified'))["modified__max"]
-        dts = [timeslots_updated, sessions_updated, assignments_updated]
+        recordings_updated = MeetechoSessionRecording.objects.filter(
+            session__meeting=self
+        ).aggregate(Max("modified"))["modified__max"]
+        dts = [
+            timeslots_updated,
+            sessions_updated,
+            assignments_updated,
+            recordings_updated,
+        ]
         valid_only = [dt for dt in dts if dt is not None]
         return max(valid_only) if valid_only else None
 
@@ -1146,7 +1158,6 @@ class Session(models.Model):
     on_agenda = models.BooleanField(default=True, help_text='Is this session visible on the meeting agenda?')
     has_onsite_tool = models.BooleanField(default=False, help_text="Does this session use the officially supported onsite and remote tooling?")
     chat_room = models.CharField(blank=True, max_length=32, help_text='Name of Zulip stream, if different from group acronym')
-    meetecho_recording_name = models.CharField(blank=True, max_length=64, help_text="Name of the meetecho recording")
 
     tombstone_for = models.ForeignKey('Session', blank=True, null=True, help_text="This session is the tombstone for a session that was rescheduled", on_delete=models.CASCADE)
 
@@ -1452,11 +1463,13 @@ class Session(models.Model):
     def session_recording_url(self):
         """Meetecho player URL, or None until Meetecho has reported a recording name"""
         url_formatter = getattr(settings, "MEETECHO_SESSION_RECORDING_URL", "")
-        url = None
-        name = self.meetecho_recording_name
-        if url_formatter.strip() != "" and name is not None and name.strip() != "":
-            url = url_formatter.format(session_label=name)
-        return url
+        if url_formatter.strip() == "":
+            return None
+        try:
+            recording = self.meetecho_recording
+        except ObjectDoesNotExist:
+            return None
+        return url_formatter.format(session_label=recording.streaming_name)
 
 
 class SchedulingEvent(models.Model):
@@ -1551,6 +1564,27 @@ def _host_upload_path(instance : 'MeetingHost', filename):
         Path(filename).suffix
     )
     return str(path)
+
+
+class MeetechoSessionRecording(models.Model):
+    """Meetecho session recording for a session
+    
+    Recording details are provided by Meetecho when available. The session name will
+    be available before the audio / video recording URLs, which may not exist for all
+    recordings.
+    
+    The modified field needs to be manually updated when changes are made via .update()
+    or .bulk_update() on a queryset
+    """
+    session = models.OneToOneField(
+        "Session", related_name="meetecho_recording", on_delete=models.CASCADE
+    )
+    streaming_name = models.CharField(
+        max_length=64, help_text="Name of the recording stream"
+    )
+    audio_url = models.URLField(blank=True, help_text="Audio recording URL, if any")
+    video_url = models.URLField(blank=True, help_text="Video recording URL, if any")
+    modified = models.DateTimeField(auto_now=True)
 
 
 class MeetingHost(models.Model):

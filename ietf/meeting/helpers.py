@@ -172,10 +172,12 @@ def preprocess_assignments_for_agenda(assignments_queryset, meeting, extra_prefe
             'timeslot__location', 'timeslot__location__floorplan', 'timeslot__location__urlresource_set',
             Prefetch(
                 "session",
-                queryset=add_event_info_to_session_qs(Session.objects.all().prefetch_related(
-                    'group', 'group__charter', 'group__charter__group', 'purpose',
-                    active_materials_prefetch(),
-                ))
+                queryset=add_event_info_to_session_qs(
+                    Session.objects.select_related("meetecho_recording").prefetch_related(
+                        'group', 'group__charter', 'group__charter__group', 'purpose',
+                        active_materials_prefetch(),
+                    )
+                )
             ),
             *extra_prefetches
         )

@@ -38,9 +38,9 @@
                 "terminal.integrated.defaultProfile.linux": "zsh",
                 "python.pythonPath": "/usr/local/bin/python",
                 "python.languageServer": "Default",
-                "python.formatting.autopep8Path": "/usr/local/py-utils/bin/autopep8",
-                "python.formatting.blackPath": "/usr/local/py-utils/bin/black",
-                "python.formatting.yapfPath": "/usr/local/py-utils/bin/yapf",
+                "python.formatting.autopep8Path": "/home/dev/.local/bin/autopep8",
+                "python.formatting.blackPath": "/home/dev/.local/bin/black",
+                "python.formatting.yapfPath": "/home/dev/.local/bin/yapf",
                 "python.testing.pytestArgs": [
                     "ietf"
                 ],
