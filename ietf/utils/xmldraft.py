@@ -8,11 +8,14 @@ import xml2rfc
 import debug  # pyflakes: ignore
 
 from contextlib import contextmanager
+from lxml import etree
 from lxml.etree import XMLSyntaxError
 from xml2rfc.util.date import augment_date, extract_date
 from ietf.utils.timezone import date_today
 
 from .draft import Draft
+
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 
 
 @contextmanager
@@ -290,6 +293,31 @@ class XMLDraft(Draft):
                     info[item] = info[item].strip()
             result.append(empty_author | info)  # merge, preferring info
         return result
+
+    def get_link_targets(self):
+        """Get the values that become link targets in the rendered document
+
+        Returns a list of (description, target) pairs for eref, reference and
+        format targets, author uri elements, and links inside SVG artwork.
+        """
+        targets = []
+        for element in self.xmlroot.iter():
+            if not isinstance(element.tag, str):
+                continue  # a comment or processing instruction
+            qname = etree.QName(element)
+            tag = qname.localname
+            if qname.namespace == SVG_NAMESPACE:
+                if tag == "a":
+                    for name, value in element.attrib.items():
+                        if etree.QName(name).localname == "href":
+                            targets.append(("link in SVG artwork", value))
+            elif tag in ("eref", "reference", "format"):
+                if element.get("target") is not None:
+                    targets.append((f"{tag} target", element.get("target")))
+            elif tag == "uri":
+                if element.text and element.text.strip():
+                    targets.append(("author uri", element.text.strip()))
+        return targets
 
     def get_refs(self):
         """Extract references from the draft"""

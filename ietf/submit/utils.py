@@ -56,6 +56,7 @@ from ietf.submit.models import ( Submission, SubmissionEvent, Preapproval, Draft
 from ietf.utils import log
 from ietf.utils.accesstoken import generate_random_key
 from ietf.utils.draft import PlaintextDraft
+from ietf.utils.html import generated_html_protocols, is_acceptable_generated_html_url
 from ietf.utils.mail import is_valid_email
 from ietf.utils.text import parse_unicode, normalize_text
 from ietf.utils.timezone import date_today
@@ -542,16 +543,17 @@ def update_replaces_from_submission(request, submission, draft):
     if not submission.replaces:
         return [], []
 
+    # The replaces value on a submission can come from anybody. It is used
+    # only when the user who posts the submission is logged in.
+    if not request.user.is_authenticated:
+        return [], []
+
     is_secretariat = has_role(request.user, "Secretariat")
-    is_chair_of = []
-    if request.user.is_authenticated:
-        is_chair_of = list(Group.objects.filter(role__person__user=request.user, role__name="chair"))
+    is_chair_of = list(Group.objects.filter(role__person__user=request.user, role__name="chair"))
 
     replaces = Document.objects.filter(name__in=submission.replaces.split(",")).prefetch_related("group")
     existing_replaces = list(draft.related_that_doc("replaces"))
     existing_suggested = set(draft.related_that_doc("possibly-replaces"))
-
-    submitter_email = submission.submitter_parsed()["email"]
 
     approved = []
     suggested = []
@@ -564,7 +566,7 @@ def update_replaces_from_submission(request, submission, draft):
 
         if (is_secretariat
             or (draft.group in is_chair_of and (r.group.type_id == "individ" or r.group in is_chair_of))
-            or (submitter_email and r.documentauthor_set.filter(email__address__iexact=submitter_email).exists())):
+            or r.documentauthor_set.filter(person__user=request.user).exists()):
             approved.append(r)
         else:
             if r not in existing_suggested:
@@ -1423,6 +1425,22 @@ def process_submission_xml(filename, revision):
         document_date = xml_draft.get_creation_date()
     except InvalidMetadataError as err:
         raise SubmissionError(str(err)) from err
+
+    # These become links in the HTML rendering, which only keeps web and mail links
+    bad_targets = [
+        f'{description} "{target[:100]}"'
+        for description, target in xml_draft.get_link_targets()
+        if not is_acceptable_generated_html_url(target)
+    ]
+    if bad_targets:
+        raise SubmissionError(
+            "The XML has link targets that are not accepted: "
+            + "; ".join(bad_targets[:10])
+            + (f"; and {len(bad_targets) - 10} more" if len(bad_targets) > 10 else "")
+            + ". A link target must use one of these schemes: "
+            + ", ".join(sorted(generated_html_protocols))
+            + "."
+        )
 
     return {
         "filename": xml_draft.filename,

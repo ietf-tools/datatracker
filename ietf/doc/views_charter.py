@@ -3,7 +3,6 @@
 
 
 import datetime
-import json
 import os
 import textwrap
 
@@ -246,8 +245,8 @@ def change_state(request, name, option=None):
                        title=title,
                        initial_review=initial_review,
                        chartering_type=chartering_type,
-                       info_msg=json.dumps(info_msg),
-                       states_for_ballot_wo_extern=json.dumps(list(states_for_ballot_wo_extern)),
+                       info_msg=info_msg,
+                       states_for_ballot_wo_extern=list(states_for_ballot_wo_extern),
                   ))
 
 class ChangeTitleForm(forms.Form):

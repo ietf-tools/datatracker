@@ -75,6 +75,47 @@ class SecrAnnouncementTestCase(TestCase):
         self.assertEqual(len(q("#id_frm option")), 1)
         self.assertTrue("<chair@ietf.org>" in q("#id_frm option").val())
 
+    def test_from_to_and_nomcom_are_validated(self):
+        """Only the values the form offers the user are accepted"""
+        nomcom_test_data()
+        nomcom = Group.objects.get(type="nomcom")
+        url = reverse("ietf.secr.announcement.views.main")
+        confirm_url = reverse("ietf.secr.announcement.views.confirm")
+        valid_data = {
+            "to": "IETF Announcement List <ietf-announce@ietf.org>",
+            "frm": "IAB Chair <iab-chair@iab.org>",
+            "reply_to": "iab-chair@iab.org",
+            "subject": "Test Subject",
+            "body": "This is a test.",
+        }
+        self.client.login(username="iab-chair", password="iab-chair+password")
+        empty_outbox()
+        message_count = Message.objects.count()
+        for field, value in (
+            ("frm", "IETF Chair <chair@ietf.org>"),
+            ("frm", "IETF Secretariat <ietf-secretariat@ietf.org>"),
+            ("frm", "Someone Else <someone@ietf.org>"),
+            ("to", "Somewhere Else <somewhere@example.org>"),
+            ("nomcom", nomcom.pk),
+        ):
+            with self.subTest(field=field, value=value):
+                post_data = dict(valid_data, **{field: value})
+                response = self.client.post(url, post_data)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, "Confirm Announcement")
+                self.assertTrue(response.context["form"].errors.get(field))
+                response = self.client.post(confirm_url, post_data)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(len(outbox), 0)
+                self.assertEqual(Message.objects.count(), message_count)
+
+        response = self.client.post(url, valid_data)
+        self.assertContains(response, "Confirm Announcement")
+        response = self.client.post(confirm_url, valid_data, follow=True)
+        self.assertRedirects(response, url)
+        self.assertEqual(len(outbox), 1)
+        self.assertEqual(outbox[0]["From"], "IAB Chair <iab-chair@iab.org>")
+
 
 class UnauthorizedAnnouncementCase(TestCase):
     def test_unauthorized(self):
@@ -89,6 +130,14 @@ class UnauthorizedAnnouncementCase(TestCase):
 
 
 class SubmitAnnouncementCase(TestCase):
+    def setUp(self):
+        super().setUp()
+        AnnouncementFrom.objects.create(
+            name=RoleName.objects.get(slug="secr"),
+            group=Group.objects.get(acronym="secretariat"),
+            address="IETF Secretariat <ietf-secretariat@ietf.org>",
+        )
+
     def test_valid_submit(self):
         "Valid Submit"
         nomcom_test_data()

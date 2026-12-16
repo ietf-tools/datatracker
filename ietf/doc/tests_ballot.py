@@ -12,6 +12,8 @@ from pyquery import PyQuery
 import debug                            # pyflakes:ignore
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser, User
+from django.template import Context, Template
 from django.test import RequestFactory
 from django.utils.text import slugify
 from django.urls import reverse as urlreverse
@@ -1638,4 +1640,43 @@ class ReturnToUrlTests(TestCase):
                 path, "draft-ietf-opsawg-ipfix-tcpo-v6eh", "998718"
             ),
             path,
+        )
+
+
+class BallotIconTests(TestCase):
+    def _render(self, user, path):
+        ad = Person.objects.get(user__username="ad")
+        draft = IndividualDraftFactory(
+            ad=ad, stream_id="ietf", states=[("draft", "active"), ("draft-iesg", "iesg-eva")]
+        )
+        ballot = create_ballot_if_not_open(None, draft, ad, "approve")
+        request = RequestFactory().get(path)
+        html = Template("{% load ballot_icon %}{% ballot_icon doc %}").render(
+            Context({"doc": draft, "user": user, "request": request})
+        )
+        return draft, ballot, PyQuery(html)("a.ballot-icon")
+
+    def test_request_path_is_encoded(self):
+        path = '/community/personal/a "b"=\'c\' <d>/'
+        encoded_path = "%2Fcommunity%2Fpersonal%2Fa+%22b%22%3D%27c%27+%3Cd%3E%2F"
+
+        draft, ballot, link = self._render(AnonymousUser(), path)
+        self.assertEqual(len(link), 1)
+        self.assertEqual(
+            sorted(link[0].attrib.keys()),
+            ["aria-label", "class", "data-bs-target", "data-bs-toggle", "href", "title"],
+        )
+        popup_url = urlreverse("ietf.doc.views_doc.ballot_popup", kwargs=dict(name=draft.name, ballot_id=ballot.pk))
+        self.assertEqual(link.attr("href"), f"{popup_url}?ballot_edit_return_point={encoded_path}")
+
+        draft, ballot, link = self._render(User.objects.get(username="ad"), path)
+        self.assertEqual(len(link), 1)
+        self.assertEqual(
+            sorted(link[0].attrib.keys()),
+            ["aria-label", "class", "data-bs-target", "data-bs-toggle", "href", "oncontextmenu", "title"],
+        )
+        edit_url = urlreverse("ietf.doc.views_ballot.edit_position", kwargs=dict(name=draft.name, ballot_id=ballot.pk))
+        self.assertEqual(
+            link.attr("oncontextmenu"),
+            f"window.location.href='{edit_url}?ballot_edit_return_point={encoded_path}';return false;",
         )
