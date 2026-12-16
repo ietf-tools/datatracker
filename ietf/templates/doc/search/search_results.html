@@ -10,40 +10,28 @@
         Too many documents match your query! Returning only a partial result ({{ meta.max }} matches).
     </div>
 {% endif %}
+{% regroup docs by search_heading as grouped_docs %}
+{% if grouped_tables %}
+    {# One heading and one table per group, so each group is a real section of the page. #}
+    {% for doc_group in grouped_docs %}
+        <h2 class="mt-4" id="{{ doc_group.grouper|slugify }}">
+            {{ doc_group.grouper|plural:doc_group.list }}
+            <small class="text-body-secondary">({{ doc_group.list|length }} {{"hit"|plural:doc_group.list }})</small>
+        </h2>
+        <table class="table table-sm table-striped tablesorter">
+            {% include "doc/search/search_results_thead.html" %}
+            <tbody>
+                {% for doc in doc_group.list %}
+                    {% include "doc/search/search_result_row.html" with show_ad_and_shepherd=meta.show_ad_and_shepherd %}
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endfor %}
+{% else %}
 {% if start_table %}
     <table class="table table-sm table-striped tablesorter">
-        <thead>
-            <tr>
-                <th scope="col"></th>
-                {% for h in meta.headers %}
-                    {% if h.title != "Title" %}
-                        <th scope="col" data-sort="{{ h.key }}"
-                            {% if h.title|slugify == "ipr" or h.title|slugify == "ad-shepherd" %}
-                              class="d-none d-sm-table-cell"
-                            {% elif h.title|slugify == 'date' %}
-                              data-default-sort="desc"
-                            {% endif %}>
-                            {% if "sort_url" in h %}
-                                <a href="{{ h.sort_url }}">
-                                    {{ h.title|cut:" " }}
-                                    {% if h.sorted and meta.max %}
-                                        {% if h.direction == "asc" %}
-                                            <i class="bi bi-caret-up"></i>
-                                        {% else %}
-                                            <i class="bi bi-caret-down"></i>
-                                        {% endif %}
-                                    {% endif %}
-                                </a>
-                            {% else %}
-                                {{ h.title|cut:" " }}
-                            {% endif %}
-                        </th>
-                    {% endif %}
-                {% endfor %}
-            </tr>
-        </thead>
+        {% include "doc/search/search_results_thead.html" %}
 {% endif %}
-{% regroup docs by search_heading as grouped_docs %}
 {% for doc_group in grouped_docs %}
     <tbody>
         <tr class="table-info">
@@ -60,3 +48,4 @@
     </tbody>
 {% endfor %}
 {% if end_table %}</table>{% endif %}
+{% endif %}
