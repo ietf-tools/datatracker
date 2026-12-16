@@ -65,7 +65,7 @@ opentelemetry-exporter-otlp-proto-http>=1.38.0
 pillow>=11.3.0
 psycopg2>=2.9.10
 pyang>=2.6.1
-pycountry>=26.2
+pycountry==26.2.16  # pinned because changes may require a migration
 pydyf>=0.12.1
 pyflakes>=3.4.0
 pyopenssl>=25.1.0  # Used by urllib3.contrib, which is used by PyQuery but not marked as a dependency
@@ -76,8 +76,6 @@ python-json-logger>=3.3.0
 python-magic==0.4.18    # Versions beyond the yanked .19 and .20 introduce form failures
 pymemcache>=4.0.0  # for django.core.cache.backends.memcached.PyMemcacheCache
 python-mimeparse>=2.0.0  # from TastyPie
-pytz==2025.2  # Pinned as changes need to be vetted for their effect on Meeting fields
-types-pytz==2025.2.0.20251108  # match pytz version
 typesense>=2.0.0
 requests>=2.32.4
 types-requests>=2.32.4
@@ -88,6 +86,7 @@ selenium>=4.34.2
 tblib>=3.1.0  # So that the django test runner provides tracebacks
 tlds>=2022042700  # Used to teach bleach about which TLDs currently exist
 tqdm>=4.70.0
+tzdata>=2026.6
 unidecode>=1.4.0
 urllib3>=2.5.0
 weasyprint>=66.0

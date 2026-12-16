@@ -203,12 +203,6 @@ On Windows, the zsh prompt can become incredibly slow because of the git status 
 git config oh-my-zsh.hide-info 1
 ```
 
-### Windows .ics files incorrectly linked
-
-When checking out the project on Windows, the `.ics` files are not correctly linked and will cause many tests to fail. To fix this issue, run the **Fix Windows Timezone File Linking** task in VS Code or run manually the script `docker/scripts/app-win32-timezone-fix.sh`
-
-The content of the source files will be copied into the target `.ics` files. Make sure not to add these modified files when committing code!
-
 ### Missing assets in the data folder
 
 Because including all assets in the image would significantly increase the file size, they are not included by default. You can however fetch them by running the **Fetch assets via rsync** task in VS Code or run manually the script `docker/scripts/app-rsync-extras.sh`

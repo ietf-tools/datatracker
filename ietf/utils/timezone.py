@@ -34,20 +34,13 @@ def _tzinfo(tz: Union[str, datetime.tzinfo, None]):
 
 
 def make_aware(dt, tz):
-    """Assign timezone to a naive datetime
-
-    Helper to deal with both pytz and zoneinfo type time zones. Can go away when pytz is removed.
-    """
+    """Assign timezone to a naive datetime"""
     tzinfo = _tzinfo(tz)
-    if hasattr(tzinfo, 'localize'):
-        return tzinfo.localize(dt)  # pytz-style
-    else:
-        return dt.replace(tzinfo=tzinfo)  # zoneinfo- / datetime.timezone-style
+    return dt.replace(tzinfo=tzinfo)
 
 
 def datetime_from_date(date, tz=None):
     """Get datetime at midnight on a given date"""
-    # accept either pytz or zoneinfo tzinfos until we get rid of pytz
     return make_aware(datetime.datetime(date.year, date.month, date.day), _tzinfo(tz))
 
 
@@ -90,7 +83,8 @@ def timezone_not_near_midnight():
     a time zone satisfying this constraint.
     """
     timezone_options = list(
-        available_timezones().difference(['Factory', 'localtime'])  # these two are not known to pytz
+        # drop a couple non-interesting time zones from consideration
+        available_timezones().difference(['Factory', 'localtime'])
     )
     tzname = random.choice(timezone_options)
     right_now = timezone.now().astimezone(ZoneInfo(tzname))
@@ -104,3 +98,45 @@ def timezone_not_near_midnight():
         if tries_left <= 0:
             raise RuntimeError('Unable to find a time zone not near midnight')
     return tzname
+
+
+# Timezones available for meetings. Selected from the timezone database to cover
+# existing meetings, plus national capitals, cities with a metro population over about
+# 3 million, plus a few to ensure complete coverage of hour offsets around the world.
+#
+# fmt: off
+MEETING_TIMEZONES = (
+    "Africa/Abidjan", "Africa/Accra", "Africa/Addis_Ababa", "Africa/Algiers",
+    "Africa/Cairo", "Africa/Casablanca", "Africa/Dakar", "Africa/Dar_es_Salaam",
+    "Africa/Douala", "Africa/Johannesburg", "Africa/Kampala", "Africa/Khartoum",
+    "Africa/Kinshasa", "Africa/Lagos", "Africa/Luanda", "Africa/Nairobi",
+    "America/Anchorage", "America/Argentina/Buenos_Aires", "America/Bahia",
+    "America/Bogota", "America/Caracas", "America/Chicago", "America/Denver",
+    "America/Detroit", "America/Edmonton", "America/Fortaleza", "America/Guatemala",
+    "America/Guayaquil", "America/Halifax", "America/Havana", "America/La_Paz",
+    "America/Lima", "America/Los_Angeles", "America/Mexico_City", "America/Monterrey",
+    "America/Montevideo", "America/New_York", "America/Noronha", "America/Nuuk",
+    "America/Panama", "America/Phoenix", "America/Port-au-Prince",
+    "America/Puerto_Rico", "America/Recife", "America/Santiago",
+    "America/Santo_Domingo", "America/Sao_Paulo", "America/St_Johns", "America/Toronto",
+    "America/Vancouver", "America/Winnipeg", "Asia/Almaty", "Asia/Amman",
+    "Asia/Baghdad", "Asia/Bangkok", "Asia/Beirut", "Asia/Colombo", "Asia/Dhaka",
+    "Asia/Dubai", "Asia/Ho_Chi_Minh", "Asia/Hong_Kong", "Asia/Irkutsk", "Asia/Jakarta",
+    "Asia/Jerusalem", "Asia/Kabul", "Asia/Kamchatka", "Asia/Karachi", "Asia/Kathmandu",
+    "Asia/Kolkata", "Asia/Krasnoyarsk", "Asia/Kuala_Lumpur", "Asia/Magadan",
+    "Asia/Manila", "Asia/Novosibirsk", "Asia/Omsk", "Asia/Pyongyang", "Asia/Riyadh",
+    "Asia/Seoul", "Asia/Shanghai", "Asia/Singapore", "Asia/Taipei", "Asia/Tehran",
+    "Asia/Tokyo", "Asia/Vladivostok", "Asia/Yakutsk", "Asia/Yangon",
+    "Asia/Yekaterinburg", "Atlantic/Azores", "Atlantic/Cape_Verde",
+    "Atlantic/Reykjavik", "Australia/Adelaide", "Australia/Brisbane",
+    "Australia/Darwin", "Australia/Melbourne", "Australia/Perth", "Australia/Sydney",
+    "Europe/Amsterdam", "Europe/Athens", "Europe/Berlin", "Europe/Brussels",
+    "Europe/Bucharest", "Europe/Budapest", "Europe/Copenhagen", "Europe/Dublin",
+    "Europe/Helsinki", "Europe/Istanbul", "Europe/Kyiv", "Europe/Lisbon",
+    "Europe/London", "Europe/Madrid", "Europe/Moscow", "Europe/Oslo", "Europe/Paris",
+    "Europe/Prague", "Europe/Rome", "Europe/Stockholm", "Europe/Vienna",
+    "Europe/Warsaw", "Europe/Zurich", "Pacific/Auckland", "Pacific/Fiji",
+    "Pacific/Honolulu", "Pacific/Kiritimati", "Pacific/Niue", "Pacific/Pago_Pago",
+    "UTC",
+)
+# fmt: on

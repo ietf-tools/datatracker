@@ -7,12 +7,11 @@ import datetime
 import io
 import os
 from functools import cached_property
+import zoneinfo
 
 import locale
 import pycountry
-import pytz
 import random
-import re
 import string
 
 from collections import namedtuple
@@ -49,7 +48,7 @@ from ietf.utils.decorators import memoize
 from ietf.utils.history import find_history_replacements_active_at, find_history_active_at
 from ietf.utils.storage import BlobShadowFileSystemStorage
 from ietf.utils.text import xslugify
-from ietf.utils.timezone import datetime_from_date, date_today
+from ietf.utils.timezone import datetime_from_date, date_today, MEETING_TIMEZONES
 from ietf.utils.models import ForeignKey
 from ietf.utils.validators import (
     MaxImageSizeValidator, WrappedValidator, validate_file_size, validate_mime_type,
@@ -72,16 +71,10 @@ COUNTRIES = (EMPTY_CHOICE,) + tuple(
         key=lambda x: locale.strxfrm(x[1]),  # locale-aware sort
     )
 )
-locale.setlocale(locale.LC_ALL, _stashed_locale)  # restore original settings
-
-_tzdata_ics_path = Path(settings.TZDATA_ICS_PATH)
 TIMEZONES = (EMPTY_CHOICE,) + tuple(
-    sorted(
-        (name, name)
-        for name in pytz.common_timezones
-        if name != "GMT" and not (_tzdata_ics_path / f"{name}.ics").is_symlink()
-    )
+    sorted((name, name) for name in MEETING_TIMEZONES)
 )
+locale.setlocale(locale.LC_ALL, _stashed_locale)  # restore original settings
 
 
 class Meeting(models.Model):
@@ -97,9 +90,8 @@ class Meeting(models.Model):
         help_text="The number of days the meeting lasts")
     city = models.CharField(blank=True, max_length=255)
     country = models.CharField(blank=True, max_length=2, choices=COUNTRIES)
-    # We can't derive time-zone from country, as there are some that have
-    # more than one timezone, and the pytz module doesn't provide timezone
-    # lookup information for all relevant city/country combinations.
+    # We can't derive time zone from country, as there are some that have more than one
+    # time zone and not all relevant city/country pairs exist in the timezone database.
     time_zone = models.CharField(max_length=255, choices=TIMEZONES, default='UTC')
     idsubmit_cutoff_day_offset_00 = models.IntegerField(blank=True,
         default=settings.IDSUBMIT_DEFAULT_CUTOFF_DAY_OFFSET_00,
@@ -444,23 +436,8 @@ class Meeting(models.Model):
 
     def tz(self):
         if not hasattr(self, '_cached_tz'):
-            self._cached_tz = pytz.timezone(self.time_zone)
+            self._cached_tz = zoneinfo.ZoneInfo(self.time_zone)
         return self._cached_tz
-
-    def vtimezone(self):
-        try:
-            tzfn = os.path.join(settings.TZDATA_ICS_PATH, self.time_zone + ".ics")
-            if os.path.exists(tzfn):
-                with io.open(tzfn) as tzf:
-                    icstext = tzf.read()
-                vtimezone = re.search("(?sm)(\nBEGIN:VTIMEZONE.*\nEND:VTIMEZONE\n)", icstext).group(1).strip()
-                if vtimezone:
-                    vtimezone += "\n"
-                return vtimezone
-        except IOError:
-            pass
-        return None
-
 
     def updated(self):
         # should be Meeting.modified, but we don't have that
@@ -505,7 +482,7 @@ class Meeting(models.Model):
 
     def meeting_start(self):
         """Meeting-local midnight at the start of the meeting date"""
-        return self.tz().localize(datetime.datetime.combine(self.date, datetime.time()))
+        return datetime.datetime.combine(self.date, datetime.time(), self.tz())
 
     def _groups_at_the_time(self):
         """Get dict mapping Group PK to appropriate Group or GroupHistory at meeting time
@@ -745,21 +722,27 @@ class TimeSlot(models.Model):
     def tz(self):
         return self.meeting.tz()
 
-    # Unused
-    # def tzname(self):
-    #     return self.tz().tzname(self.time)
-
     def utc_start_time(self):
-        return self.time.astimezone(pytz.utc)  # USE_TZ is True, so time is aware
+        return self.time.astimezone(datetime.UTC)  # USE_TZ is True, so time is aware
 
     def utc_end_time(self):
-        return self.time.astimezone(pytz.utc) + self.duration  # USE_TZ is True, so time is aware
+        return self.time.astimezone(datetime.UTC) + self.duration  # USE_TZ is True, so time is aware
 
     def local_start_time(self):
+        """Start time that stringifies in the meeting-local time zone
+        
+        n.b, when rendered in a template, the time zone attached to the datetime will
+        normally be ignored.
+        """
         return self.time.astimezone(self.tz())
 
     def local_end_time(self):
-        return (self.time.astimezone(pytz.utc) + self.duration).astimezone(self.tz())
+        """End time that stringifies in the meeting-local time zone
+
+        n.b., when rendered in a template, the time zone attached to the datetime will
+        normally be ignored.
+        """
+        return (self.time.astimezone(datetime.UTC) + self.duration).astimezone(self.tz())
 
     # Unused
     #

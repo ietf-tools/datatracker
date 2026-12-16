@@ -1300,8 +1300,8 @@ def update_interim_session_assignment(form):
     """
     session = form.instance
     meeting = session.meeting
-    time = meeting.tz().localize(
-        datetime.datetime.combine(form.cleaned_data['date'], form.cleaned_data['time'])
+    time = datetime.datetime.combine(
+        form.cleaned_data["date"], form.cleaned_data["time"], meeting.tz()
     )
     if session.official_timeslotassignment():
         slot = session.official_timeslotassignment().timeslot

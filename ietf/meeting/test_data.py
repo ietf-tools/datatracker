@@ -26,9 +26,7 @@ from ietf.utils.timezone import date_today
 def make_interim_meeting(group,date,status='sched',tz='UTC'):
     system_person = Person.objects.get(name="(System)")
     meeting = create_interim_meeting(group=group,date=date,timezone=tz)
-    time = meeting.tz().localize(
-        datetime.datetime.combine(date, datetime.time(9))
-    )
+    time = datetime.datetime.combine(date, datetime.time(9), meeting.tz())
     session = SessionFactory(meeting=meeting, group=group,
                              attendees=10,
                              requested_duration=datetime.timedelta(minutes=20),
@@ -109,34 +107,22 @@ def make_meeting_test_data(meeting=None, create_interims=False):
     tz = meeting.tz()
     slot1 = TimeSlot.objects.create(meeting=meeting, type_id='regular', location=room,
                                     duration=datetime.timedelta(minutes=60),
-                                    time=tz.localize(
-                                        datetime.datetime.combine(session_date, datetime.time(9, 30))
-                                    ))
+                                    time=datetime.datetime.combine(session_date, datetime.time(9, 30), tz))
     slot2 = TimeSlot.objects.create(meeting=meeting, type_id='regular', location=room,
                                     duration=datetime.timedelta(minutes=60),
-                                    time=tz.localize(
-                                        datetime.datetime.combine(session_date, datetime.time(10, 50))
-                                    ))
+                                    time=datetime.datetime.combine(session_date, datetime.time(10, 50), tz))
     breakfast_slot = TimeSlot.objects.create(meeting=meeting, type_id="lead", location=breakfast_room,
                                     duration=datetime.timedelta(minutes=90),
-                                    time=tz.localize(
-                                        datetime.datetime.combine(session_date, datetime.time(7,0))
-                                    ))
+                                    time=datetime.datetime.combine(session_date, datetime.time(7,0), tz))
     reg_slot = TimeSlot.objects.create(meeting=meeting, type_id="reg", location=reg_room,
                                        duration=datetime.timedelta(minutes=480),
-                                       time=tz.localize(
-                                           datetime.datetime.combine(session_date, datetime.time(9,0))
-                                       ))
+                                       time=datetime.datetime.combine(session_date, datetime.time(9,0), tz))
     break_slot = TimeSlot.objects.create(meeting=meeting, type_id="break", location=break_room,
                                          duration=datetime.timedelta(minutes=90),
-                                         time=tz.localize(
-                                             datetime.datetime.combine(session_date, datetime.time(7,0))
-                                         ))
+                                         time=datetime.datetime.combine(session_date, datetime.time(7,0), tz))
     plenary_slot = TimeSlot.objects.create(meeting=meeting, type_id="plenary", location=room,
                                          duration=datetime.timedelta(minutes=60),
-                                         time=tz.localize(
-                                             datetime.datetime.combine(session_date, datetime.time(11,0))
-                                         ))
+                                         time=datetime.datetime.combine(session_date, datetime.time(11,0), tz))
     # mars WG
     mars = Group.objects.get(acronym='mars')
     mars_session = SessionFactory(meeting=meeting, group=mars,

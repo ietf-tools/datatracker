@@ -1,5 +1,4 @@
-# Copyright The IETF Trust 2020-2021, All Rights Reserved
-# -*- coding: utf-8 -*-
+# Copyright The IETF Trust 2020-2026, All Rights Reserved
 
 # This command generates a Meeting (IETF 999) with Rooms, TimeSlots, Sessions and Constraints.
 # It is mainly meant to support the development of the Automatic Schedule Builder, by
@@ -46,7 +45,7 @@ import debug                            # pyflakes:ignore
 
 import socket
 import datetime
-import pytz
+import zoneinfo
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -75,12 +74,12 @@ class Command(BaseCommand):
 
     def _meeting_datetime(self, day, *time_args):
         """Generate a datetime on a meeting day"""
-        return self.meeting_tz.localize(
-            datetime.datetime.combine(
-                self.start_date,
-                datetime.time(*time_args)
-            ) + datetime.timedelta(days=day)
-        )
+        return datetime.datetime.combine(
+            self.start_date,
+            datetime.time(*time_args),
+            self.meeting_tz,
+        ) + datetime.timedelta(days=day)
+
 
     def handle(self, *args, **options):
         if socket.gethostname().split('.')[0] in ['core3', 'ietfa', 'ietfb', 'ietfc', ]:
@@ -98,8 +97,8 @@ class Command(BaseCommand):
                 self.stderr.write("Test meeting IETF 999 does not exist; nothing to do.\n")
         else:
             try:
-                self.meeting_tz = pytz.timezone(meeting_tzname)
-            except pytz.UnknownTimeZoneError:
+                self.meeting_tz = zoneinfo.ZoneInfo(meeting_tzname)
+            except KeyError:
                 raise CommandError("{} is not a recognized time zone.".format(meeting_tzname))
 
             if Meeting.objects.filter(number='999').exists():

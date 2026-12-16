@@ -5,11 +5,12 @@ import datetime
 import io
 import itertools
 import json
+import zoneinfo
+
 import math
 import mimetypes
 import os
 
-import pytz
 import re
 import tarfile
 
@@ -1522,7 +1523,7 @@ def edit_meeting_timeslots_and_misc_sessions(request, num=None, owner=None, name
                     meeting=meeting,
                     type=c['type'],
                     name=c['name'],
-                    time=meeting.tz().localize(datetime.datetime.combine(c['day'], c['time'])),
+                    time=datetime.datetime.combine(c['day'], c['time'], meeting.tz()),
                     duration=c['duration'],
                     location=c['location'],
                     show_location=c['show_location'],
@@ -1571,7 +1572,9 @@ def edit_meeting_timeslots_and_misc_sessions(request, num=None, owner=None, name
 
                 timeslot.type = c['type']
                 timeslot.name = c['name']
-                timeslot.time = meeting.tz().localize(datetime.datetime.combine(c['day'], c['time']))
+                timeslot.time = datetime.datetime.combine(
+                    c["day"], c["time"], meeting.tz()
+                )
                 timeslot.duration = c['duration']
                 timeslot.location = c['location']
                 timeslot.show_location = c['show_location']
@@ -2511,7 +2514,7 @@ def generate_agenda_ical_precomp(agenda_data):
             else:
                 resched_start = datetime.datetime.fromisoformat(
                     resched_to["startDateTime"]
-                ).astimezone(pytz.timezone(meeting_data["timezone"]))
+                ).astimezone(zoneinfo.ZoneInfo(meeting_data["timezone"]))
                 dur = datetime.timedelta(seconds=resched_to["duration"])
                 resched_end = resched_start + dur
                 formatted_start = resched_start.strftime("%A %H:%M")
@@ -2634,7 +2637,7 @@ def generate_agenda_ical(schedule, assignments):
         event.add("dtend", item.timeslot.utc_end_time())
 
         # DTSTAMP: when the event was created or last modified (in UTC)
-        dtstamp = item.timeslot.modified.astimezone(pytz.UTC)
+        dtstamp = item.timeslot.modified.astimezone(datetime.UTC)
         event.add("dtstamp", dtstamp)
 
         description_parts = [item.timeslot.name]
@@ -2958,13 +2961,13 @@ def agenda_json(request, num=None):
     last_modified = meetinfo and meetinfo[0]['modified']
 
     for obj in meetinfo:
-        obj['modified'] = obj['modified'].astimezone(pytz.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        obj['modified'] = obj['modified'].astimezone(datetime.UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
 
     data = {"%s"%num: meetinfo}
 
     response = HttpResponse(json.dumps(data, indent=2, sort_keys=True), content_type='application/json;charset=%s'%settings.DEFAULT_CHARSET)
     if last_modified:
-        last_modified = last_modified.astimezone(pytz.utc)
+        last_modified = last_modified.astimezone(datetime.UTC)
         response['Last-Modified'] = format_date_time(timegm(last_modified.timetuple()))
     return response
 
@@ -4914,14 +4917,26 @@ def upcoming(request):
     entries.extend(list(interim_sessions))
     entries.sort(
         key=lambda o: (
-            pytz.utc.localize(datetime.datetime.combine(o.date, datetime.datetime.min.time())) if isinstance(o, Meeting) else o.official_timeslotassignment().timeslot.utc_start_time(),
+            (
+                datetime.datetime.combine(o.date, datetime.time.min, datetime.UTC)
+                if isinstance(o, Meeting)
+                else o.official_timeslotassignment().timeslot.utc_start_time()
+            ),
             o.number if isinstance(o, Meeting) else o.meeting.number,
         )
     )
     for o in entries:
         if isinstance(o, Meeting):
-            o.start_timestamp = int(pytz.utc.localize(datetime.datetime.combine(o.date, datetime.time.min)).timestamp())
-            o.end_timestamp = int(pytz.utc.localize(datetime.datetime.combine(o.end_date(), datetime.time.max)).timestamp())
+            o.start_timestamp = int(
+                datetime.datetime.combine(
+                    o.date, datetime.time.min, datetime.UTC
+                ).timestamp()
+            )
+            o.end_timestamp = int(
+                datetime.datetime.combine(
+                    o.end_date(), datetime.time.max, datetime.UTC
+                ).timestamp()
+            )
         else:
             o.start_timestamp = int(o.official_timeslotassignment().timeslot.utc_start_time().timestamp())
             o.end_timestamp = int(o.official_timeslotassignment().timeslot.utc_end_time().timestamp())
@@ -5034,7 +5049,7 @@ def render_important_dates_ical(meetings, request):
             else:
                 event.add("dtstart", datetime.datetime.combine(
                     important_date.date, 
-                    datetime.time(23, 59, 0, tzinfo=pytz.UTC))
+                    datetime.time(23, 59, 0, tzinfo=datetime.UTC))
                 )
 
             event.add("transp", "TRANSPARENT")
@@ -5393,7 +5408,7 @@ def create_timeslot(request, num):
         if form.is_valid():
             bulk_create_timeslots(
                 meeting,
-                [meeting.tz().localize(datetime.datetime.combine(day, form.cleaned_data['time']))
+                [datetime.datetime.combine(day, form.cleaned_data['time'], meeting.tz())
                  for day in form.cleaned_data.get('days', [])],
                 form.cleaned_data['locations'],
                 dict(

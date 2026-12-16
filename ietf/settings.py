@@ -1,5 +1,4 @@
 # Copyright The IETF Trust 2007-2026, All Rights Reserved
-# -*- coding: utf-8 -*-
 
 
 # Django settings for ietf project.
@@ -12,7 +11,7 @@ import datetime
 import pathlib
 import warnings
 from hashlib import sha384
-from typing import Any, Dict, List, Tuple # pyflakes:ignore
+from typing import Any  # pyflakes:ignore
 from django.http import UnreadablePostError
 
 # DeprecationWarnings are suppressed by default, enable them
@@ -22,8 +21,6 @@ warnings.simplefilter("always", DeprecationWarning)
 warnings.filterwarnings("ignore", "Log out via GET requests is deprecated")  # caused by oidc_provider
 warnings.filterwarnings("ignore", message="The django.utils.timezone.utc alias is deprecated.", module="oidc_provider")
 warnings.filterwarnings("ignore", message="The django.utils.datetime_safe module is deprecated.", module="tastypie")
-warnings.filterwarnings("ignore", message="The USE_DEPRECATED_PYTZ setting,")  # https://github.com/ietf-tools/datatracker/issues/5635
-warnings.filterwarnings("ignore", message="The is_dst argument to make_aware\\(\\)")  # caused by django-filters when USE_DEPRECATED_PYTZ is true 
 warnings.filterwarnings("ignore", message="The USE_L10N setting is deprecated.")  # https://github.com/ietf-tools/datatracker/issues/5648
 
 # Other DeprecationWarnings
@@ -34,7 +31,6 @@ warnings.filterwarnings("ignore", message="co_lnotab is deprecated", module="cov
 warnings.filterwarnings("ignore", message="datetime.datetime.utcnow\\(\\) is deprecated", module="botocore.auth")
 warnings.filterwarnings("ignore", message="datetime.datetime.utcnow\\(\\) is deprecated", module="oic.utils.time_util")
 warnings.filterwarnings("ignore", message="datetime.datetime.utcfromtimestamp\\(\\) is deprecated", module="oic.utils.time_util")
-warnings.filterwarnings("ignore", message="datetime.datetime.utcfromtimestamp\\(\\) is deprecated", module="pytz.tzinfo")
 warnings.filterwarnings("ignore", message="'instantiateVariableFont' is deprecated", module="weasyprint")
 
 
@@ -63,8 +59,8 @@ IETF_DOMAIN = 'ietf.org'
 
 # Overriden in settings_local
 ADMINS = [
-    ('Tools Help', 'tools-help@ietf.org'),
-]                                       # type: List[Tuple[str, str]]
+    ("Tools Help", "tools-help@ietf.org"),
+]  # type: list[tuple[str, str]]
 
 BUG_REPORT_EMAIL = "tools-help@ietf.org"
 
@@ -150,7 +146,6 @@ USE_I18N = False
 USE_L10N = False
 
 USE_TZ = True
-USE_DEPRECATED_PYTZ = True  # supported until Django 5
 
 # The DjangoDivFormRenderer is a transitional class that opts in to defaulting to the div.html
 # template for formsets. This will become the default behavior in Django 5.0. This configuration
@@ -412,7 +407,7 @@ TEMPLATES = [
             ]
         },
     },
-]                                       # type: List[Dict[str,Any]]
+]                                       # type: list[dict[str, Any]]
 
 if DEBUG:
     TEMPLATES[0]['OPTIONS']['string_if_invalid'] = "** No value found for '%s' **"
@@ -1175,9 +1170,6 @@ GHOSTSCRIPT_COMMAND = "/usr/bin/gs"
 # Generation of bibxml files (currently only for Internet-Drafts)
 BIBXML_BASE_PATH = '/a/ietfdata/derived/bibxml'
 
-# Timezone files for iCalendar
-TZDATA_ICS_PATH = BASE_DIR + '/../vzic/zoneinfo/'
-
 DATATRACKER_MAX_UPLOAD_SIZE = 40960000
 PPT2PDF_COMMAND = [
     "/usr/bin/soffice",
@@ -1233,11 +1225,11 @@ BADNESS_MUCHTOOBIG = 500
 
 # Set debug apps in settings_local.DEV_APPS
 
-DEV_APPS = []                           # type: List[str]
-DEV_PRE_APPS = []                       # type: List[str]
+DEV_APPS = []  # type: list[str]
+DEV_PRE_APPS = []  # type: list[str]
 DEV_MIDDLEWARE = ()
 
-PROD_PRE_APPS = []                      # type: List[str]
+PROD_PRE_APPS = []  # type: list[str]
 
 # django-debug-toolbar and the debug listing of sql queries at the bottom of
 # each page when in dev mode can overlap in functionality, and can slow down
@@ -1248,7 +1240,7 @@ PROD_PRE_APPS = []                      # type: List[str]
 #        'ietf.context_processors.sql_debug',
 #    ]
 #
-DEV_TEMPLATE_CONTEXT_PROCESSORS = []    # type: List[str]
+DEV_TEMPLATE_CONTEXT_PROCESSORS = []  # type: list[str]
 
 # Domain which hosts draft and wg alias lists
 DRAFT_ALIAS_DOMAIN = IETF_DOMAIN

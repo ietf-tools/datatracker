@@ -53,10 +53,9 @@ class AgendaKeywordTaggerTests(TestCase):
         # groups.
 
         if historic:
-            history_time = meeting.tz().localize(
-                datetime.datetime.combine(meeting.date, datetime.time())
-                - datetime.timedelta(days=1)
-            )
+            history_time = datetime.datetime.combine(
+                meeting.date, datetime.time.min, meeting.tz()
+            ) - datetime.timedelta(days=1)
             expected_group = GroupHistoryFactory(group=group, time=history_time)
             if historic == 'parent':
                 expected_area = GroupHistoryFactory(group=group.parent,time=history_time)  
@@ -496,8 +495,8 @@ class InterimTests(TestCase):
     def test_create_interim_session_conferences(self, mock):
         mock_conf_mgr = mock.return_value  # "instance" seen by the internals
         sessions = [
-            SessionFactory(meeting__type_id='interim', meeting__time_zone='america/halifax', remote_instructions='junk'),
-            SessionFactory(meeting__type_id='interim', meeting__time_zone='asia/kuala_lumpur', remote_instructions=''),
+            SessionFactory(meeting__type_id='interim', meeting__time_zone='America/Halifax', remote_instructions='junk'),
+            SessionFactory(meeting__type_id='interim', meeting__time_zone='Asia/Kuala_Lumpur', remote_instructions=''),
         ]
         timeslots = [
             session.official_timeslotassignment().timeslot for session in sessions
