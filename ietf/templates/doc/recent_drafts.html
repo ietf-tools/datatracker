@@ -16,7 +16,7 @@
             <small class="text-body-secondary">{{ pages }} pages</small>
         {% endif %}
     </h1>
-    {% include "doc/search/search_results.html" with start_table=True end_table=True %}
+    {% include "doc/search/search_results.html" with grouped_tables=True %}
 {% endcache %}
 {% endblock %}
 {% block js %}

@@ -1023,6 +1023,9 @@ class SearchTests(TestCase):
             StateDocEventFactory(doc=draft, state=('draft-iesg','ad-eval'), time=timezone.now()-datetime.timedelta(days=[1,15,29][index]))
             draft.action_holders.set([PersonFactory()])
 
+        # And one that is active but not with the IESG, so the page has two sections
+        WgDraftFactory(states=[('draft','active')])
+
         # And one draft that should not show (with the default of 7 days to view)
         old = WgDraftFactory()
         old.docevent_set.filter(newrevisiondocevent__isnull=False).update(time=timezone.now()-datetime.timedelta(days=8))
@@ -1032,7 +1035,14 @@ class SearchTests(TestCase):
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
         q = PyQuery(r.content)
-        self.assertEqual(len(q('td.doc')),3)
+        self.assertEqual(len(q('td.doc')),4)
+        # Each section is a real heading with its own table
+        headings = q('#content h2.mt-4')
+        self.assertEqual(len(headings), 2)
+        self.assertEqual(len(q('#content table.tablesorter')), 2)
+        for h in headings.items():
+            self.assertTrue(h.attr('id'))
+            self.assertIn('hit', h.text())
         self.assertTrue(q('td.status span.text-bg-warning[title*="%s"]' % "for 15 days"))
         self.assertTrue(q('td.status span.text-bg-danger[title*="%s"]' % "for 29 days"))
         for ah in [draft.action_holders.first() for draft in drafts]:
