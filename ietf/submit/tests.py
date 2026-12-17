@@ -54,7 +54,7 @@ from ietf.submit.checkers import (DraftIdnitsChecker, DraftIdnits3Checker, Draft
                                   is_model_file_name)
 from ietf.submit.factories import SubmissionFactory, SubmissionExtResourceFactory
 from ietf.submit.forms import SubmissionBaseUploadForm, SubmissionAutoUploadForm
-from ietf.submit.models import Submission, Preapproval, SubmissionExtResource
+from ietf.submit.models import Submission, SubmissionEvent, Preapproval, SubmissionExtResource
 from ietf.submit.parsers.plain_parser import PlainParser
 from ietf.submit.tasks import (cancel_stale_submissions, process_and_accept_uploaded_submission_task,
                                process_uploaded_submission_task)
@@ -1905,6 +1905,13 @@ class SubmitTests(BaseSubmitTestCase):
         # r, q, m = self.submit_bad_doc_name_with_ext(name_in_doc="draft-foo-bar-00.txt", name_in_post="draft-foo-bar-00.txt", formats=["txt"])
         # self.assertIn('Did you include a filename extension in the name by mistake?', m)
         r = self.submit_bad_doc_name_with_ext(name_in_doc="draft-foo-bar-00.xml", name_in_post="draft-foo-bar-00.xml", formats=["xml"])
+        self.assertContains(r, "docName attribute of the top-level &lt;rfc/&gt; element")
+        self.assertContains(r, "ends with a file extension (&quot;.xml&quot;)")
+        self.assertContains(r, "Please change it to &quot;draft-foo-bar-00&quot;")
+        r = self.submit_bad_doc_name_with_ext(name_in_doc="draft-foo-bar-00.txt", name_in_post="draft-foo-bar-00.xml", formats=["xml"])
+        self.assertContains(r, "ends with a file extension (&quot;.txt&quot;)")
+        # A docName with no revision and no extension keeps the generic message
+        r = self.submit_bad_doc_name_with_ext(name_in_doc="draft-foo-bar", name_in_post="draft-foo-bar.xml", formats=["xml"])
         self.assertContains(r, "Could not extract a valid Internet-Draft revision from the XML")
         r = self.submit_bad_doc_name_with_ext(name_in_doc="../malicious-name-in-content-00", name_in_post="../malicious-name-in-post-00.xml", formats=["xml"])
         self.assertContains(r, "Did you include a filename extension in the name by mistake?")
@@ -2263,6 +2270,57 @@ class SubmitTests(BaseSubmitTestCase):
             [str(r) for r in draft.docextresource_set.all()],
             [str(r) for r in submission.external_resources.all()],
         )
+
+    def _cancelled_status_page(self, event_descs, **submission_kwargs):
+        submission = SubmissionFactory(state_id="cancel", **submission_kwargs)
+        for desc in event_descs:
+            SubmissionEvent.objects.create(submission=submission, desc=desc)
+        r = self.client.get(
+            urlreverse("ietf.submit.views.submission_status", kwargs=dict(submission_id=submission.pk))
+        )
+        self.assertEqual(r.status_code, 200)
+        return PyQuery(r.content)
+
+    def test_submission_status_rejected(self):
+        """A submission rejected during processing leads with the reason"""
+        q = self._cancelled_status_page(
+            ["Uploaded submission", "Submission rejected: Text title (A) disagrees with XML title (B)"]
+        )
+        alert = q("#content p.alert-danger")
+        self.assertEqual(len(alert), 1)
+        self.assertIn("This submission was rejected: Text title (A) disagrees with XML title (B)", alert.text())
+        # Nothing was extracted or checked, so there is nothing to show but the reason
+        self.assertNotIn("No submission checks were applied", q("#content").text())
+        self.assertNotIn("Meta-data from the submission", q("#content").text())
+        # ...and the history still has it
+        self.assertIn("Submission rejected: Text title (A)", q("#content").text())
+
+    def test_submission_status_rejected_with_metadata(self):
+        """Meta-data that was extracted before the rejection is still shown"""
+        q = self._cancelled_status_page(
+            ["Submission rejected: Submitter (X) is not one of the document authors"],
+            title="A Title",
+        )
+        self.assertIn("This submission was rejected", q("#content p.alert-danger").text())
+        self.assertIn("Meta-data from the submission", q("#content").text())
+
+    def test_submission_status_rejected_system_error(self):
+        q = self._cancelled_status_page(["Submission rejected: A system error occurred while processing the submission."])
+        alert = q("#content p.alert-danger")
+        self.assertEqual(len(alert), 1)
+        self.assertIn("cancelled due to a system error", alert.text())
+        self.assertNotIn("was rejected", alert.text())
+
+    def test_submission_status_cancelled_is_not_an_error(self):
+        """Cancelling or expiring a submission is not shown as an error"""
+        q = self._cancelled_status_page(["Uploaded submission", "Cancelled submission"], title="A Title")
+        self.assertEqual(len(q("#content p.alert-danger")), 0)
+        self.assertIn("has been cancelled", q("#content p.alert-info").text())
+        self.assertIn("Meta-data from the submission", q("#content").text())
+
+        q = self._cancelled_status_page(["Uploaded submission", "Cancelled expired submission"])
+        self.assertEqual(len(q("#content p.alert-danger")), 0)
+        self.assertIn("cancelled because it expired", q("#content p.alert-info").text())
 
     def test_submission_status_labels_extresource_changes(self):
         """Added or removed labels should be present for changed external resources"""
@@ -3832,6 +3890,16 @@ class ValidateSubmissionFilenameTests(BaseSubmitTestCase):
             msg = validate_submission_name(n)
             self.assertIsNotNone(msg)
 
+        # An extension after the revision gets a specific message, whatever the extension is
+        for n, ext in (
+            ("draft-includes-filename-extension-01.txt", "txt"),
+            ("draft-includes-filename-extension-01.XML", "XML"),
+            ("draft-includes-filename-extension-01.v3.xml", "v3.xml"),
+        ):
+            msg = validate_submission_name(n)
+            self.assertIn(f'(".{ext}")', msg)
+            self.assertIn('Please change it to "draft-includes-filename-extension-01"', msg)
+
     def test_validate_submission_rev(self):
         # This test needs BaseSubmitTestCase
         ind_doc = IndividualDraftFactory()
@@ -3884,9 +3952,13 @@ class SubmissionStatusTests(BaseSubmitTestCase):
                 "ietf.submit.views.submission_status",
                 kwargs={"submission_id": submission.pk},
             )
+            # A cancelled submission with nothing applied has no checks section at all
+            assert_no_checks = (
+                self.assertNotContains if state_slug == "cancel" else self.assertContains
+            )
             # No checks
             r = self.client.get(url)
-            self.assertContains(
+            assert_no_checks(
                 r,
                 "No submission checks were applied to your Internet-Draft.",
                 status_code=200,
@@ -3896,7 +3968,7 @@ class SubmissionStatusTests(BaseSubmitTestCase):
                 checker="yang validation", passed=None, message="Yang message"
             )
             r = self.client.get(url)
-            self.assertContains(
+            assert_no_checks(
                 r,
                 "No submission checks were applied to your Internet-Draft.",
                 status_code=200,
