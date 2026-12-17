@@ -32,7 +32,7 @@ from ietf.meeting.models import Meeting
 from ietf.message.models import Message
 from ietf.name.models import FormalLanguageName, GroupTypeName
 from ietf.submit.models import Submission, Preapproval, SubmissionExtResource
-from ietf.submit.utils import validate_submission_name, validate_submission_rev, validate_submission_document_date, remote_ip
+from ietf.submit.utils import submission_name_extension_error, validate_submission_name, validate_submission_rev, validate_submission_document_date, remote_ip
 from ietf.submit.parsers.plain_parser import PlainParser
 from ietf.submit.parsers.xml_parser import XMLParser
 from ietf.utils.draft import PlaintextDraft
@@ -187,6 +187,14 @@ class SubmissionBaseUploadForm(forms.Form):
                         "revision number.", 
                         code="parse_error_filename",
                     )
+                # A docName copied from a filename is the most common cause of a missing
+                # revision. Say exactly what to change.
+                extension_error = submission_name_extension_error(
+                    xml_draft.xmlroot.attrib.get("docName", ""),
+                    what="docName attribute of the top-level <rfc/> element",
+                )
+                if extension_error:
+                    raise forms.ValidationError(extension_error, code="parse_error_docname_extension")
                 if not xml_draft.revision:
                     raise forms.ValidationError(
                         "Could not extract a valid Internet-Draft revision from the XML.  "

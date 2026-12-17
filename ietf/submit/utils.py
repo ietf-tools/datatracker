@@ -147,7 +147,26 @@ def has_been_replaced_by(name):
 
     return None
 
+def submission_name_extension_error(name, what="name"):
+    """Return an error message if name is "<name>-NN.<extension>", otherwise None
+
+    Draft names cannot contain a ".", so anything after one that follows a revision is
+    extraneous, whatever the extension is.
+    """
+    match = re.match(r"^(?P<name>[^.]+-[0-9][0-9])\.(?P<ext>[^.-][^-]*)$", name)
+    if match is None:
+        return None
+    return (
+        f'The {what} "{name}" ends with a file extension (".{match.group("ext")}"). '
+        "It must be the Internet-Draft name and revision only, without a file extension. "
+        f'Please change it to "{match.group("name")}".'
+    )
+
+
 def validate_submission_name(name):
+    extension_error = submission_name_extension_error(name)
+    if extension_error:
+        return extension_error
     if not re.search(r'^draft-[a-z][-a-z0-9]{0,43}(-\d\d)?$', name):
         if re.search(r'-\d\d$', name):
             name = name[:-3]

@@ -1905,6 +1905,13 @@ class SubmitTests(BaseSubmitTestCase):
         # r, q, m = self.submit_bad_doc_name_with_ext(name_in_doc="draft-foo-bar-00.txt", name_in_post="draft-foo-bar-00.txt", formats=["txt"])
         # self.assertIn('Did you include a filename extension in the name by mistake?', m)
         r = self.submit_bad_doc_name_with_ext(name_in_doc="draft-foo-bar-00.xml", name_in_post="draft-foo-bar-00.xml", formats=["xml"])
+        self.assertContains(r, "docName attribute of the top-level &lt;rfc/&gt; element")
+        self.assertContains(r, "ends with a file extension (&quot;.xml&quot;)")
+        self.assertContains(r, "Please change it to &quot;draft-foo-bar-00&quot;")
+        r = self.submit_bad_doc_name_with_ext(name_in_doc="draft-foo-bar-00.txt", name_in_post="draft-foo-bar-00.xml", formats=["xml"])
+        self.assertContains(r, "ends with a file extension (&quot;.txt&quot;)")
+        # A docName with no revision and no extension keeps the generic message
+        r = self.submit_bad_doc_name_with_ext(name_in_doc="draft-foo-bar", name_in_post="draft-foo-bar.xml", formats=["xml"])
         self.assertContains(r, "Could not extract a valid Internet-Draft revision from the XML")
         r = self.submit_bad_doc_name_with_ext(name_in_doc="../malicious-name-in-content-00", name_in_post="../malicious-name-in-post-00.xml", formats=["xml"])
         self.assertContains(r, "Did you include a filename extension in the name by mistake?")
@@ -3831,6 +3838,16 @@ class ValidateSubmissionFilenameTests(BaseSubmitTestCase):
         for n in bad_names:
             msg = validate_submission_name(n)
             self.assertIsNotNone(msg)
+
+        # An extension after the revision gets a specific message, whatever the extension is
+        for n, ext in (
+            ("draft-includes-filename-extension-01.txt", "txt"),
+            ("draft-includes-filename-extension-01.XML", "XML"),
+            ("draft-includes-filename-extension-01.v3.xml", "v3.xml"),
+        ):
+            msg = validate_submission_name(n)
+            self.assertIn(f'(".{ext}")', msg)
+            self.assertIn('Please change it to "draft-includes-filename-extension-01"', msg)
 
     def test_validate_submission_rev(self):
         # This test needs BaseSubmitTestCase
