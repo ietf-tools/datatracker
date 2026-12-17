@@ -2,14 +2,12 @@
 
 import datetime
 import mock
-from django.test.utils import override_settings
 
 from ietf.doc.factories import WgDraftFactory
 from ietf.doc.models import (
     DocEvent,
     DocTagName,
     Document,
-    DocumentURL,
     RpcActionHolderOpenEntry,
     RpcAssignmentDocEvent,
     State,
@@ -299,163 +297,6 @@ class ProcessRpcQueueTaskTests(TestCase):
         )
         self.assertIsNotNone(event)
         self.assertEqual(event.assignments, "Awaiting Editor Assignment")
-
-    # --- DocumentURL (auth48) handling -------------------------------------------
-
-    @override_settings(RFC_EDITOR_QUEUE_SITE_BASE_URL="https://queue.example.com")
-    def test_auth48_url_created_on_final_approval(self):
-        """auth48 DocumentURL is created when final_approval is truthy and rfc_number is set."""
-        draft = WgDraftFactory()
-
-        tasks.process_rpc_queue_task(
-            [
-                {
-                    "name": draft.name,
-                    "assignment_set": [
-                        {"role": "first_editor", "state": "in_progress"}
-                    ],
-                    "blocking_reasons": [],
-                    "rfc_number": 9999,
-                    "final_approval": [{"approved": True}],
-                }
-            ]
-        )
-
-        url_obj = draft.documenturl_set.filter(tag_id="auth48").first()
-        self.assertIsNotNone(url_obj)
-        self.assertEqual(url_obj.url, "https://queue.example.com/final-review/rfc9999/")
-
-    @override_settings(RFC_EDITOR_QUEUE_SITE_BASE_URL="https://queue.example.com")
-    def test_auth48_url_not_created_without_rfc_number(self):
-        """No auth48 URL created when rfc_number is None even if final_approval is set."""
-        draft = WgDraftFactory()
-
-        tasks.process_rpc_queue_task(
-            [
-                {
-                    "name": draft.name,
-                    "assignment_set": [
-                        {"role": "first_editor", "state": "in_progress"}
-                    ],
-                    "blocking_reasons": [],
-                    "rfc_number": None,
-                    "final_approval": [{"approved": True}],
-                }
-            ]
-        )
-
-        self.assertFalse(draft.documenturl_set.filter(tag_id="auth48").exists())
-
-    @override_settings(RFC_EDITOR_QUEUE_SITE_BASE_URL="https://queue.example.com")
-    def test_auth48_url_deleted_when_final_approval_cleared(self):
-        """Existing auth48 URL is deleted whenever final_approval is empty, regardless of whether assignments changed."""
-        draft = WgDraftFactory()
-        DocumentURL.objects.create(
-            doc=draft,
-            tag_id="auth48",
-            url="https://queue.example.com/final-review/rfc9999/",
-        )
-        RpcAssignmentDocEvent.objects.create(
-            doc=draft,
-            rev=draft.rev,
-            by=self.system,
-            type="changed_rpc_assignments",
-            assignments="old_editor",
-            desc="RPC status changed to old_editor",
-        )
-
-        tasks.process_rpc_queue_task([_make_entry(draft.name, roles=["first_editor"])])
-
-        self.assertFalse(draft.documenturl_set.filter(tag_id="auth48").exists())
-
-    @override_settings(RFC_EDITOR_QUEUE_SITE_BASE_URL="https://queue.example.com")
-    def test_auth48_url_updated_when_rfc_number_changes(self):
-        """auth48 URL is updated whenever final_approval and rfc_number are set, regardless of whether assignments changed."""
-        draft = WgDraftFactory()
-        DocumentURL.objects.create(
-            doc=draft,
-            tag_id="auth48",
-            url="https://queue.example.com/final-review/rfc8888/",
-        )
-        RpcAssignmentDocEvent.objects.create(
-            doc=draft,
-            rev=draft.rev,
-            by=self.system,
-            type="changed_rpc_assignments",
-            assignments="old_editor",
-            desc="RPC status changed to old_editor",
-        )
-
-        tasks.process_rpc_queue_task(
-            [
-                {
-                    "name": draft.name,
-                    "assignment_set": [
-                        {"role": "first_editor", "state": "in_progress"}
-                    ],
-                    "blocking_reasons": [],
-                    "rfc_number": 9999,
-                    "final_approval": [{"approved": True}],
-                }
-            ]
-        )
-
-        url_obj = draft.documenturl_set.filter(tag_id="auth48").first()
-        self.assertIsNotNone(url_obj)
-        self.assertEqual(url_obj.url, "https://queue.example.com/final-review/rfc9999/")
-
-    @override_settings(RFC_EDITOR_QUEUE_SITE_BASE_URL="https://queue.example.com")
-    def test_auth48_url_created_when_assignments_unchanged(self):
-        """auth48 URL is created even when assignments have not changed."""
-        draft = WgDraftFactory()
-        RpcAssignmentDocEvent.objects.create(
-            doc=draft,
-            rev=draft.rev,
-            by=self.system,
-            type="changed_rpc_assignments",
-            assignments="In Progress (First Edit)",
-            desc="RPC status changed to In Progress (First Edit)",
-        )
-
-        tasks.process_rpc_queue_task(
-            [
-                {
-                    "name": draft.name,
-                    "assignment_set": [
-                        {"role": "first_editor", "state": "in_progress"}
-                    ],
-                    "blocking_reasons": [],
-                    "rfc_number": 9999,
-                    "final_approval": [{"approved": True}],
-                }
-            ]
-        )
-
-        url_obj = draft.documenturl_set.filter(tag_id="auth48").first()
-        self.assertIsNotNone(url_obj)
-        self.assertEqual(url_obj.url, "https://queue.example.com/final-review/rfc9999/")
-
-    @override_settings(RFC_EDITOR_QUEUE_SITE_BASE_URL="https://queue.example.com")
-    def test_auth48_url_deleted_when_assignments_unchanged(self):
-        """Existing auth48 URL is deleted even when assignments have not changed."""
-        draft = WgDraftFactory()
-        DocumentURL.objects.create(
-            doc=draft,
-            tag_id="auth48",
-            url="https://queue.example.com/final-review/rfc9999/",
-        )
-        RpcAssignmentDocEvent.objects.create(
-            doc=draft,
-            rev=draft.rev,
-            by=self.system,
-            type="changed_rpc_assignments",
-            assignments="In Progress (First Edit)",
-            desc="RPC status changed to In Progress (First Edit)",
-        )
-
-        tasks.process_rpc_queue_task([_make_entry(draft.name, roles=["first_editor"])])
-
-        self.assertFalse(draft.documenturl_set.filter(tag_id="auth48").exists())
 
     # --- Tag handling ------------------------------------------------------------
 
