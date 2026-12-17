@@ -6,7 +6,6 @@
     <div class="float-end ms-1 mb-1" id="ballot-icon-{{ doc.name }}">{% ballot_icon doc %}</div>
     {% if not doc.type_id == "rfc" %}
         {{ doc.friendly_state|safe }}
-        {{ doc|auth48_alert_badge }}
         {{ doc|state_age_colored }}
         {# The RFC Editor runs a state machine of its own, so its status is labeled rather than read as a substate of the state above. #}
         {% with rfc_editor_state=doc|state:"draft-rfceditor" %}
