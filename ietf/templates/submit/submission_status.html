@@ -15,7 +15,7 @@
         <h2 class="mt-5">Submission status: {{ submission.state.name }}</h2>
     {% endif %}
     {% if message %}
-        <p class="alert alert-info my-3">
+        <p class="alert {% if message.0 == "error" %}alert-danger{% else %}alert-info{% endif %} my-3">
             {{ message.1 }}
         </p>
     {% endif %}
@@ -35,7 +35,7 @@
             Please fix errors in the form below.
         </p>
     {% endif %}
-    {% if submission.state_id != 'validating' %}
+    {% if submission.state_id != 'validating' and not hide_checks %}
         <h2 class="mt-5">Submission checks</h2>
         <p class="alert {% if passes_checks %}alert-success{% else %}alert-warning{% endif %} my-3">
             {% if passes_checks %}
@@ -179,8 +179,9 @@
             Please contact the secretariat for assistance if it has been more than an hour.
         </div>
     {% else %}
-        <h2 class="mt-5">Meta-data from the submission</h2>
-        {% if submission.state.slug == "cancel" %}
+        {% if not hide_metadata %}<h2 class="mt-5">Meta-data from the submission</h2>{% endif %}
+        {% if hide_metadata %}
+        {% elif submission.state.slug == "cancel" %}
             <div class="alert alert-warning my-3">
                 <b>Note:</b> The meta-data shown for a cancelled draft may be incorrect or incomplete.
             </div>
@@ -214,6 +215,7 @@
             </div>
         {% endif %}
     {% endif %}
+    {% if not hide_metadata %}
     <table class="table table-sm table-striped">
         <tbody>
         <tr>
@@ -434,6 +436,7 @@
         {% endif %}
         </tbody>
     </table>
+    {% endif %}
     {% if can_edit %}
         <form method="post">
             {% csrf_token %}

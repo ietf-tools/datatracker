@@ -345,19 +345,34 @@ def submission_status(request, submission_id, access_token=None):
     message = None
 
     if submission.state_id == "cancel":
-        # would be nice to have a less heuristic mechansim for reporting async processing failure
-        async_processing_error = submission.submissionevent_set.filter(
-            desc__startswith="Submission rejected: A system error occurred"
-        ).exists()
-        if async_processing_error:
+        # would be nice to have a less heuristic mechanism for reporting async processing failure
+        rejection = (
+            submission.submissionevent_set.filter(desc__startswith="Submission rejected:")
+            .order_by("-time", "-pk")
+            .first()
+        )
+        if rejection is not None:
+            reason = rejection.desc.removeprefix("Submission rejected:").strip()
+            if reason.startswith("A system error occurred"):
+                message = (
+                    "error",
+                    "This submission has been cancelled due to a system error during processing. "
+                    "Modification is no longer possible.",
+                )
+            else:
+                message = (
+                    "error",
+                    f"This submission was rejected: {reason.rstrip('.')}. "
+                    "Modification is no longer possible. Please fix the problem and upload the Internet-Draft again.",
+                )
+        elif submission.submissionevent_set.filter(desc="Cancelled expired submission").exists():
             message = (
-                "error",
-                "This submission has been cancelled due to a system error during processing. "
-                "Modification is no longer possible.",
+                "info",
+                "This submission was cancelled because it expired. Modification is no longer possible.",
             )
         else:
             message = (
-                "error",
+                "info",
                 "This submission has been cancelled, modification is no longer possible.",
             )
     elif submission.state_id == "auth":
@@ -594,6 +609,9 @@ def submission_status(request, submission_id, access_token=None):
             'show_changes': show_resource_changes,
         },
         'message': message,
+        # A cancelled submission that never got as far as extracting this has nothing useful to show
+        'hide_checks': submission.state_id == "cancel" and not applied_any_checks,
+        'hide_metadata': submission.state_id == "cancel" and not submission.title,
         'can_edit': can_edit,
         'can_force_post': can_force_post,
         'can_group_approve': can_group_approve,
