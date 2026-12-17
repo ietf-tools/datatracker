@@ -649,17 +649,11 @@ class DocumentInfo(models.Model):
             return cached[relationship]
         return list(set([x.source for x in self.relations_that(relationship)]))
 
-    def all_related_that(self, relationship, related=None):
-        return list(set([x.source for x in self.all_relations_that(relationship)]))
-
     def related_that_doc(self, relationship):
         cached = getattr(self, "_cached_related_that_doc", None)
         if cached is not None and relationship in cached:
             return cached[relationship]
         return list(set([x.target for x in self.relations_that_doc(relationship)]))
-
-    def all_related_that_doc(self, relationship, related=None):
-        return list(set([x.target for x in self.all_relations_that_doc(relationship)]))
 
     def replaces(self):
         return self.related_that_doc("replaces")
@@ -1282,7 +1276,10 @@ class Document(StorableMixin, DocumentInfo):
         iprs = (
             IprDocRel.objects.filter(
                 document__in=[self]
-                + self.all_related_that_doc(("obs", "replaces"))
+                + [
+                    rel.target
+                    for rel in self.all_relations_that_doc(("obs", "replaces"))
+                ]
             )
             .filter(disclosure__state__in=settings.PUBLISH_IPR_STATES)
             .values_list("disclosure", flat=True)

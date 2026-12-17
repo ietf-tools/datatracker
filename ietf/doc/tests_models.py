@@ -5,8 +5,14 @@ import itertools
 
 from django.conf import settings
 
-from ietf.doc.factories import DocumentFactory, WgRfcFactory
+from ietf.doc.factories import (
+    DocumentFactory,
+    IndividualDraftFactory,
+    WgDraftFactory,
+    WgRfcFactory,
+)
 from ietf.doc.models import RelatedDocument
+from ietf.ipr.factories import HolderIprDisclosureFactory
 from ietf.meeting.factories import MeetingFactory
 from ietf.utils.test_utils import TestCase
 
@@ -114,6 +120,26 @@ class RelatedDocumentTests(TestCase):
                     desired_result = f"Possible {desired_result}"
 
                 self.assertEqual(desired_result, result)
+
+
+class DocumentRelatedIprTests(TestCase):
+    def test_related_ipr_follows_replaces_chain(self):
+        oldest = IndividualDraftFactory()
+        middle = IndividualDraftFactory(relations=[("replaces", oldest)])
+        draft = WgDraftFactory(relations=[("replaces", middle)])
+        own_ipr = HolderIprDisclosureFactory(docs=[draft])
+        inherited_ipr = HolderIprDisclosureFactory(docs=[oldest])
+
+        self.assertCountEqual(draft.related_ipr(), [own_ipr.pk, inherited_ipr.pk])
+
+    def test_related_ipr_follows_obs_chain(self):
+        oldest = WgRfcFactory()
+        middle = WgRfcFactory(relations=[("obs", oldest)])
+        rfc = WgRfcFactory(relations=[("obs", middle)])
+        own_ipr = HolderIprDisclosureFactory(docs=[rfc])
+        inherited_ipr = HolderIprDisclosureFactory(docs=[oldest])
+
+        self.assertCountEqual(rfc.related_ipr(), [own_ipr.pk, inherited_ipr.pk])
 
 
 class MeetingMaterialHrefTests(TestCase):
