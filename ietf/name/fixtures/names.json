@@ -11826,7 +11826,7 @@
       "desc": "",
       "name": "RFC Editor Auth48 status",
       "order": 0,
-      "used": true
+      "used": false
     },
     "model": "name.docurltagname",
     "pk": "auth48"

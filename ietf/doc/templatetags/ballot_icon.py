@@ -252,20 +252,3 @@ def state_age_colored(doc):
         )
     else:
         return ""
-
-
-@register.filter
-def auth48_alert_badge(doc):
-    """Return alert badge, if any, for a document"""
-    if doc.type_id != 'draft':
-        return ''
-
-    iesg_state = doc.get_state_slug('draft-iesg')
-    if iesg_state != 'rfcqueue':
-        return ''
-
-    rfced_state = doc.get_state_slug('draft-rfceditor')
-    if rfced_state == 'auth48':
-        return mark_safe('<span class="badge rounded-pill text-bg-info" title="AUTH48">AUTH48</span>')
-
-    return ''

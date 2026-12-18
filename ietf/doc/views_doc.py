@@ -646,15 +646,6 @@ def document_main(request, name, rev=None, document_html=False):
         exp_comment = doc.latest_event(IanaExpertDocEvent,type="comment")
         iana_experts_comment = exp_comment and exp_comment.desc
 
-        # See if we should show an Auth48 URL
-        auth48_url = None  # stays None unless we are in the auth48 state
-        if doc.get_state_slug('draft-rfceditor') == 'auth48':
-            document_url = doc.documenturl_set.filter(tag_id='auth48').first()
-            auth48_url = document_url.url if document_url else ''
-
-        # Do not show the Auth48 URL in the "Additional URLs" section
-        additional_urls = doc.documenturl_set.exclude(tag_id='auth48')
-
         # Stream description and name passing test
         stream = ("draft-stream-" + doc.stream.slug) if doc.stream != None else "(None)"
 
@@ -737,7 +728,6 @@ def document_main(request, name, rev=None, document_html=False):
                                        has_errata=doc.pk and doc.tags.filter(slug="errata"), # doc.pk == None if using a fake_history_obj
                                        published=published,
                                        file_urls=file_urls,
-                                       additional_urls=additional_urls,
                                        stream_state_type_slug=stream_state_type_slug,
                                        stream_state=stream_state,
                                        stream_tags=stream_tags,
@@ -747,7 +737,6 @@ def document_main(request, name, rev=None, document_html=False):
                                        iesg_state_summary=iesg_state_summary,
                                        rfc_editor_state=doc.get_state("draft-rfceditor"),
                                        rfc_editor_queue_status=doc.rfc_editor_queue_status(),
-                                       rfc_editor_auth48_url=auth48_url,
                                        rpc_action_holders=doc_rpc_action_holders,
                                        show_rpc_action_holder_comments=show_rpc_action_holder_comments(
                                            request.user, doc_rpc_action_holders),

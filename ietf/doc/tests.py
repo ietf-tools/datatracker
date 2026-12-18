@@ -861,19 +861,6 @@ class SearchTests(TestCase):
         self.assertContains(r, statchg.name)
         self.assertContains(r, charter.name)
 
-    def test_auth48_doc_for_ad(self):
-        """Docs in AUTH48 state should have a decoration"""
-        ad = RoleFactory(name_id='ad', group__type_id='area', group__state_id='active').person
-        draft = IndividualDraftFactory(ad=ad,
-                                       states=[('draft', 'active'),
-                                               ('draft-iesg', 'rfcqueue'),
-                                               ('draft-rfceditor', 'auth48')])
-        r = self.client.get(urlreverse('ietf.doc.views_search.docs_for_ad',
-                                       kwargs=dict(name=ad.full_name_as_key())))
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, draft.name)
-        self.assertContains(r, 'title="AUTH48"')  # title attribute of AUTH48 badge in auth48_alert_badge filter
-
     def _status_column_text(self, draft):
         r = self.client.get(
             urlreverse("ietf.doc.views_search.search")
@@ -2205,43 +2192,6 @@ Man                    Expires September 22, 2015               [Page 3]
             r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=doc.name,rev="00")))
             self.assertEqual(r.status_code, 200)
             self.assertContains(r, "%s-00"%docname)
-
-    def test_rfcqueue_auth48_views(self):
-        """Test view handling of RFC editor queue auth48 state"""
-        def _change_state(doc, state):
-            event = StateDocEventFactory(doc=doc, state=state)
-            doc.set_state(event.state)
-            doc.save_with_history([event])
-
-        draft = IndividualDraftFactory()
-
-        # Put in an rfceditor state other than auth48
-        for state in [('draft-iesg', 'rfcqueue'), ('draft-rfceditor', 'rfc-edit')]:
-            _change_state(draft, state)
-        r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=draft.name)))
-        self.assertEqual(r.status_code, 200)
-        self.assertNotContains(r, 'Auth48 status')
-
-        # Put in auth48 state without a URL
-        _change_state(draft, ('draft-rfceditor', 'auth48'))
-        r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=draft.name)))
-        self.assertEqual(r.status_code, 200)
-        self.assertNotContains(r, 'Auth48 status')
-
-        # Now add a URL
-        documenturl = draft.documenturl_set.create(tag_id='auth48', 
-                                                   url='http://rfceditor.example.com/auth48-url')
-        r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=draft.name)))
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'Auth48 status')
-        self.assertContains(r, documenturl.url)
-
-        # Put in auth48-done state and delete auth48 DocumentURL
-        draft.documenturl_set.filter(tag_id='auth48').delete()
-        _change_state(draft, ('draft-rfceditor', 'auth48-done'))
-        r = self.client.get(urlreverse("ietf.doc.views_doc.document_main", kwargs=dict(name=draft.name)))
-        self.assertEqual(r.status_code, 200)
-        self.assertNotContains(r, 'Auth48 status')
 
     def test_rfceditor_queue_status_shown(self):
         """A queued draft shows its publication-queue Status in place of the state name."""
