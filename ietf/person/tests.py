@@ -169,6 +169,27 @@ class PersonTests(TestCase):
             f"{many} queries for 18 documents vs {few} for 4 - a query per row crept in",
         )
 
+    def test_person_profile_rfcs_in_numeric_order(self):
+        person = PersonFactory()
+        for number in (10035, 3917, 9999, 4000):
+            WgRfcFactory(authors=[person], rfc_number=number, name=f"rfc{number}")
+        self.assertEqual(
+            [d.rfc_number for d in person.rfcs()], [3917, 4000, 9999, 10035]
+        )
+
+        r = self.client.get(
+            urlreverse(
+                "ietf.person.views.profile",
+                kwargs={"email_or_name": person.plain_name()},
+            )
+        )
+        self.assertEqual(r.status_code, 200)
+        rows = PyQuery(r.content)(f"#rfcs-{person.pk}").next("table")("tbody tr")
+        self.assertEqual(
+            [PyQuery(row)("td:first-child a").text() for row in rows],
+            ["RFC 3917", "RFC 4000", "RFC 9999", "RFC 10035"],
+        )
+
     def test_person_profile_replaced_drafts(self):
         person = PersonFactory()
         expired = WgDraftFactory(authors=[person], states=[("draft", "expired")])
