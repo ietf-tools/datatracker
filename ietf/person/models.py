@@ -291,7 +291,8 @@ class Person(models.Model):
                 type="rfc", rfcauthor__person=self
             ).values_list("pk", flat=True)
         )
-        return sorted(Document.objects.filter(pk__in=ids), key=lambda d: d.name)
+        # Sorting on the name would put rfc10035 before rfc3917
+        return list(Document.objects.filter(pk__in=ids).order_by("rfc_number"))
 
     def active_drafts(self):
         from ietf.doc.models import Document
