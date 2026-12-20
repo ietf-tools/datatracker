@@ -15,6 +15,7 @@ from django.utils import timezone
 from ietf.api.views_rpc import DestinationHelperMixin
 from ietf.blobdb.models import Blob
 from ietf.doc.factories import (
+    DocEventFactory,
     IndividualDraftFactory,
     RfcFactory,
     WgDraftFactory,
@@ -29,6 +30,23 @@ from ietf.utils.test_utils import APITestCase, reload_db_objects
 
 
 class RpcApiTests(APITestCase):
+    @override_settings(APP_API_TOKENS={"ietf.api.views_rpc": ["valid-token"]})
+    def test_draftviewset_submitted_to_rpc_requires_submission_event(self):
+        submitted = []
+        for stream, state, event in [
+            ("ietf", ("draft-iesg", "ann"), "iesg_approved"),
+            ("iab", ("draft-stream-iab", "rfc-edit"), "requested_publication"),
+        ]:
+            IndividualDraftFactory(stream_id=stream, states=[state])
+            draft = IndividualDraftFactory(stream_id=stream, states=[state])
+            DocEventFactory(doc=draft, type=event)
+            submitted.append(draft.id)
+
+        url = urlreverse("ietf.api.purple_api.draft-submitted-to-rpc")
+        r = self.client.get(url, headers={"X-Api-Key": "valid-token"})
+        self.assertEqual(r.status_code, 200)
+        self.assertCountEqual([draft["id"] for draft in r.json()], submitted)
+
     @override_settings(APP_API_TOKENS={"ietf.api.views_rpc": ["valid-token"]})
     def test_draftviewset_references(self):
         viewname = "ietf.api.purple_api.draft-references"

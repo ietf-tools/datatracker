@@ -227,7 +227,9 @@ class DraftViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
             .filter(ietf_docs | irtf_iab_ise_editorial_docs)
         )
         serializer = self.get_serializer(docs, many=True)
-        return Response(serializer.data)
+        # A draft can enter the state without the corresponding submission event.
+        ready = [draft for draft in serializer.data if draft["submitted"] is not None]
+        return Response(ready)
 
     @extend_schema(
         operation_id="get_draft_references",
