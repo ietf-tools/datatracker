@@ -4236,7 +4236,8 @@ class Idnits3CheckerTests(TestCase):
         self.assertTrue(passed)  # idnits3 never blocks a submission
         self.assertTrue(info["advisory"])
         self.assertEqual(info["would_block_in_future"], errors > 0)
-        self.assertEqual(len(info["items"]), errors + warnings)
+        # comments travel in items too, as SubmissionCheck has no field for them
+        self.assertEqual(len(info["items"]), errors + warnings + info["comments"])
         self.assertIn("submission mode", message)
 
 
