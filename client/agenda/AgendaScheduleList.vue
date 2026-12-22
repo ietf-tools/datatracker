@@ -42,6 +42,7 @@
                 )
             //- CELL - TIME ---------------------------
             td.agenda-table-cell-ts(
+              :id='`${sessionAnchorPrefix}${item.slug}`'
               :class='{ "is-session-event": item.isSessionEvent }'
               )
               span(v-if='item.isSessionEvent') &mdash;
@@ -221,6 +222,9 @@ const agendaStore = useAgendaStore()
 const siteStore = useSiteStore()
 
 // DATA
+
+// Prefix of the per-session links in the iCalendar files, e.g. '#row-127-2026-11-20-fri-0030-irtf-rasprg'
+const sessionAnchorPrefix = 'row-'
 
 const state = reactive({
   showEventDetails: false,
@@ -534,6 +538,7 @@ const meetingEvents = computed(() => {
         note: item.note,
         room: item.room,
         sessionName: item.sessionName,
+        slug: item.slug,
         start: item.adjustedStart,
         status: item.status,
         timeslot: itemTimeSlot,
@@ -642,13 +647,16 @@ function recalculateRedLine() {
 }
 
 /**
- * On page load when browser location hash contains '#now' or '#agenda-day-*' then scroll accordingly
+ * On page load when browser location hash contains '#now', '#agenda-day-*' or '#row-*' then scroll accordingly
  */
 ;(function scrollToHashInit() {
   if (!window.location.hash) {
     return
   }
-  if (!(window.location.hash === '#now' || window.location.hash.startsWith(`#${daySlugPrefix}`))) {
+  const isAnchorHash = [daySlugPrefix, sessionAnchorPrefix].some((prefix) =>
+    window.location.hash.startsWith(`#${prefix}`)
+  )
+  if (!(window.location.hash === '#now' || isAnchorHash)) {
     return
   }
   const unsubscribe = agendaStore.$subscribe((_mutation, agendaStoreState) => {
@@ -663,7 +671,7 @@ function recalculateRedLine() {
       } else {
         message.warning('There is no event happening right now or in the future.')
       }
-    } else if (window.location.hash.startsWith(`#${daySlugPrefix}`)) {
+    } else {
       document.getElementById(window.location.hash.substring(1))?.scrollIntoView(true)
     }
   })

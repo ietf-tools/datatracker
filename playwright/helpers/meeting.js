@@ -143,6 +143,7 @@ function createEvent ({
   const eventName = name ?? faker.lorem.sentence(random(2, 5))
   return {
     id: ++lastEventId,
+    slug: `123-${startDateTime.toUTC().toFormat('yyyy-LL-dd-ccc-HHmm')}-${area.keyword}-${group.keyword}`.toLowerCase(),
     sessionId: ++lastSessionId,
     room: room.name,
     location: hasLocation
