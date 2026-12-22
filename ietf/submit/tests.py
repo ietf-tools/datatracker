@@ -4177,7 +4177,7 @@ class Idnits3CheckerTests(TestCase):
         self.assertEqual(args[:2], ["--mode", "submission"])
         self.assertIn("--output", args)
         self.assertIn("json", args)
-        self.assertNotIn("--offline", args)
+        self.assertIn("--offline", args)
         self.assertEqual(args[-1], str(self.draft_path))
 
     def test_offline_setting(self):
