@@ -1321,6 +1321,16 @@ test.describe('live - desktop', () => {
     await expect(redlineBoundingBox.y >= -20 && redlineBoundingBox.y <= 20).toBeTruthy()
   })
 
+  // -> LINK TO NOW
+
+  test('link to current event', async ({ page }) => {
+    // Leave the agenda first, so that the link triggers a full page load
+    await page.goto('about:blank')
+    await page.goto(`/meeting/${meetingData.meeting.number}/agenda#now`)
+
+    await expect(page.locator(`#agenda-rowid-${lastLiveEvent.id}`)).toBeInViewport()
+  })
+
   // -> HIDE RED LINE
 
   test('live red line toggle', async ({ page }) => {
