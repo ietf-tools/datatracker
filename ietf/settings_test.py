@@ -128,3 +128,7 @@ STORAGES["r2-rfc"] = {
     "BACKEND": "django.core.files.storage.InMemoryStorage",
     "OPTIONS": {"location": "r2-rfc"},
 }
+
+# Keep idnits3 from looking documents up on the real Datatracker and RFC Editor site when a
+# test submission runs the checkers
+IDSUBMIT_IDNITS3_OFFLINE = True
