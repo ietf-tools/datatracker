@@ -999,6 +999,20 @@ test.describe('past - desktop', () => {
     }
   })
 
+  // -> SESSION LINKS
+
+  test('agenda session link from calendar file', async ({ page }) => {
+    const event = _.findLast(meetingData.schedule, ['type', 'regular'])
+
+    // Leave the agenda first, so that the link triggers a full page load
+    await page.goto('about:blank')
+    await page.goto(`/meeting/${meetingData.meeting.number}/agenda#row-${event.slug}`)
+
+    const row = page.locator(`#agenda-rowid-${event.id}`)
+    await expect(row.locator(`[id="row-${event.slug}"]`)).toBeVisible()
+    await expect(row).toBeInViewport()
+  })
+
   // -> Color Tagging
 
   test('agenda colors/tags assignment', async ({ page }) => {
