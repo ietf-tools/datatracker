@@ -657,7 +657,7 @@ function recalculateRedLine() {
     }
     unsubscribe() // we only need to scroll once, so unsubscribe from future updates
     if (window.location.hash === '#now') {
-      const nowEventId = agendaStore.findNowEvent()
+      const nowEventId = agendaStore.findNowEventId()
       if (nowEventId) {
         document.getElementById(`agenda-rowid-${nowEventId}`)?.scrollIntoView(true)
       } else {
