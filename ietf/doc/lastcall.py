@@ -32,11 +32,17 @@ def request_last_call(request, doc):
     e.desc = "Last call was requested"
     e.save()
 
+def last_call_expired(doc):
+    """Has the latest last call on doc reached its deadline date?"""
+    e = doc.latest_event(LastCallDocEvent, type="sent_last_call")
+    return bool(
+        e and e.expires and e.expires.astimezone(DEADLINE_TZINFO).date() <= date_today(DEADLINE_TZINFO)
+    )
+
 def get_expired_last_calls():
     for d in Document.objects.filter(Q(states__type="draft-iesg", states__slug="lc")
                                     | Q(states__type="statchg", states__slug="in-lc")):
-        e = d.latest_event(LastCallDocEvent, type="sent_last_call")
-        if e and e.expires.astimezone(DEADLINE_TZINFO).date() <= date_today(DEADLINE_TZINFO):
+        if last_call_expired(d):
             yield d
 
 def expire_last_call(doc):
