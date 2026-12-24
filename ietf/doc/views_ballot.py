@@ -29,7 +29,7 @@ from ietf.doc.mails import ( email_ballot_deferred, email_ballot_undeferred,
     generate_approval_mail, email_irsg_ballot_closed, email_irsg_ballot_issued,
     email_rsab_ballot_issued, email_rsab_ballot_closed,
     email_lc_to_yang_doctors )
-from ietf.doc.lastcall import request_last_call
+from ietf.doc.lastcall import last_call_expired, request_last_call
 from ietf.doc.templatetags.ietf_filters import can_ballot
 from ietf.iesg.models import TelechatDate
 from ietf.ietfauth.utils import has_role, role_required, is_authorized_in_doc_stream
@@ -706,7 +706,7 @@ def ballot_writeupnotes(request, name):
                               dict(doc=doc,
                                    back_url=doc.get_absolute_url(),
                                    ballot_issued=bool(doc.latest_event(type="sent_ballot_announcement")),
-                                   warn_lc = not doc.docevent_set.filter(lastcalldocevent__expires__date__lt=date_today(DEADLINE_TZINFO)).exists(),
+                                   warn_lc = not last_call_expired(doc),
                                    warn_unexpected_state= prev_state if bool(prev_state.slug in ['ad-eval', 'lc']) else None,
                                    ballot_writeup_form=form,
                                    need_intended_status=need_intended_status,
