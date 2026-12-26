@@ -68,7 +68,7 @@
             </a>
             {% endif %}
             <a class="btn btn-primary btn-sm"
-                href="{% url 'ietf.meeting.views.session_details' num=s.meeting.number acronym=s.group.acronym %}">
+                href="{% url 'ietf.meeting.views.session_details' num=s.meeting.number acronym=s.group.acronym %}#session_{{ s.pk }}">
                 {% if can_always_edit or can_edit_materials %}
                     <i class="bi bi-pencil-square">
                     </i>

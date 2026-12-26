@@ -2256,6 +2256,12 @@ class MeetingInfoTests(TestCase):
             # This should be improved to make sure each session shows up in the right section above
             for session in self.group.session_set.all():
                 self.assertIn(session.meeting.number,unicontent(response))
+                # The materials page can hold several sessions, link to the right one
+                materials_url = urlreverse(
+                    'ietf.meeting.views.session_details',
+                    kwargs={'num': session.meeting.number, 'acronym': self.group.acronym},
+                )
+                self.assertTrue(q(f'a[href="{materials_url}#session_{session.pk}"]'))
 
         self.group.session_set.filter(id=self.inprog.id).delete()
         response = self.client.get(url)
