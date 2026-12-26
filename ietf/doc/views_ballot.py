@@ -1312,6 +1312,7 @@ BALLOT_EDIT_RETURN_POINT_VIEWS = frozenset(
         "ietf.doc.views_ballot.rsab_ballot_status",
         "ietf.doc.views_search.search",
         "ietf.doc.views_search.docs_for_ad",
+        "ietf.doc.views_search.docs_for_iesg",
         "ietf.doc.views_search.drafts_in_last_call",
         "ietf.doc.views_search.recent_drafts",
         "ietf.group.views.chartering_groups",

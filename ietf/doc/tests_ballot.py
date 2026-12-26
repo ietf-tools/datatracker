@@ -1680,3 +1680,23 @@ class BallotIconTests(TestCase):
             link.attr("oncontextmenu"),
             f"window.location.href='{edit_url}?ballot_edit_return_point={encoded_path}';return false;",
         )
+
+    def test_popup_opens_from_search_result_pages(self):
+        ad = Person.objects.get(user__username="ad")
+        draft = IndividualDraftFactory(
+            ad=ad, stream_id="ietf", states=[("draft", "active"), ("draft-iesg", "iesg-eva")]
+        )
+        create_ballot_if_not_open(None, draft, ad, "approve")
+        for url in (
+            urlreverse("ietf.doc.views_search.search") + f"?name={draft.name}&activedrafts=on",
+            urlreverse("ietf.doc.views_search.docs_for_ad", kwargs=dict(name=ad.full_name_as_key())),
+            urlreverse("ietf.doc.views_search.docs_for_iesg"),
+            urlreverse("ietf.doc.views_search.recent_drafts"),
+        ):
+            with self.subTest(url=url):
+                r = self.client.get(url)
+                self.assertEqual(r.status_code, 200)
+                link = PyQuery(r.content)("a.ballot-icon")
+                self.assertEqual(len(link), 1)
+                r = self.client.get(link.attr("href"))
+                self.assertContains(r, f"Ballot for {draft.name}")
