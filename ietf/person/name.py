@@ -67,11 +67,21 @@ def name_parts(name):
         last = 'Editor'
     return prefix, first, middle, last, suffix
 
-def initials(name):
+def given_and_surname(name, plain=""):
+    """Split name into given names and surname
+
+    name_parts() takes only the last word as the surname. The plain name correction
+    is "first name + surname", so it tells which middle words belong to the surname.
+    """
     prefix, first, middle, last, suffix = name_parts(name)
-    given = first
-    if middle:
-        given += " "+middle
+    middle = middle.split()
+    for i, word in enumerate(middle):
+        if " ".join([first] + middle[i:] + [last]) == plain and not word.endswith("."):
+            return " ".join([first] + middle[:i]), " ".join(middle[i:] + [last])
+    return " ".join([first] + middle), last
+
+def initials(name, plain=""):
+    given, _ = given_and_surname(name, plain)
     # Don't use non-word characters as initials.
     # Example: The Bulgarian transcribed name "'Rnest Balkanska" should not have an initial of "'".
     given = re.sub(r'[^ .\w]', '', given)

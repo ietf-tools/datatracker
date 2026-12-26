@@ -25,7 +25,7 @@ from simple_history.models import HistoricalRecords
 import debug                            # pyflakes:ignore
 
 from ietf.name.models import ExtResourceName
-from ietf.person.name import name_parts, initials, plain_name
+from ietf.person.name import name_parts, initials, plain_name, given_and_surname
 from ietf.utils.mail import send_mail_preformatted
 from ietf.utils.storage import BlobShadowFileSystemStorage
 from ietf.utils.mail import formataddr
@@ -164,6 +164,12 @@ class Person(models.Model):
         return initials(self.ascii or self.name)
     def last_name(self):
         return name_parts(self.name)[3]
+    def citation_initials(self):
+        if self.ascii:
+            return initials(self.ascii, unidecode_name(self.plain))
+        return initials(self.name, self.plain)
+    def citation_surname(self):
+        return given_and_surname(self.name, self.plain)[1]
     def first_name(self):
         return name_parts(self.name)[1]
     def aliases(self):
