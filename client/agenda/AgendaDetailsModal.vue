@@ -104,6 +104,7 @@ n-modal(v-model:show='modalShown')
         template(v-if='state.tab === `agenda`')
           iframe(
             :src='eventDetails.materialsUrl'
+            @load='openExternalLinksInNewTab'
             )
         template(v-else-if='state.tab === `slides`')
           n-card(
@@ -137,6 +138,7 @@ n-modal(v-model:show='modalShown')
           iframe(
             v-else
             :src='state.materials.minutes.url'
+            @load='openExternalLinksInNewTab'
             )
 </template>
 
@@ -247,6 +249,16 @@ watch(() => props.shown, (newValue) => {
 })
 
 // METHODS
+
+// Our Content-Security-Policy blocks other sites from loading inside the iframe
+function openExternalLinksInNewTab (ev) {
+  // contentDocument is null if the document is sandboxed or from another origin
+  for (const link of ev.target.contentDocument?.links ?? []) {
+    if (link.protocol.startsWith('http') && link.origin !== window.location.origin) {
+      link.target = '_blank'
+    }
+  }
+}
 
 async function fetchSessionMaterials () {
   if (!props.event) { return null }
