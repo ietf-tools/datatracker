@@ -12,7 +12,7 @@ import debug                            # pyflakes:ignore
 from ietf.utils.test_utils import TestCase
 from ietf.group.factories import GroupFactory, RoleFactory
 from ietf.meeting.models import Session, ResourceAssociation, SchedulingEvent, Constraint
-from ietf.meeting.factories import MeetingFactory, SessionFactory
+from ietf.meeting.factories import AttendedFactory, MeetingFactory, RegistrationFactory, SessionFactory, TimeSlotFactory
 from ietf.meeting.views_session_request import get_requester_text
 from ietf.name.models import ConstraintName, TimerangeName
 from ietf.person.factories import PersonFactory
@@ -425,6 +425,63 @@ class SessionRequestTestCase(TestCase):
         redirect_url = reverse('ietf.meeting.views_session_request.view_request', kwargs={'acronym': 'mars'})
         self.assertRedirects(r, redirect_url)
         self.assertEqual(len(mars.constraint_source_set.filter(name_id='conflict')), 0)
+
+    def last_meeting_attendance(self, group, view='new_request'):
+        """Get the label and the rows of the last meeting's attendance from the form"""
+        self.client.login(username="secretary", password="secretary+password")
+        r = self.client.get(reverse(f'ietf.meeting.views_session_request.{view}', kwargs={'acronym': group.acronym}))
+        self.assertEqual(r.status_code, 200)
+        attendance = PyQuery(r.content)('#last-meeting-attendance')
+        rows = [' '.join(PyQuery(row).text().split()) for row in attendance('.col-md-10 > div')]
+        return attendance('.fw-bold').text(), rows
+
+    def test_last_meeting_is_the_last_one_where_the_group_met(self):
+        meeting = MeetingFactory(type_id='ietf', date=date_today() + datetime.timedelta(days=60))
+        interim = MeetingFactory(type_id='interim', date=date_today() - datetime.timedelta(days=30))
+        not_met = MeetingFactory(type_id='ietf', date=date_today() - datetime.timedelta(days=60))
+        last_met = MeetingFactory(type_id='ietf', date=date_today() - datetime.timedelta(days=180))
+        older = MeetingFactory(type_id='ietf', date=date_today() - datetime.timedelta(days=300))
+        group = GroupFactory()
+        SessionFactory(meeting=interim, group=group)
+        SessionFactory(meeting=not_met, group=group, status_id='notmeet')
+        SessionFactory(meeting=not_met, group=group, status_id='canceled')
+        SessionFactory(meeting=not_met)  # another group
+        self.assertEqual(self.last_meeting_attendance(group), ('', []))
+
+        SessionFactory(meeting=older, group=group)
+        SessionFactory(meeting=last_met, group=group)
+        label = f'Attendance at IETF {last_met.number}'
+        self.assertEqual(self.last_meeting_attendance(group)[0], label)
+
+        # sessions requested for the upcoming meeting do not count
+        SessionFactory(meeting=meeting, group=group)
+        self.assertEqual(self.last_meeting_attendance(group, 'edit_request')[0], label)
+
+    def test_last_meeting_onsite_counts(self):
+        MeetingFactory(type_id='ietf', date=date_today() + datetime.timedelta(days=60))
+        last_met = MeetingFactory(type_id='ietf', date=date_today() - datetime.timedelta(days=60))
+        older = MeetingFactory(type_id='ietf', date=date_today() - datetime.timedelta(days=180))
+        group = GroupFactory()
+        # create the sessions out of time order
+        sessions = {}
+        for hour in (15, 11, 9):
+            sessions[hour] = SessionFactory(meeting=last_met, group=group, attendees=50, add_to_schedule=False)
+            slot = TimeSlotFactory(
+                meeting=last_met,
+                time=last_met.tz().localize(datetime.datetime.combine(last_met.date, datetime.time(hour, 0))),
+            )
+            sessions[hour].timeslotassignments.create(timeslot=slot, schedule=last_met.schedule)
+        onsite = RegistrationFactory.create_batch(2, meeting=last_met)
+        remote = RegistrationFactory(meeting=last_met, with_ticket={'attendance_type_id': 'remote'})
+        RegistrationFactory(meeting=older, person=remote.person)  # onsite at another meeting
+        for reg in onsite + [remote]:
+            AttendedFactory(session=sessions[9], person=reg.person)
+        AttendedFactory(session=sessions[11], person=onsite[0].person)
+        self.assertEqual(self.last_meeting_attendance(group)[1], [
+            'Session 1: 50 seats requested, 2 onsite participants',
+            'Session 2: 50 seats requested, 1 onsite participant',
+            'Session 3: 50 seats requested, onsite participants not recorded',
+        ])
 
     def test_tool_status(self):
         MeetingFactory(type_id='ietf', date=date_today())

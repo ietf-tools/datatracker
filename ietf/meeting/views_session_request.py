@@ -8,7 +8,7 @@ from collections import defaultdict, OrderedDict
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import Http404, HttpResponseBadRequest
 from django.views.decorators.http import require_POST
@@ -17,7 +17,7 @@ from ietf.group.models import Group, GroupFeatures
 from ietf.ietfauth.utils import has_role, role_required
 from ietf.meeting.helpers import get_meeting
 from ietf.meeting.models import Session, Meeting, Constraint, ResourceAssociation, SchedulingEvent
-from ietf.meeting.utils import add_event_info_to_session_qs
+from ietf.meeting.utils import add_event_info_to_session_qs, session_time_for_sorting
 from ietf.meeting.forms import (SessionRequestStatusForm, SessionRequestForm, allowed_conflicting_groups,
     JOINT_FOR_SESSION_CHOICES)
 from ietf.name.models import SessionStatusName, ConstraintName
@@ -155,6 +155,23 @@ def get_initial_session(sessions, prune_conflicts=False):
             initial['joint_for_session'] = str(idx + 1)
             initial['joint_for_session_display'] = dict(JOINT_FOR_SESSION_CHOICES)[initial['joint_for_session']]
     return initial
+
+
+def get_last_meeting_sessions(group, meeting):
+    '''
+    Returns the sessions the group held at the most recent IETF meeting before the given one,
+    in time order. Each is annotated with onsite_count, the number of its attendees who were
+    registered as onsite, and has_attendance, False if no attendance was recorded for it.
+    '''
+    sessions = Session.objects.with_current_status().filter(
+        group=group, meeting__type_id='ietf', meeting__date__lt=meeting.date, current_status='sched')
+    latest_session = sessions.order_by('-meeting__date').first()
+    if latest_session is None:
+        return []
+    onsite = latest_session.meeting.registration_set.onsite().values('person')
+    last_sessions = sessions.filter(meeting=latest_session.meeting).with_has_attendance().annotate(
+        onsite_count=Count('attended', filter=Q(attended__person__in=onsite)))
+    return sorted(last_sessions, key=lambda s: session_time_for_sorting(s, use_meeting_date=True))
 
 
 def inbound_session_conflicts_as_string(group, meeting):
@@ -445,6 +462,7 @@ def new_request(request, acronym):
         'form': form,
         'group': group,
         'is_create': True,
+        'last_meeting_sessions': get_last_meeting_sessions(group, meeting),
         'session_conflicts': session_conflicts},
     )
 
@@ -814,6 +832,7 @@ def edit_request(request, acronym, num=None):
         'form': form,
         'group': group,
         'is_create': False,
+        'last_meeting_sessions': get_last_meeting_sessions(group, meeting),
         'session_conflicts': session_conflicts},
     )
 
