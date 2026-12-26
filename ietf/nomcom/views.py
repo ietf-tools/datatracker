@@ -1184,7 +1184,8 @@ def edit_template(request, year, template_id):
                                             'return_url': return_url,
                                             'nomcom': nomcom,
                                             'is_chair_task' : True,
-                                           })
+                                           },
+                             role_names=('chair', 'advisor'))
     else:
         return group_template_edit(request, nomcom.group.acronym, template_id,
                              base_template='nomcom/edit_template.html',
@@ -1193,7 +1194,8 @@ def edit_template(request, year, template_id):
                                             'return_url': return_url,
                                             'nomcom': nomcom,
                                             'is_chair_task' : True,
-                                           })
+                                           },
+                             role_names=('chair', 'advisor'))
 
 
 @role_required("Nomcom Chair", "Nomcom Advisor")
@@ -1477,5 +1479,3 @@ def qualified_volunteer_list_for_announcement(request, year, public=False):
     return render(request, 'nomcom/qualified_volunteer_list_for_announcement.txt',
                 dict(volunteers=qualified_volunteers),
                 content_type="text/plain; charset=%s"%settings.DEFAULT_CHARSET)
-
-
