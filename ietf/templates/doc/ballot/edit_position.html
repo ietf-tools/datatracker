@@ -129,6 +129,8 @@
         const emailPreview = document.getElementById("emailPreview")
         if (emailPreview) {
             emailPreview.addEventListener("show.bs.modal", async (event) => {
+                const modalBody = emailPreview.querySelector('.modal-body')
+                modalBody.textContent = "Loading"
                 const discuss = document.getElementById("id_discuss").value
                 const comment = document.getElementById("id_comment").value
                 const position = document.getElementById("id_position").querySelector('input[name="position"]:checked').value
@@ -145,17 +147,26 @@
                     cc_choices: cc_choices,
                     additional_cc: additional_cc
                 }
-                response = await fetch("/doc/build-position-email/", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({"post_data": postData})
-                })
-                // Update the modal's content.
-                const modalBody = emailPreview.querySelector('.modal-body')
-                responseJson = await response.json()
-                modalBody.textContent = responseJson.text
+                try {
+                    const response = await fetch("/doc/build-position-email/", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({"post_data": postData})
+                    })
+                    if (!response.ok) {
+                        throw new Error(`the server responded with status ${response.status}`)
+                    }
+                    const responseJson = await response.json()
+                    if (!responseJson.success) {
+                        throw new Error(responseJson.errors.join(", "))
+                    }
+                    // Update the modal's content.
+                    modalBody.textContent = responseJson.text
+                } catch (error) {
+                    modalBody.textContent = `Unable to preview the email: ${error.message}`
+                }
             })
         }
     </script>

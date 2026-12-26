@@ -271,7 +271,7 @@ def edit_position(request, name, ballot_id):
                                    blocking_positions=json.dumps(blocking_positions),
                                    ))
 
-@role_required("Area Director", "Secretariat")
+@role_required("Area Director", "Secretariat", "IRSG Member", "RSAB Member")
 @csrf_exempt
 def ajax_build_position_email(request):
     if request.method != "POST":
