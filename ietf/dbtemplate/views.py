@@ -39,12 +39,11 @@ def group_template_list(request, acronym):
         })
 
 
-def group_template_edit(request, acronym, template_id, base_template='dbtemplate/template_edit.html', formclass=DBTemplateForm, extra_context=None):
+def group_template_edit(request, acronym, template_id, base_template='dbtemplate/template_edit.html', formclass=DBTemplateForm, extra_context=None, role_names=('chair',)):
     group = get_object_or_404(Group, acronym=acronym)
-    chairs = group.role_set.filter(name__slug='chair')
     extra_context = extra_context or {}
 
-    if not has_role(request.user, "Secretariat") and not (request.user.id and chairs.filter(person__user=request.user).count()):
+    if not has_role(request.user, "Secretariat") and not group.has_role(request.user, role_names):
         permission_denied(request, "You are not authorized to access this view.")
 
     template = get_object_or_404(DBTemplate, id=template_id, group=group)
@@ -64,12 +63,11 @@ def group_template_edit(request, acronym, template_id, base_template='dbtemplate
     context.update(extra_context)
     return render(request, base_template, context)
 
-def group_template_show(request, acronym, template_id, base_template='dbtemplate/template_edit.html', extra_context=None):
+def group_template_show(request, acronym, template_id, base_template='dbtemplate/template_edit.html', extra_context=None, role_names=('chair',)):
     group = get_object_or_404(Group, acronym=acronym)
-    chairs = group.role_set.filter(name__slug='chair')
     extra_context = extra_context or {}
 
-    if not has_role(request.user, "Secretariat") and not (request.user.id and chairs.filter(person__user=request.user).count()):
+    if not has_role(request.user, "Secretariat") and not group.has_role(request.user, role_names):
         permission_denied(request, "You are not authorized to access this view.")
 
     template = get_object_or_404(DBTemplate, id=template_id, group=group)

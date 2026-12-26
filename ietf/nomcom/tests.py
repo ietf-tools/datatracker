@@ -1546,6 +1546,15 @@ class InactiveNomcomTests(TestCase):
         self.assertFalse( q('#templateform') )
         check_template_back_link(self, url)
 
+    def test_advisor_can_view_but_not_edit_templates(self):
+        advisor = self.nc.group.role_set.get(name='advisor').person
+        template = DBTemplateFactory.create(group=self.nc.group, type_id='plain', content='test content')
+        url = reverse('ietf.nomcom.views.edit_template',kwargs={'year':self.nc.year(), 'template_id':template.id})
+        login_testing_unauthorized(self, advisor.user.username, url)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(PyQuery(response.content)('#templateform'))
+
 class FeedbackIndexTests(TestCase):
 
     def setUp(self):
@@ -2143,6 +2152,17 @@ Junk body for testing
         self.assertEqual(response.status_code,302)
         template = DBTemplate.objects.get(id=template.id)
         self.assertEqual('more interesting test content',template.content)
+
+    def test_advisor_can_edit_templates(self):
+        advisor = self.nc.group.role_set.get(name='advisor').person
+        template = DBTemplateFactory.create(group=self.nc.group, type_id='plain', content='test content')
+        url = reverse('ietf.nomcom.views.edit_template',kwargs={'year':self.nc.year(),'template_id':template.id})
+        login_testing_unauthorized(self,advisor.user.username,url)
+        self.assertEqual(self.client.get(url).status_code,200)
+        response = self.client.post(url,{'content': 'advisor content'})
+        self.assertEqual(response.status_code,302)
+        template.refresh_from_db()
+        self.assertEqual(template.content,'advisor content')
         
     def test_list_positions(self):
         url = reverse('ietf.nomcom.views.list_positions',kwargs={'year':self.nc.year()})
