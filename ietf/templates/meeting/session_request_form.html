@@ -97,6 +97,21 @@
 
         {% bootstrap_field form.attendees layout="horizontal" %}
 
+        {% if last_meeting_sessions %}
+        <div class="row mb-3" id="last-meeting-attendance">
+            <div class="col-md-2 fw-bold col-form-label">Attendance at IETF {{ last_meeting_sessions.0.meeting.number }}</div>
+            <div class="col-md-10 col-form-label">
+                {% for session in last_meeting_sessions %}
+                <div>
+                    Session {{ forloop.counter }}:
+                    {% if session.attendees is not None %}{{ session.attendees }} seat{{ session.attendees|pluralize }} requested,{% endif %}
+                    {% if session.has_attendance %}{{ session.onsite_count }} onsite participant{{ session.onsite_count|pluralize }}{% else %}onsite participants not recorded{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
         {% bootstrap_field form.bethere layout="horizontal" %}
 
         <div class="row mb-3">
