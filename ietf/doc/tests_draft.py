@@ -2877,3 +2877,45 @@ class BallotEmailAjaxTests(TestCase):
         for snippet in ["cccccc", non_ad_balloter.plain_name(), irtf_doc.name]:
             self.assertIn(snippet, response["text"])
 
+    def test_ajax_build_position_email_balloter_access(self):
+        """Everyone who can edit a ballot position can preview its email"""
+        url = urlreverse("ietf.doc.views_ballot.ajax_build_position_email")
+        for group_acronym, doc in [
+            ("irsg", RgDraftFactory()),
+            ("rsab", EditorialDraftFactory()),
+        ]:
+            with self.subTest(group=group_acronym):
+                balloter = RoleFactory(
+                    group__acronym=group_acronym, name_id="member"
+                ).person
+                self.client.login(
+                    username=balloter.user.username,
+                    password=balloter.user.username + "+password",
+                )
+                r = self.client.post(
+                    url,
+                    json.dumps(
+                        {
+                            "post_data": {
+                                "discuss": "",
+                                "comment": "a comment",
+                                "position": "yes",
+                                "balloter": balloter.pk,
+                                "docname": doc.name,
+                                "cc_choices": [],
+                                "additional_cc": "",
+                            }
+                        }
+                    ),
+                    content_type="application/json",
+                )
+                self.assertEqual(r.status_code, 200)
+                self.assertTrue(r.json()["success"])
+                self.assertIn(doc.name, r.json()["text"])
+
+        plain_person = PersonFactory()
+        self.client.login(
+            username=plain_person.user.username,
+            password=plain_person.user.username + "+password",
+        )
+        self.assertEqual(self.client.post(url).status_code, 403)
