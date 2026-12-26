@@ -46,7 +46,7 @@ from ietf.group.models import Group, Role, GroupFeatures
 from ietf.group.utils import can_manage_group
 from ietf.person.models import Person
 from ietf.meeting.helpers import can_approve_interim_request, can_request_interim_meeting, can_view_interim_request, preprocess_assignments_for_agenda
-from ietf.meeting.helpers import send_interim_approval_request, AgendaKeywordTagger
+from ietf.meeting.helpers import get_announcement_initial, send_interim_approval_request, AgendaKeywordTagger
 from ietf.meeting.helpers import send_interim_meeting_cancellation_notice, send_interim_session_cancellation_notice
 from ietf.meeting.helpers import send_interim_minutes_reminder, populate_important_dates, update_important_dates
 from ietf.meeting.models import Session, TimeSlot, Meeting, SchedTimeSessAssignment, Schedule, SessionPresentation, SlideSubmission, SchedulingEvent, Room, Constraint, ConstraintName
@@ -66,7 +66,7 @@ from ietf.utils.mail import outbox, empty_outbox, get_payload_text
 from ietf.utils.mime import get_mime_type
 from ietf.utils.test_runner import TestBlobstoreManager, disable_coverage
 from ietf.utils.test_utils import TestCase, login_testing_unauthorized, mocked_caches, unicontent
-from ietf.utils.timezone import date_today, time_now
+from ietf.utils.timezone import date_today, make_aware, time_now
 
 from ietf.person.factories import PersonFactory
 from ietf.group.factories import GroupFactory, GroupEventFactory, RoleFactory
@@ -5627,8 +5627,10 @@ class InterimTests(TestCase):
                 self.assertIn(timeslot.time.strftime('%Y-%m-%d'), announcement_text)
                 self.assertRegex(
                     announcement_text,
-                    r'(%s\s+to\s+%s\s+UTC)' % (
-                        timeslot.utc_start_time().strftime('%H:%M'),timeslot.utc_end_time().strftime('%H:%M')
+                    r'\(%s\s+to\s+%s\s+UTC\s+on\s+%s\)' % (
+                        timeslot.utc_start_time().strftime('%H:%M'),
+                        timeslot.utc_end_time().strftime('%H:%M'),
+                        timeslot.utc_start_time().strftime('%Y-%m-%d'),
                     ))
         # Count number of sessions listed
         if base_session and extra_session:
@@ -5648,6 +5650,37 @@ class InterimTests(TestCase):
             self.assertEqual(meeting_sessions.get(pk=extra_session.pk).current_status, 'sched')
         if canceled_session:
             self.assertEqual(meeting_sessions.get(pk=canceled_session.pk).current_status, 'canceledpa')
+
+    def test_interim_announcement_utc_date(self):
+        """The announcement gives the UTC date, which can differ from the local date"""
+        meeting = MeetingFactory(
+            type_id="interim", date=datetime.date(2026, 4, 7), time_zone="America/New_York", city=""
+        )
+
+        def add_session(day):
+            SessionFactory(meeting=meeting, status_id="apprw", add_to_schedule=False).timeslotassignments.create(
+                schedule=meeting.schedule,
+                timeslot=TimeSlotFactory(
+                    meeting=meeting,
+                    time=make_aware(datetime.datetime(2026, 4, day, 21, 0), meeting.tz()),
+                    duration=datetime.timedelta(hours=1),
+                ),
+            )
+
+        def announcement():
+            return " ".join(get_announcement_initial(meeting)["body"].split())
+
+        add_session(day=7)
+        self.assertIn(
+            "on 2026-04-07 from 21:00 to 22:00 America/New_York (01:00 to 02:00 UTC on 2026-04-08).",
+            announcement(),
+        )
+        add_session(day=8)
+        for expected in [
+            "2026-04-07 21:00 to 22:00 America/New_York (01:00 to 02:00 UTC on 2026-04-08)",
+            "2026-04-08 21:00 to 22:00 America/New_York (01:00 to 02:00 UTC on 2026-04-09)",
+        ]:
+            self.assertIn(expected, announcement())
 
     def test_interim_send_announcement(self):
         self.do_interim_send_announcement_test()
