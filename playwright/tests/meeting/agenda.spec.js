@@ -482,6 +482,38 @@ test.describe('past - desktop', () => {
     await page.locator('.agenda-eventdetails .n-card-header__extra > .detail-header > button').click()
   })
 
+  // -> SCHEDULE LIST -> Show Meeting Materials dialog (EXTERNAL LINKS)
+
+  test('agenda meeting materials dialog opens external links in a new tab', async ({ page, context }) => {
+    const event = _.find(meetingData.schedule, s => s.flags.showAgenda && s.flags.agenda)
+    const externalUrl = 'https://www.example.org/anrw/'
+    await page.route(`**/api/meeting/session/${event.sessionId}/materials`, route => {
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+    })
+    await page.route((new URL(event.agenda.url)).pathname, route => {
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: `<a id="external" href="${externalUrl}">ANRW</a> <a id="internal" href="/doc/">Docs</a> <a id="anchor" href="#top">Top</a>`
+      })
+    })
+    await context.route(externalUrl, route => {
+      route.fulfill({ status: 200, contentType: 'text/html', body: 'ANRW' })
+    })
+    // Open dialog
+    await page.locator(`#agenda-rowid-${event.id} #btn-btn-${event.id}-mat`).click()
+    const agendaFrame = page.frameLocator('.agenda-eventdetails .detail-text > iframe')
+    // Only the external link leaves the iframe
+    await expect(agendaFrame.locator('#external')).toHaveAttribute('target', '_blank')
+    await expect(agendaFrame.locator('#internal')).not.toHaveAttribute('target')
+    await expect(agendaFrame.locator('#anchor')).not.toHaveAttribute('target')
+    const [newTab] = await Promise.all([
+      context.waitForEvent('page'),
+      agendaFrame.locator('#external').click()
+    ])
+    await expect(newTab).toHaveURL(externalUrl)
+  })
+
   // -> SCHEDULE LIST -> Show Meeting Materials dialog (EMPTY VARIANT)
 
   test('agenda meeting materials dialog (empty variant)', async ({ page }) => {
