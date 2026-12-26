@@ -391,6 +391,22 @@ class PersonTests(TestCase):
         # Maybe use ietf.person.cjk.*
         self.assertEqual(person.ascii_name(), "Wu Jian Ping")
 
+    def test_citation_name(self):
+        # A plain name correction tells which middle words belong to the surname
+        for name, plain, initials, surname in [
+            ("John Preuß Mattsson", "", "J. P.", "Mattsson"),
+            ("John Preuß Mattsson", "John Preuß Mattsson", "J.", "Preuß Mattsson"),
+            ("Ana María García López", "Ana García López", "A. M.", "García López"),
+            ("Jens F. Möller", "Jens F. Möller", "J. F.", "Möller"),
+            ("Jens Frederik Möller", "Jeff Möller", "J. F.", "Möller"),
+        ]:
+            with self.subTest(name=name, plain=plain):
+                person = PersonFactory(name=name, plain=plain)
+                self.assertEqual(person.citation_initials(), initials)
+                self.assertEqual(person.citation_surname(), surname)
+                # only citations use the correction
+                self.assertEqual(person.last_name(), name.split()[-1])
+
     def test_duplicate_person_name(self):
         empty_outbox()
         p = PersonFactory(name="Föö Bär")

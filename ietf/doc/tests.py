@@ -2840,6 +2840,15 @@ class DocTestCase(TestCase):
             self.assertEqual(entry.find('./seriesInfo').get('value'), docname)
             self.assertEqual(entry.find('./seriesInfo[@name="DOI"]'), None)
 
+    def test_document_bibxml_compound_surname(self):
+        person = PersonFactory(name="John Preuß Mattsson", plain="John Preuß Mattsson")
+        draft = IndividualDraftFactory(authors=[person])
+        r = self.client.get(urlreverse('ietf.doc.views_doc.document_bibxml', kwargs=dict(name=draft.name)))
+        author = lxml.etree.fromstring(r.content).find('./front/author')
+        self.assertEqual(author.get('initials'), "J.")
+        self.assertEqual(author.get('surname'), "Preuß Mattsson")
+        self.assertEqual(author.get('fullname'), "John Preuß Mattsson")
+
     def test_trailing_hypen_digit_name_bibxml(self):
         draft = WgDraftFactory(name='draft-ietf-mars-test-2')
         docname = '%s-%s' % (draft.name, draft.rev)
