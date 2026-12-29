@@ -1,6 +1,5 @@
-# Copyright The IETF Trust 2025, All Rights Reserved
+# Copyright The IETF Trust 2025-2026, All Rights Reserved
 from coverage import Coverage, CoverageData, FileReporter
-from coverage.control import override_config as override_coverage_config
 from coverage.results import Numbers
 from coverage.report_core import get_analysis_to_report
 from coverage.results import Analysis
@@ -39,11 +38,12 @@ class CoverageManager:
         if self.checker is None:
             return None
         reporter = CustomDictReporter()
-        with override_coverage_config(
-            self.checker,
-            report_include=include,
-        ):
+        original_include = self.checker.get_option("report:include")
+        self.checker.set_option("report:include", include)
+        try:
             return reporter.report(self.checker)
+        finally:
+            self.checker.set_option("report:include", original_include)
 
 
 class CustomDictReporter:  # pragma: no cover
